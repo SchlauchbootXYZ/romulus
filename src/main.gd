@@ -68,21 +68,17 @@ func _start_scripted() -> void:
 		gs.view.camera.target_zoom = z
 	if Game.args.has("overlay"):
 		gs.view.set_overlay(Game.arg("overlay"))
-	if Game.args.has("select"):
-		var sel := Game.arg("select")
-		var b: Building = null
-		if "," in sel:
-			var p := sel.split(",")
-			b = c.building_at(int(p[0]), int(p[1]))
-		else:
-			for bb: Building in c.buildings.values():
-				if bb.type == sel and (b == null or bb.level > b.level):
-					b = bb
-		if b:
+	for key in ["select", "focus"]:
+		if not Game.args.has(key):
+			continue
+		var b := _find_building(c, Game.arg(key))
+		if b == null:
+			continue
+		if key == "select":
 			gs.view.select(b)
 			gs.hud.info.show_building(b)
-			if not Game.args.has("camera"):
-				gs.view.camera.center_on_tile(Vector2(b.x, b.y) + Vector2(b.size, b.size) * 0.5)
+		if not Game.args.has("camera"):
+			gs.view.camera.center_on_tile(Vector2(b.x, b.y) + Vector2(b.size, b.size) * 0.5)
 	if Game.args.has("advisor"):
 		gs.hud.advisors.open(Game.arg("advisor"))
 	if Game.args.has("world"):
@@ -106,6 +102,18 @@ func _start_scripted() -> void:
 			var mv := InputEventMouseMotion.new()
 			mv.position = Vector2(float(d[0]), float(d[1]))
 			Input.parse_input_event(mv)
+
+
+## Gebäude nach Typ (höchste Stufe) oder nach Koordinate „x,y“
+func _find_building(c: City, sel: String) -> Building:
+	if "," in sel:
+		var p := sel.split(",")
+		return c.building_at(int(p[0]), int(p[1]))
+	var best: Building = null
+	for bb: Building in c.buildings.values():
+		if bb.type == sel and (best == null or bb.level > best.level):
+			best = bb
+	return best
 
 
 func _process(_delta: float) -> void:

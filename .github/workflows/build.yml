@@ -1,0 +1,114 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GODOT_RELEASE: "4.8-stable"
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Godot installieren
+        run: tools/ci/install_godot.sh
+
+      - name: Ressourcen importieren
+        run: godot --headless --path . --import
+
+      - name: Simulationstests
+        run: godot --headless --path . res://tests/run_tests.tscn
+
+  export:
+    name: Export ${{ matrix.preset }}
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - preset: Linux
+            output: build/linux/Romulus.x86_64
+            package: Romulus-linux-x86_64.tar.gz
+          - preset: macOS
+            output: build/macos/Romulus.zip
+            package: Romulus-macos-universal.zip
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Godot installieren
+        run: tools/ci/install_godot.sh
+
+      - name: Exportvorlagen aus dem Cache
+        id: templates
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/godot/export_templates
+          key: godot-templates-${{ env.GODOT_RELEASE }}
+
+      - name: Exportvorlagen laden
+        if: steps.templates.outputs.cache-hit != 'true'
+        run: python3 tools/ci/fetch_templates.py "$GODOT_RELEASE"
+
+      - name: Ressourcen importieren
+        run: godot --headless --path . --import
+
+      - name: Exportieren
+        run: |
+          mkdir -p "$(dirname "${{ matrix.output }}")"
+          godot --headless --path . --export-release "${{ matrix.preset }}" "${{ matrix.output }}"
+          test -s "${{ matrix.output }}"
+
+      - name: Verpacken
+        run: |
+          mkdir -p dist
+          if [[ "${{ matrix.preset }}" == "Linux" ]]; then
+            tar -czf "dist/${{ matrix.package }}" -C build/linux Romulus.x86_64
+          else
+            cp "${{ matrix.output }}" "dist/${{ matrix.package }}"
+          fi
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.package }}
+          path: dist/${{ matrix.package }}
+          retention-days: 14
+
+  release:
+    name: Veröffentlichen
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: export
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Romulus $GITHUB_REF_NAME" \
+            --generate-notes

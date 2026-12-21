@@ -1,0 +1,140 @@
+# Romulus
+
+**Städtebau in der römischen Antike** – gründe eine Kolonie am Rand des Imperiums, versorge ihre
+Bewohner, besänftige die Götter und handle über das Mare Nostrum. Isometrische 2D-Ansicht,
+freies Spiel ohne Kampagne, für Linux und macOS.
+
+![Eine gewachsene Stadt im Tal des Tiberis](docs/screenshots/stadt.jpg)
+
+## Das Spiel
+
+- **Lebendige Stadt**: Jede Versorgung ist sichtbar. Wasserträger, Priester, Marktfrauen,
+  Vigiles, Steuereintreiber und Lastkarren laufen durch die Straßen. Ein Haus bekommt nur, was
+  tatsächlich an seiner Tür vorbeikommt.
+- **Häuser wachsen sichtbar** vom Zelt bis zur großen Insula. Für Patrizier gibt es eigene Villen.
+  Jede Stufe verlangt mehr: Wasser, Nahrung, Tempel, Keramik, Medicus, Theater, Schule, Thermen
+  und eine schöne Umgebung.
+- **Wirtschaftskreisläufe**: Farmen, Fischer, Holzfäller, Tongruben, Marmorbrüche und Eisenminen,
+  Werkstätten für Keramik, Olivenöl, Wein, Möbel und Waffen. Lager und Kornspeicher, Märkte mit Einkäufern.
+  44 Gebäude, 15 Waren.
+- **Sechs Gottheiten** (Jupiter, Ceres, Neptun, Venus, Merkur, Vulcanus) mit Gunst, Segen, Zorn
+  und Festen.
+- **Risiken**: Brände mit Funkenflug und baufällige Gebäude, die einstürzen.
+- **Weltkarte** des Mittelmeers mit 13 Handelsstädten von Gades bis Antiochia. Karawanen kommen
+  über die Via, Schiffe legen an deinem Hafen an.
+- **Berater** für Arbeit, Finanzen, Bevölkerung, Versorgung, Götter und Handel. **Overlays** für
+  Attraktivität, Wasser, Nahrung, Religion, Gesundheit, Bildung, Unterhaltung, Steuern,
+  Brandgefahr, Baufälligkeit und Arbeitskräfte.
+- **Sieben Ränge** vom Castrum bis zur Metropolis schalten neue Gebäude frei.
+- **Drei Karten** mit eigenem Charakter:
+
+  | Karte | Schwierigkeit | Besonderheit |
+  |---|---|---|
+  | Tal des Tiberis | leicht | fruchtbare Flussauen, nah an Rom |
+  | Bucht von Neapolis | mittel | Küste, Vulkanboden, Seehandel |
+  | Provincia Africa | schwer | Wüste, Oase, Marmor und Erz |
+
+| | |
+|---|---|
+| ![Hauptmenü](docs/screenshots/hauptmenue.jpg) | ![Kartenwahl](docs/screenshots/kartenwahl.jpg) |
+| ![Weltkarte und Handel](docs/screenshots/weltkarte.jpg) | ![Berater](docs/screenshots/berater.jpg) |
+
+![Overlay Attraktivität](docs/screenshots/overlay.jpg)
+
+## Installieren und spielen
+
+Fertige Pakete erzeugt die CI bei jedem Push (unter *Actions → Build → Artifacts*). Für
+Versionsmarken `v*` legt sie außerdem ein Release an.
+
+**Linux** (x86_64):
+
+```sh
+tar -xzf Romulus-linux-x86_64.tar.gz
+./Romulus.x86_64
+```
+
+**macOS** (Intel und Apple Silicon): ZIP entpacken und `Romulus.app` in den
+Programme-Ordner ziehen. Die App ist nur ad hoc signiert und nicht notarisiert. Beim ersten Start
+deshalb im Finder mit Rechtsklick → *Öffnen* starten, oder einmalig im Terminal:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Romulus.app
+```
+
+Spielstände und Einstellungen liegen unter `~/.local/share/godot/app_userdata/Romulus` (Linux)
+bzw. `~/Library/Application Support/Godot/app_userdata/Romulus` (macOS).
+
+## Steuerung
+
+| Eingabe | Wirkung |
+|---|---|
+| Linke Maustaste | auswählen, bauen; ziehen für Straßenzüge, Häuserreihen und Abrissflächen |
+| Rechte Maustaste / Esc | Werkzeug abbrechen |
+| Rechte oder mittlere Maustaste ziehen | Ansicht verschieben |
+| Mausrad | zoomen |
+| W A S D / Pfeiltasten, Bildschirmrand | Ansicht verschieben |
+| Leertaste / P | Pause |
+| + / − | Tempo (×1 bis ×8) |
+| R | Straße bauen |
+| Entf / X | Abriss |
+| Tab | nächstes Overlay |
+| M | Weltkarte |
+| G | Raster ein/aus |
+| F5 / F9 | Schnellspeichern / Schnellladen |
+| Esc | Fenster schließen, sonst Spielmenü |
+
+## Erste Schritte
+
+1. **Straßen** von der Via aus anlegen. Alles braucht Straßenanschluss.
+2. **Wohnhäuser** als Bauplätze ziehen. Einwanderer kommen, solange die Stimmung stimmt.
+3. **Brunnen** in die Nähe stellen, dann **Farmen**, einen **Kornspeicher** und einen **Markt**.
+4. **Präfektur** gegen Feuer, **Ingenieur** gegen Verfall, **Forum** für Steuern.
+5. **Tempel** für die Götter, später Werkstätten, Medicus, Schule, Theater und Thermen.
+6. Überschüsse über die **Weltkarte** verkaufen und fehlende Waren einführen.
+
+Die Berater (Schaltflächen in der oberen Leiste) zeigen jederzeit, woran es fehlt. Ein Klick auf
+ein Haus verrät, was es für die nächste Stufe braucht.
+
+## Entwicklung
+
+Romulus nutzt **Godot 4.8** (GDScript, Compatibility-Renderer). Grafiken, Weltkarte, Musik und
+Klänge werden von den Skripten unter `tools/` erzeugt und liegen fertig im Repository.
+
+```sh
+godot --path .                                     # Spiel starten
+godot --headless --path . --import                 # Ressourcen importieren
+godot --headless --path . res://tests/run_tests.tscn   # Simulationstests
+godot --headless --path . --export-release Linux build/linux/Romulus.x86_64
+godot --headless --path . --export-release macOS build/macos/Romulus.zip
+```
+
+Für den Export braucht Godot die Exportvorlagen. `tools/ci/fetch_templates.py` lädt gezielt nur
+die Vorlagen für Linux und macOS. Das sind etwa 270 MB statt 1,3 GB.
+
+| Ordner | Inhalt |
+|---|---|
+| `src/sim` | Simulation: Stadt, Gebäude, Walker, Handel, Kartengenerator (ohne Darstellung, testbar) |
+| `src/view` | Isometrische Darstellung: Terrain-Shader, Objektebene, Kamera, Overlays |
+| `src/ui` | Menüs, HUD, Infofenster, Berater, Weltkarte |
+| `src/autoload` | Spieldaten, Einstellungen, Sprites, Audio, Spielzustand |
+| `data` | Spielwerte als JSON (Gebäude, Waren, Häuser, Ränge, Götter, Handel, Karten) |
+| `tools/art` | Blender- und Python-Pipeline für Gebäude, Figuren, Natur, Symbole und Weltkarte |
+| `tools/audio` | Synthese der Musik und Klangeffekte |
+| `tests` | Simulationstests (Wachstum, Speichern/Laden, Feuer, Handel, Götter …) |
+| `docs/DESIGN.md` | Design-Dokument mit allen Regeln und Werten |
+
+Screenshots für Dokumentation und Fehlersuche entstehen mit `tools/shot.sh`, etwa so:
+
+```sh
+tools/shot.sh bild.png --scene=game --map=tiber --demo=4 --rich --months=18 --focus=theater
+```
+
+## Lizenzen
+
+- Schriften: [Cinzel](https://github.com/NDISCOVER/Cinzel-Font) und
+  [Alegreya Sans](https://github.com/huertatipografica/Alegreya-Sans), SIL Open Font License
+  (siehe `assets/fonts`).
+- Küstenlinien und Flüsse der Weltkarte: [Natural Earth](https://www.naturalearthdata.com/),
+  gemeinfrei.
+- Alle übrigen Grafiken, die Musik und die Klänge sind mit den Werkzeugen in diesem Repository
+  eigens erzeugt.
