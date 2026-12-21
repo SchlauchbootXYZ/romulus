@@ -90,7 +90,7 @@ von 2 Feldern um den Walker erhält Zugang zum Dienst für 1,5 Monate.
 Waren in Einheiten, Karren tragen 10 Einheiten.
 
 * **Nahrung**: Weizen, Gemüse (Farmen 3×3 auf fruchtbarem Boden), Fisch (Fischerei am Ufer),
-  Fleisch (Schweinezucht). Ein Einwohner isst 1 Einheit pro Jahr.
+  Fleisch (Schweinezucht). Ein Einwohner isst 0,6 Einheiten pro Jahr; eine Weizenfarm ernährt so gut 250 Menschen.
 * **Rohstoffe**: Holz (Holzfäller am Wald), Ton (Tongrube nahe Wasser), Oliven, Trauben (Farmen),
   Eisenerz (Mine an Erzfels), Marmor (Steinbruch an Marmorfels).
 * **Werkstätten (2×2)**: Töpferei (Ton → Keramik), Ölpresse (Oliven → Öl), Kelterei (Trauben → Wein),
@@ -106,7 +106,7 @@ Handel. Die Effizienz eines Gebäudes ist Beschäftigte / Bedarf.
 
 ## Finanzen
 
-* Lohn: 20 Denare pro Arbeiter und Jahr (monatlich gezahlt).
+* Lohn: 6 Denare pro Arbeiter und Jahr (monatlich gezahlt, einstellbar 2–12).
 * Steuer: Steuersatz (Standard 9 %) × Wohlstand der Hausstufe pro Bewohner und Jahr, nur für Häuser,
   die ein Steuereintreiber besucht hat.
 * Wohlstand Plebejer: 0, 20, 30, 45, 60, 80, 100, 130; Patrizier: 0, 400, 600, 900.

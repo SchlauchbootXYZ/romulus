@@ -1,0 +1,1115 @@
+class_name City
+extends RefCounted
+## Gesamter Simulationszustand einer Stadt und die Spielregeln.
+
+signal building_added(b: Building)
+signal building_removed(b: Building)
+signal building_updated(b: Building)
+signal tiles_changed(rect: Rect2i)
+signal message(text: String, kind: String, tile: Vector2i)
+signal month_passed
+signal rank_changed(rank: int)
+
+const T := CityMap.Terrain
+const DEFAULT_WAGE := 6
+const RECORD_KEYS := ["taxes", "exports", "gifts", "wages", "construction", "imports", "festivals"]
+
+var map_id: String = ""
+var map: CityMap
+var buildings: Dictionary = {}         ## id -> Building
+var walkers: Dictionary = {}           ## id -> Walker
+var next_id: int = 1
+var tick: int = 0
+var treasury: int = 0
+var tax_rate: int = 9
+var wage: int = 6
+var sentiment: float = 60.0
+var rank: int = 0
+var population: int = 0
+var plebs: int = 0
+var patricians: int = 0
+var workforce: int = 0
+var employed: int = 0
+var labor_priority: Array = []      ## bevorzugte Kategorien in Reihenfolge
+var labor_need: Dictionary = {}
+var labor_have: Dictionary = {}
+var favor: Dictionary = {}             ## Gott -> Gunst 0..100
+var effects: Dictionary = {}           ## Effekt -> verbleibende Monate
+var festival_cooldown: Dictionary = {}
+var records: Dictionary = {}           ## "this"/"last" -> Kategorie -> Betrag
+var pop_history: Array = []            ## Bevölkerung je Monat (letzte 48)
+var rng := RandomNumberGenerator.new()
+var trade: Trade
+var walker_ai: WalkerAI
+
+var road_grid := AStarGrid2D.new()
+var water_grid := AStarGrid2D.new()
+var road_comp := PackedInt32Array()    ## Zusammenhangskomponente je Straßenfeld (0 = keine Straße)
+var _roads_dirty := true
+var _desir_dirty := true
+var _labor_dirty := true
+
+
+# ================================================================ Erzeugen / Laden
+static func create(p_map_id: String) -> City:
+	var c := City.new()
+	c.map_id = p_map_id
+	c.map = MapGenerator.generate(p_map_id)
+	c.treasury = int(Defs.maps[p_map_id].start_money)
+	c.rng.seed = int(Defs.maps[p_map_id].seed) * 7 + 11
+	c._init_common()
+	c.trade.init_routes(p_map_id)
+	return c
+
+
+func _init_common() -> void:
+	walker_ai = WalkerAI.new(self)
+	if trade == null:
+		trade = Trade.new(self)
+	for god: String in Defs.gods:
+		if not favor.has(god):
+			favor[god] = 50.0
+	for k in ["this", "last"]:
+		if not records.has(k):
+			records[k] = {}
+		for c in RECORD_KEYS:
+			if not records[k].has(c):
+				records[k][c] = 0
+	var n := map.size
+	road_grid.region = Rect2i(0, 0, n, n)
+	road_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
+	road_grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_MANHATTAN
+	road_grid.default_estimate_heuristic = AStarGrid2D.HEURISTIC_MANHATTAN
+	road_grid.update()
+	road_grid.fill_solid_region(road_grid.region, true)
+	water_grid.region = Rect2i(0, 0, n, n)
+	water_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
+	water_grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_MANHATTAN
+	water_grid.update()
+	for y in n:
+		for x in n:
+			if map.roads[map.idx(x, y)] != 0:
+				road_grid.set_point_solid(Vector2i(x, y), false)
+			water_grid.set_point_solid(Vector2i(x, y), not map.is_water(x, y))
+	_recompute_roads()
+
+
+func month_index() -> int:
+	return tick / Defs.TICKS_PER_MONTH
+
+
+func date_text() -> String:
+	return Defs.format_date(month_index())
+
+
+# ================================================================ Abfragen
+func building_at(x: int, y: int) -> Building:
+	if not map.in_bounds(x, y):
+		return null
+	var id := map.occupant[map.idx(x, y)]
+	return buildings.get(id) if id != 0 else null
+
+
+func buildings_of_kind(k: String) -> Array:
+	var out := []
+	for b: Building in buildings.values():
+		if b.kind == k:
+			out.append(b)
+	return out
+
+
+func count_type(type: String) -> int:
+	var n := 0
+	for b: Building in buildings.values():
+		if b.type == type:
+			n += 1
+	return n
+
+
+func is_unlocked(type: String) -> bool:
+	return int(Defs.building(type).get("rank", 0)) <= rank
+
+
+func comp_of(t: Vector2i) -> int:
+	if not map.in_bounds(t.x, t.y):
+		return 0
+	return road_comp[map.idx(t.x, t.y)]
+
+
+func connected(a: Vector2i, b: Vector2i) -> bool:
+	var ca := comp_of(a)
+	return ca != 0 and ca == comp_of(b)
+
+
+func road_path(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
+	if from == to:
+		return [from]
+	if not connected(from, to):
+		return []
+	return road_grid.get_id_path(from, to)
+
+
+func entry_connected(t: Vector2i) -> bool:
+	return connected(t, map.entry)
+
+
+# ================================================================ Bauen
+## Prüft, ob ein Gebäude an x,y (obere Ecke) gebaut werden kann.
+func can_place(type: String, x: int, y: int, free := false) -> Dictionary:
+	var def := Defs.building(type)
+	if def.is_empty():
+		return {"ok": false, "reason": "Unbekanntes Gebäude"}
+	if not free and not is_unlocked(type):
+		return {"ok": false, "reason": "Erst ab Rang %s" % Defs.ranks[int(def.rank)].name}
+	if def.get("unique", false) and count_type(type) > 0:
+		return {"ok": false, "reason": "Nur einmal erlaubt"}
+	if not free and treasury < int(def.cost):
+		return {"ok": false, "reason": "Nicht genug Denare"}
+	var s := int(def.size)
+	var req: String = def.get("requires", "")
+	if req == "shore":
+		var side := _shore_side(x, y, s)
+		if side == "":
+			return {"ok": false, "reason": "Muss am Ufer stehen (eine Seite im Wasser)"}
+		return {"ok": true, "side": side}
+	for ty in range(y, y + s):
+		for tx in range(x, x + s):
+			if not map.is_free(tx, ty):
+				return {"ok": false, "reason": "Platz ist nicht frei"}
+	match req:
+		"fertile":
+			var fert := _avg_fertility(x, y, s)
+			if fert < 95.0:
+				return {"ok": false, "reason": "Boden nicht fruchtbar genug"}
+		"trees":
+			if not _near(x, y, s, 3, func(tx, ty): return map.trees[map.idx(tx, ty)] > 0):
+				return {"ok": false, "reason": "Kein Wald in der Nähe"}
+		"water_near":
+			if not _near(x, y, s, 3, func(tx, ty): return map.is_water(tx, ty)):
+				return {"ok": false, "reason": "Kein Wasser in der Nähe"}
+		"ore":
+			if not _near(x, y, s, 1, func(tx, ty): return map.terrain[map.idx(tx, ty)] == T.ORE):
+				return {"ok": false, "reason": "Muss an Erzfelsen stehen"}
+		"marble":
+			if not _near(x, y, s, 1, func(tx, ty): return map.terrain[map.idx(tx, ty)] == T.MARBLE):
+				return {"ok": false, "reason": "Muss an Marmorfelsen stehen"}
+	return {"ok": true, "side": ""}
+
+
+func _avg_fertility(x: int, y: int, s: int) -> float:
+	var total := 0.0
+	for ty in range(y, y + s):
+		for tx in range(x, x + s):
+			if map.in_bounds(tx, ty):
+				total += map.fertility[map.idx(tx, ty)]
+	return total / float(s * s)
+
+
+func _near(x: int, y: int, s: int, r: int, pred: Callable) -> bool:
+	for ty in range(y - r, y + s + r):
+		for tx in range(x - r, x + s + r):
+			if map.in_bounds(tx, ty) and pred.call(tx, ty):
+				return true
+	return false
+
+
+func _shore_side(x: int, y: int, s: int) -> String:
+	for side in ["px", "py", "nx", "ny"]:
+		var ok := true
+		for ty in range(y, y + s):
+			for tx in range(x, x + s):
+				var on_edge: bool = (side == "px" and tx == x + s - 1) or (side == "nx" and tx == x) \
+						or (side == "py" and ty == y + s - 1) or (side == "ny" and ty == y)
+				if not map.in_bounds(tx, ty):
+					ok = false
+				elif on_edge:
+					if not map.is_water(tx, ty) or map.occupant[map.idx(tx, ty)] != 0:
+						ok = false
+				elif not map.is_free(tx, ty):
+					ok = false
+			if not ok:
+				break
+		if ok:
+			return side
+	return ""
+
+
+func place(type: String, x: int, y: int, free := false) -> Building:
+	var check := can_place(type, x, y, free)
+	if not check.ok:
+		return null
+	var b := Building.new()
+	b.setup(next_id, type, x, y)
+	next_id += 1
+	b.side = check.get("side", "")
+	b.variant = rng.randi_range(0, 1)
+	if b.def.get("requires", "") == "fertile":
+		b.fertility_factor = clampf(_avg_fertility(x, y, b.size) / 170.0, 0.45, 1.25)
+	_occupy(b)
+	if not free:
+		spend(int(b.def.cost), "construction")
+	_update_access(b)
+	buildings[b.id] = b
+	_desir_dirty = true
+	_labor_dirty = true
+	building_added.emit(b)
+	return b
+
+
+func _occupy(b: Building) -> void:
+	for ty in range(b.y, b.y + b.size):
+		for tx in range(b.x, b.x + b.size):
+			var i := map.idx(tx, ty)
+			map.occupant[i] = b.id
+			map.trees[i] = 0
+
+
+func remove_building(b: Building, make_ruin := false) -> void:
+	if not buildings.has(b.id):
+		return
+	if b.is_house() and b.pop > 0:
+		walker_ai.spawn_emigrants(b, b.pop)
+	for ty in range(b.y, b.y + b.size):
+		for tx in range(b.x, b.x + b.size):
+			map.occupant[map.idx(tx, ty)] = 0
+	buildings.erase(b.id)
+	_desir_dirty = true
+	_labor_dirty = true
+	building_removed.emit(b)
+	if make_ruin:
+		for ty in range(b.y, b.y + b.size):
+			for tx in range(b.x, b.x + b.size):
+				if map.is_water(tx, ty):
+					continue
+				var r := Building.new()
+				r.setup(next_id, "ruin", tx, ty)
+				r.ruin_of = b.type
+				next_id += 1
+				map.occupant[map.idx(tx, ty)] = r.id
+				buildings[r.id] = r
+				building_added.emit(r)
+
+
+## Straße bauen. Auf Wasser entsteht eine Brücke.
+func can_place_road(x: int, y: int) -> bool:
+	if not map.in_bounds(x, y):
+		return false
+	var i := map.idx(x, y)
+	if map.roads[i] != 0 or map.occupant[i] != 0 or map.trees[i] != 0:
+		return false
+	if map.is_rock(x, y):
+		return false
+	return true
+
+
+func road_cost(x: int, y: int) -> int:
+	return 40 if map.is_water(x, y) else int(Defs.building("road").cost)
+
+
+func place_road(x: int, y: int) -> bool:
+	if not can_place_road(x, y):
+		return false
+	var cost := road_cost(x, y)
+	if treasury < cost:
+		return false
+	spend(cost, "construction")
+	map.roads[map.idx(x, y)] = CityMap.ROAD
+	road_grid.set_point_solid(Vector2i(x, y), false)
+	_roads_dirty = true
+	tiles_changed.emit(Rect2i(x - 1, y - 1, 3, 3))
+	return true
+
+
+func place_plaza(x: int, y: int) -> bool:
+	if not map.in_bounds(x, y):
+		return false
+	var i := map.idx(x, y)
+	if map.roads[i] != CityMap.ROAD or map.is_water(x, y) or not is_unlocked("plaza"):
+		return false
+	var cost := int(Defs.building("plaza").cost)
+	if treasury < cost:
+		return false
+	spend(cost, "construction")
+	map.roads[i] = CityMap.PLAZA
+	_desir_dirty = true
+	tiles_changed.emit(Rect2i(x, y, 1, 1))
+	return true
+
+
+## Räumt ein Feld: Gebäude, Ruine, Straße oder Bäume. Gibt die Kosten zurück (-1 = nichts zu tun).
+func demolish(x: int, y: int) -> int:
+	if not map.in_bounds(x, y):
+		return -1
+	var i := map.idx(x, y)
+	var b := building_at(x, y)
+	if b:
+		remove_building(b)
+		return 0
+	if map.roads[i] != 0:
+		if Vector2i(x, y) == map.entry or Vector2i(x, y) == map.exit:
+			message.emit("Die Via am Kartenrand kann nicht abgerissen werden.", "warn", Vector2i(x, y))
+			return -1
+		map.roads[i] = 0
+		road_grid.set_point_solid(Vector2i(x, y), true)
+		_roads_dirty = true
+		_desir_dirty = true
+		tiles_changed.emit(Rect2i(x - 1, y - 1, 3, 3))
+		return 0
+	if map.trees[i] != 0:
+		var cost := 6
+		if treasury < cost:
+			return -1
+		spend(cost, "construction")
+		map.trees[i] = 0
+		if map.terrain[i] == T.FOREST:
+			map.terrain[i] = T.GRASS if map_id != "africa" else T.DRY
+		tiles_changed.emit(Rect2i(x, y, 1, 1))
+		return cost
+	return -1
+
+
+func spend(amount: int, category: String) -> void:
+	treasury -= amount
+	records.this[category] = int(records.this.get(category, 0)) + amount
+
+
+func earn(amount: int, category: String) -> void:
+	treasury += amount
+	records.this[category] = int(records.this.get(category, 0)) + amount
+
+
+# ================================================================ Straßennetz
+func _recompute_roads() -> void:
+	_roads_dirty = false
+	var n := map.size
+	road_comp.resize(n * n)
+	road_comp.fill(0)
+	var comp := 0
+	for start in n * n:
+		if map.roads[start] == 0 or road_comp[start] != 0:
+			continue
+		comp += 1
+		var stack: Array[int] = [start]
+		road_comp[start] = comp
+		while not stack.is_empty():
+			var c: int = stack.pop_back()
+			var cx := c % n
+			var cy := c / n
+			for o: Vector2i in Walker.DIRS:
+				var nx := cx + o.x
+				var ny := cy + o.y
+				if nx < 0 or ny < 0 or nx >= n or ny >= n:
+					continue
+				var ni := ny * n + nx
+				if map.roads[ni] != 0 and road_comp[ni] == 0:
+					road_comp[ni] = comp
+					stack.append(ni)
+	for b: Building in buildings.values():
+		_update_access(b)
+	_labor_dirty = true
+
+
+func _update_access(b: Building) -> void:
+	b.access = Vector2i(-1, -1)
+	if b.kind in ["decoration", "ruin"]:
+		return
+	var reach := 2 if b.is_house() else 1
+	var best := Vector2i(-1, -1)
+	var best_score := 1 << 30
+	for r in range(1, reach + 1):
+		for ty in range(b.y - r, b.y + b.size + r):
+			for tx in range(b.x - r, b.x + b.size + r):
+				if b.contains(tx, ty) or not map.has_road(tx, ty):
+					continue
+				# nur Felder entlang der Kanten (keine Ecken über Reichweite 1)
+				var dx := maxi(maxi(b.x - tx, tx - (b.x + b.size - 1)), 0)
+				var dy := maxi(maxi(b.y - ty, ty - (b.y + b.size - 1)), 0)
+				if dx + dy > r:
+					continue
+				# Felder mit Anschluss zum Eingang bevorzugen
+				var score := (dx + dy) * 10 + (0 if entry_connected(Vector2i(tx, ty)) else 5)
+				if score < best_score:
+					best_score = score
+					best = Vector2i(tx, ty)
+		if best.x >= 0:
+			break
+	b.access = best
+
+
+func has_access(b: Building) -> bool:
+	return b.access.x >= 0
+
+
+# ================================================================ Simulation
+func step() -> void:
+	tick += 1
+	if _roads_dirty:
+		_recompute_roads()
+	walker_ai.update_all()
+	if tick % 10 == 0:
+		_update_buildings()
+	if tick % 30 == 0:
+		_update_houses()
+		_update_risks()
+	if tick % 60 == 0:
+		if _labor_dirty or tick % 240 == 0:
+			_update_labor()
+		_update_immigration()
+		trade.update()
+	if _desir_dirty and tick % 20 == 0:
+		_update_desirability()
+	if tick % Defs.TICKS_PER_MONTH == 0:
+		_end_of_month()
+
+
+func _update_buildings() -> void:
+	for b: Building in buildings.values():
+		if b.burning > 0:
+			continue
+		match b.kind:
+			"service":
+				walker_ai.service_building(b)
+			"market":
+				walker_ai.market_building(b)
+			"farm":
+				_produce(b)
+			"workshop":
+				_produce(b)
+			"storage", "dock":
+				pass
+
+
+func _production_bonus(b: Building) -> float:
+	var f := 1.0
+	if b.kind == "farm" and b.def.get("requires", "") == "fertile":
+		f *= b.fertility_factor
+		if effects.get("ceres_blessing", 0) > 0:
+			f *= 1.5
+		if effects.get("ceres_wrath", 0) > 0:
+			f *= 0.5
+	if b.type == "fishing_wharf" and effects.get("neptune_blessing", 0) > 0:
+		f *= 1.5
+	if b.kind == "workshop" and effects.get("vulcan_blessing", 0) > 0:
+		f *= 1.5
+	return f
+
+
+func _produce(b: Building) -> void:
+	if not has_access(b) or b.workers <= 0:
+		return
+	var good: String = b.def.produces
+	var out := int(b.stock.get(good, 0))
+	if out >= Defs.CART_LOAD * 2:
+		walker_ai.dispatch_cart(b)
+		return
+	if b.kind == "workshop":
+		var input: String = b.def.consumes
+		var have := int(b.stock.get(input, 0))
+		if have < int(b.def.batch):
+			walker_ai.request_input(b)
+			if b.progress <= 0.0:
+				return
+	var before := int(b.progress / 20.0)
+	b.progress += 10.0 * 100.0 / float(b.def.cycle) * b.efficiency() * _production_bonus(b)
+	if b.progress >= 100.0:
+		b.progress = 0.0
+		if b.kind == "workshop":
+			var input: String = b.def.consumes
+			b.stock[input] = maxi(0, int(b.stock.get(input, 0)) - int(b.def.batch))
+		b.stock[good] = int(b.stock.get(good, 0)) + int(b.def.batch)
+		walker_ai.dispatch_cart(b)
+	if b.type.begins_with("farm_") and int(b.progress / 20.0) != before:
+		building_updated.emit(b)
+	elif b.progress == 0.0:
+		building_updated.emit(b)
+
+
+# ---------------------------------------------------------------- Häuser
+func _update_houses() -> void:
+	var dt := 30
+	var year_ticks := float(Defs.TICKS_PER_MONTH * 12)
+	for b: Building in buildings.values():
+		if not b.is_house():
+			continue
+		# Dienste laufen aus
+		for s in b.services.keys():
+			b.services[s] = int(b.services[s]) - dt
+			if b.services[s] <= 0:
+				b.services.erase(s)
+		b.tax_timer = maxi(0, b.tax_timer - dt)
+		if b.level == 0:
+			b.missing = "Wartet auf Einwanderer" if has_access(b) else "Kein Straßenanschluss"
+			continue
+		# Verbrauch
+		if b.pop > 0:
+			var need := b.pop * Defs.FOOD_PER_PERSON_YEAR * dt / year_ticks
+			var types := []
+			for f in b.food:
+				if b.food[f] > 0.0:
+					types.append(f)
+			for f in types:
+				b.food[f] = maxf(0.0, b.food[f] - need / types.size())
+			for g in b.goods.keys():
+				b.goods[g] = maxf(0.0, b.goods[g] - b.pop * Defs.GOOD_CONSUMPTION.get(g, 0.1) * dt / year_ticks)
+		_evolve(b, dt)
+
+
+func house_meets(b: Building, lvl: int) -> String:
+	## Gibt "" zurück, wenn das Haus die Anforderungen der Stufe erfüllt, sonst was fehlt.
+	var levels := b.levels()
+	if lvl >= levels.size():
+		return "Höchste Stufe erreicht"
+	var info: Dictionary = levels[lvl]
+	if not has_access(b):
+		return "Straßenanschluss"
+	var needs: Dictionary = info.needs
+	for k: String in needs:
+		if k == "food":
+			if b.food_types() < int(needs[k]):
+				return "%d Nahrungssorte%s" % [int(needs[k]), "n" if int(needs[k]) > 1 else ""]
+		elif k in Defs.HOUSE_GOODS:
+			if b.goods.get(k, 0.0) < 0.05:
+				return Defs.good_name(k)
+		elif not b.services.has(k):
+			return Defs.SERVICE_NAMES.get(k, k)
+	if b.desirability < float(info.desirability):
+		return "schönere Umgebung"
+	return ""
+
+
+func _evolve(b: Building, dt: int) -> void:
+	var levels := b.levels()
+	var cur := house_meets(b, b.level)
+	b.problem = cur
+	if cur != "" and b.level > 1:
+		b.devolve_timer += dt
+		if b.devolve_timer >= Defs.TICKS_PER_MONTH / 2:
+			b.devolve_timer = 0
+			_set_level(b, b.level - 1)
+			message.emit("Ein Haus verfällt zu „%s“ – es fehlt: %s." % [b.name(), cur], "house_down", Vector2i(b.x, b.y))
+		return
+	b.devolve_timer = 0
+	if b.level + 1 < levels.size():
+		var nxt := house_meets(b, b.level + 1)
+		b.missing = nxt
+		if nxt == "":
+			b.evolve_timer += dt
+			if b.evolve_timer >= 60:
+				b.evolve_timer = 0
+				_set_level(b, b.level + 1)
+		else:
+			b.evolve_timer = 0
+	else:
+		b.missing = ""
+
+
+func _set_level(b: Building, lvl: int) -> void:
+	var old := b.level
+	b.level = lvl
+	var cap := b.capacity()
+	if b.pop > cap:
+		walker_ai.spawn_emigrants(b, b.pop - cap)
+		b.pop = cap
+	if old != lvl:
+		_desir_dirty = true
+		_labor_dirty = true
+		building_updated.emit(b)
+
+
+func house_desirability_value(b: Building) -> Array:
+	# Häuser wirken auf ihre Umgebung je nach Stufe
+	if b.house_type() == "patrician":
+		return [3 + b.level, 3]
+	return [[-2, -2, -2, -1, 0, 1, 1, 2][b.level], 2]
+
+
+func _update_desirability() -> void:
+	_desir_dirty = false
+	var n := map.size
+	map.desirability.fill(0.0)
+	var sources := []
+	for b: Building in buildings.values():
+		var d: Array = house_desirability_value(b) if b.is_house() else b.def.get("desirability", [0, 0])
+		if int(d[0]) != 0 and int(d[1]) > 0:
+			sources.append([b.x, b.y, b.size, float(d[0]), int(d[1])])
+	# Plätze
+	var pz: Array = Defs.building("plaza").desirability
+	for i in n * n:
+		if map.roads[i] == CityMap.PLAZA:
+			sources.append([i % n, i / n, 1, float(pz[0]), int(pz[1])])
+	for s in sources:
+		var sx: int = s[0]
+		var sy: int = s[1]
+		var sz: int = s[2]
+		var val: float = s[3]
+		var r: int = s[4]
+		for ty in range(maxi(0, sy - r), mini(n, sy + sz + r)):
+			var dy := maxi(maxi(sy - ty, ty - (sy + sz - 1)), 0)
+			for tx in range(maxi(0, sx - r), mini(n, sx + sz + r)):
+				var dx := maxi(maxi(sx - tx, tx - (sx + sz - 1)), 0)
+				var d := maxi(dx, dy)
+				if d == 0 or d > r:
+					continue
+				map.desirability[ty * n + tx] += val * float(r - d + 1) / float(r)
+	# Wasser in der Nähe ist schön
+	for i in n * n:
+		var wd := map.water_dist[i]
+		if wd > 0 and wd <= 3:
+			map.desirability[i] += float(4 - wd)
+	for b: Building in buildings.values():
+		if b.is_house():
+			var total := 0.0
+			for ty in range(b.y, b.y + b.size):
+				for tx in range(b.x, b.x + b.size):
+					total += map.desirability[ty * n + tx]
+			b.desirability = total / float(b.size * b.size)
+
+
+# ---------------------------------------------------------------- Arbeit
+func _update_labor() -> void:
+	## Arbeitskräfte verteilen: zuerst die priorisierten Kategorien in Reihenfolge, der Rest
+	## anteilig auf alle übrigen Gebäude.
+	_labor_dirty = false
+	workforce = 0
+	for b: Building in buildings.values():
+		if b.is_house() and b.house_type() == "pleb":
+			workforce += int(b.pop * Defs.WORKER_RATIO)
+	labor_need = {}
+	labor_have = {}
+	var by_cat := {}
+	for c in Defs.LABOR_CATEGORIES:
+		labor_need[c] = 0
+		labor_have[c] = 0
+		by_cat[c] = []
+	for b: Building in buildings.values():
+		var need := b.needs_workers()
+		if need <= 0:
+			continue
+		b.workers = 0
+		if not has_access(b) or b.burning > 0:
+			continue
+		var cat: String = b.def.get("labor", "services")
+		labor_need[cat] += need
+		by_cat[cat].append(b)
+	var left := workforce
+	for cat in labor_priority:
+		for b: Building in by_cat[cat]:
+			var give := mini(left, b.needs_workers())
+			b.workers = give
+			left -= give
+			labor_have[cat] += give
+	var rest := []
+	var rest_need := 0
+	for cat in Defs.LABOR_CATEGORIES:
+		if cat in labor_priority:
+			continue
+		for b: Building in by_cat[cat]:
+			rest.append(b)
+			rest_need += b.needs_workers()
+	if rest_need > 0 and left > 0:
+		var ratio := minf(1.0, float(left) / float(rest_need))
+		var given := 0
+		for b: Building in rest:
+			b.workers = int(floor(b.needs_workers() * ratio))
+			given += b.workers
+		# Restliche Arbeiter einzeln verteilen, kleine Betriebe zuerst (damit Brunnen laufen)
+		rest.sort_custom(func(a, c): return a.needs_workers() < c.needs_workers())
+		var spare := mini(left, rest_need) - given
+		var i := 0
+		while spare > 0 and i < rest.size() * 2:
+			var b: Building = rest[i % rest.size()]
+			if b.workers < b.needs_workers():
+				b.workers += 1
+				spare -= 1
+			i += 1
+		for b: Building in rest:
+			labor_have[b.def.get("labor", "services")] += b.workers
+			left -= b.workers
+	employed = workforce - left
+
+
+# ---------------------------------------------------------------- Einwanderung
+func _count_population() -> void:
+	population = 0
+	plebs = 0
+	patricians = 0
+	for b: Building in buildings.values():
+		if b.is_house():
+			population += b.pop
+			if b.house_type() == "pleb":
+				plebs += b.pop
+			else:
+				patricians += b.pop
+
+
+func _immigration_room(b: Building) -> int:
+	if not b.is_house() or not has_access(b) or b.burning > 0 or not entry_connected(b.access):
+		return 0
+	if b.level == 0 and b.house_type() == "patrician" and house_meets(b, 1) != "":
+		return 0
+	var cap := b.capacity() if b.level > 0 else int(b.levels()[1].pop)
+	return cap - b.pop - b.pending_pop
+
+
+func _update_immigration() -> void:
+	_count_population()
+	if sentiment >= 35.0:
+		var candidates := []
+		for b: Building in buildings.values():
+			if _immigration_room(b) > 0:
+				candidates.append(b)
+		var active := 0
+		for w: Walker in walkers.values():
+			if w.role == "immigrant":
+				active += 1
+		var groups := 1 + int((sentiment - 35.0) / 15.0)
+		for i in groups:
+			if candidates.is_empty() or active >= 40:
+				break
+			var b: Building = candidates[rng.randi_range(0, candidates.size() - 1)]
+			var n := mini(_immigration_room(b), 8)
+			if n > 0:
+				walker_ai.spawn_immigrant(b, n)
+				active += 1
+			candidates.erase(b)
+	elif sentiment < 25.0 or unemployment_percent() > 35.0 and workforce > 20:
+		# Abwanderung
+		var houses := []
+		for b: Building in buildings.values():
+			if b.is_house() and b.pop > 0:
+				houses.append(b)
+		if not houses.is_empty() and rng.randf() < 0.5:
+			var b: Building = houses[rng.randi_range(0, houses.size() - 1)]
+			var n := mini(b.pop, rng.randi_range(2, 6))
+			b.pop -= n
+			walker_ai.spawn_emigrants(b, n)
+
+
+func immigrant_arrived(b: Building, n: int) -> void:
+	b.pending_pop = maxi(0, b.pending_pop - n)
+	if b.level == 0:
+		_set_level(b, 1)
+	b.pop = mini(b.capacity(), b.pop + n)
+	_labor_dirty = true
+
+
+# ---------------------------------------------------------------- Risiken
+func _update_risks() -> void:
+	var month_frac := 30.0 / float(Defs.TICKS_PER_MONTH)
+	var to_burn := []
+	var to_collapse := []
+	for b: Building in buildings.values():
+		if b.kind == "ruin":
+			continue
+		if b.burning > 0:
+			b.burning -= 30
+			# Funkenflug
+			for nb in _neighbors(b, 1):
+				if nb.burning == 0 and nb.kind != "ruin":
+					nb.fire_risk += 6.0
+			if b.burning <= 0:
+				to_collapse.append(b)
+			continue
+		var fire: float = b.def.get("fire", 0)
+		var dmg: float = b.def.get("damage", 0)
+		if b.is_house():
+			var info: Dictionary = b.levels()[b.level]
+			fire = info.fire
+			dmg = info.damage
+		b.fire_risk += fire * month_frac * rng.randf_range(0.5, 1.5)
+		b.damage += dmg * month_frac * rng.randf_range(0.5, 1.5)
+		if b.fire_risk >= 100.0:
+			to_burn.append(b)
+		elif b.damage >= 100.0:
+			to_collapse.append(b)
+	for b: Building in to_burn:
+		start_fire(b)
+	for b: Building in to_collapse:
+		if buildings.has(b.id):
+			if b.burning <= 0 and b.damage >= 100.0:
+				message.emit("%s ist eingestürzt!" % b.name(), "collapse", Vector2i(b.x, b.y))
+			remove_building(b, true)
+
+
+func start_fire(b: Building) -> void:
+	if b.burning > 0 or b.kind == "ruin":
+		return
+	b.burning = 480
+	b.fire_risk = 0.0
+	message.emit("Feuer! %s brennt." % b.name(), "fire", Vector2i(b.x, b.y))
+	_labor_dirty = true
+	building_updated.emit(b)
+	walker_ai.alert_prefects(b)
+
+
+func extinguish(b: Building) -> void:
+	if b.burning <= 0:
+		return
+	b.burning = 0
+	remove_building(b, true)
+
+
+func _neighbors(b: Building, r: int) -> Array:
+	var out := []
+	var seen := {}
+	for ty in range(b.y - r, b.y + b.size + r):
+		for tx in range(b.x - r, b.x + b.size + r):
+			var o := building_at(tx, ty)
+			if o and o != b and not seen.has(o.id):
+				seen[o.id] = true
+				out.append(o)
+	return out
+
+
+## Wirkung eines vorbeigehenden Walkers auf Gebäude im Umkreis
+func apply_service(service: String, t: Vector2i, w: Walker) -> void:
+	var r := Defs.SERVICE_RADIUS
+	var seen := {}
+	for ty in range(t.y - r, t.y + r + 1):
+		for tx in range(t.x - r, t.x + r + 1):
+			var b := building_at(tx, ty)
+			if b == null or seen.has(b.id):
+				continue
+			seen[b.id] = true
+			match service:
+				"fire":
+					if b.burning > 0:
+						walker_ai.respond_fire(w, b)
+					else:
+						b.fire_risk = 0.0
+				"repair":
+					b.damage = 0.0
+				"tax":
+					if b.is_house():
+						b.tax_timer = Defs.SERVICE_DURATION
+				"market":
+					if b.is_house():
+						walker_ai.sell_to_house(w, b)
+				_:
+					if b.is_house():
+						b.services[service] = Defs.SERVICE_DURATION
+
+
+# ================================================================ Monatsende
+func _end_of_month() -> void:
+	var m := month_index()
+	# Löhne
+	var wages := int(round(employed * wage / 12.0))
+	spend(wages, "wages")
+	# Steuern
+	var taxes := 0.0
+	for b: Building in buildings.values():
+		if b.is_house() and b.pop > 0 and b.tax_timer > 0:
+			taxes += b.pop * float(b.levels()[b.level].wealth) * tax_rate / 100.0 / 12.0
+	if count_type("senate") > 0:
+		taxes *= 1.2
+	earn(int(round(taxes)), "taxes")
+	_update_sentiment()
+	_update_gods()
+	for k in effects.keys():
+		effects[k] = int(effects[k]) - 1
+		if effects[k] <= 0:
+			effects.erase(k)
+	for k in festival_cooldown.keys():
+		festival_cooldown[k] = int(festival_cooldown[k]) - 1
+		if festival_cooldown[k] <= 0:
+			festival_cooldown.erase(k)
+	pop_history.append(population)
+	if pop_history.size() > 48:
+		pop_history.pop_front()
+	var new_rank := Defs.rank_for_population(population)
+	if new_rank > rank:
+		rank = new_rank
+		message.emit("Die Stadt ist zum %s aufgestiegen! Neue Gebäude sind verfügbar." % Defs.ranks[rank].name, "rank", Vector2i(-1, -1))
+		rank_changed.emit(rank)
+	if m % 12 == 0:
+		records.last = records.this
+		records.this = {}
+		for c in RECORD_KEYS:
+			records.this[c] = 0
+		trade.new_year()
+	if treasury < -500 and m % 3 == 0:
+		message.emit("Die Stadtkasse ist leer! Rom sieht das nicht gern – baue sparsam und erhöhe die Einnahmen.", "warn", Vector2i(-1, -1))
+	month_passed.emit()
+
+
+func _update_sentiment() -> void:
+	var target := 55.0
+	if workforce > 0:
+		var unemployment := float(workforce - employed) / float(workforce) * 100.0
+		target -= minf(35.0, maxf(0.0, unemployment - 6.0) * 1.2)
+	target -= float(tax_rate - 8) * 3.0
+	target += float(wage - DEFAULT_WAGE) * 4.0
+	var fed := 0
+	var entertained := 0
+	var total := 0
+	for b: Building in buildings.values():
+		if b.is_house() and b.pop > 0:
+			total += b.pop
+			if b.food_types() > 0 or (b.house_type() == "pleb" and b.level < 3):
+				fed += b.pop
+			if b.services.has("theater") or b.services.has("arena") or b.services.has("baths"):
+				entertained += b.pop
+	if total > 0:
+		target += (float(fed) / total - 0.6) * 25.0
+		target += float(entertained) / total * 10.0
+	if population < 400:
+		target += 8.0   # Pioniergeist einer jungen Kolonie
+	if effects.get("venus_blessing", 0) > 0:
+		target += 12.0
+	if effects.get("venus_wrath", 0) > 0:
+		target -= 12.0
+	sentiment = clampf(lerpf(sentiment, clampf(target, 0.0, 100.0), 0.35), 0.0, 100.0)
+
+
+func unemployment_percent() -> float:
+	if workforce <= 0:
+		return 0.0
+	return float(workforce - employed) / float(workforce) * 100.0
+
+
+# ---------------------------------------------------------------- Götter
+func temples_of(god: String) -> int:
+	var n := 0
+	for b: Building in buildings.values():
+		if b.def.get("god", "") == god and b.is_active():
+			n += 1
+	return n
+
+
+func god_target(god: String) -> float:
+	var required := population / 600.0
+	var t := 50.0 + clampf((temples_of(god) - required) * 22.0, -40.0, 40.0)
+	return t
+
+
+func _update_gods() -> void:
+	for god: String in favor:
+		var target := god_target(god)
+		favor[god] = move_toward(float(favor[god]), target, 3.0)
+	if population < 300:
+		return
+	for god: String in favor:
+		var f: float = favor[god]
+		if f >= 85.0 and rng.randf() < 0.12:
+			_blessing(god)
+			favor[god] = f - 25.0
+		elif f <= 15.0 and rng.randf() < 0.12:
+			_wrath(god)
+			favor[god] = f + 25.0
+
+
+func festival_cost() -> int:
+	return maxi(100, population / 2)
+
+
+func hold_festival(god: String) -> bool:
+	var cost := festival_cost()
+	if treasury < cost or festival_cooldown.has(god):
+		return false
+	spend(cost, "festivals")
+	favor[god] = minf(100.0, float(favor[god]) + 30.0)
+	festival_cooldown[god] = 6
+	sentiment = minf(100.0, sentiment + 5.0)
+	message.emit("Ein prächtiges Fest zu Ehren von %s erfreut Götter und Bürger." % Defs.gods[god].name, "god", Vector2i(-1, -1))
+	return true
+
+
+func _blessing(god: String) -> void:
+	var g: Dictionary = Defs.gods[god]
+	match god:
+		"jupiter":
+			earn(500 + population / 2, "gifts")
+		_:
+			effects[god + "_blessing"] = 12
+	message.emit(g.blessing, "blessing", Vector2i(-1, -1))
+
+
+func _wrath(god: String) -> void:
+	var g: Dictionary = Defs.gods[god]
+	var list := buildings.values().filter(func(b): return b.kind != "ruin" and b.burning == 0)
+	match god:
+		"jupiter":
+			if not list.is_empty():
+				var b: Building = list[rng.randi_range(0, list.size() - 1)]
+				message.emit(g.wrath, "wrath", Vector2i(b.x, b.y))
+				remove_building(b, true)
+				return
+		"vulcan":
+			if not list.is_empty():
+				var b: Building = list[rng.randi_range(0, list.size() - 1)]
+				message.emit(g.wrath, "wrath", Vector2i(b.x, b.y))
+				start_fire(b)
+				return
+		"mercury":
+			var whs := buildings_of_kind("storage")
+			if not whs.is_empty():
+				var b: Building = whs[rng.randi_range(0, whs.size() - 1)]
+				for k in b.stock:
+					b.stock[k] = int(b.stock[k]) / 2
+				message.emit(g.wrath, "wrath", Vector2i(b.x, b.y))
+				return
+		"neptune":
+			for w: Walker in walkers.values():
+				if w.role == "ship":
+					walkers.erase(w.id)
+					break
+			effects["neptune_wrath"] = 6
+		_:
+			effects[god + "_wrath"] = 6
+	message.emit(g.wrath, "wrath", Vector2i(-1, -1))
+
+
+# ================================================================ Speichern
+func to_dict() -> Dictionary:
+	var bl := []
+	for b: Building in buildings.values():
+		bl.append(b.to_dict())
+	var wl := []
+	for w: Walker in walkers.values():
+		wl.append(w.to_dict())
+	return {
+		"version": 1,
+		"map_id": map_id, "map": map.to_dict(), "buildings": bl, "walkers": wl,
+		"next_id": next_id, "tick": tick, "treasury": treasury, "tax_rate": tax_rate, "wage": wage,
+		"sentiment": sentiment, "rank": rank, "labor_priority": labor_priority, "favor": favor,
+		"effects": effects, "festival_cooldown": festival_cooldown, "records": records,
+		"pop_history": pop_history, "rng_seed": rng.seed, "rng_state": rng.state, "trade": trade.to_dict(),
+	}
+
+
+static func from_dict(d: Dictionary) -> City:
+	var c := City.new()
+	c.map_id = d.map_id
+	c.map = CityMap.from_dict(d.map)
+	c.next_id = int(d.next_id)
+	c.tick = int(d.tick)
+	c.treasury = int(d.treasury)
+	c.tax_rate = int(d.tax_rate)
+	c.wage = int(d.wage)
+	c.sentiment = float(d.sentiment)
+	c.rank = int(d.rank)
+	c.labor_priority = d.labor_priority
+	c.favor = d.favor
+	c.effects = d.effects
+	c.festival_cooldown = d.festival_cooldown
+	c.records = d.records
+	c.pop_history = d.pop_history
+	c.rng.seed = int(d.rng_seed)
+	c.rng.state = int(d.rng_state)
+	for bd in d.buildings:
+		var b := Building.from_dict(bd)
+		c.buildings[b.id] = b
+		for ty in range(b.y, b.y + b.size):
+			for tx in range(b.x, b.x + b.size):
+				c.map.occupant[c.map.idx(tx, ty)] = b.id
+	for wd in d.walkers:
+		var w := Walker.from_dict(wd)
+		c.walkers[w.id] = w
+	c.trade = Trade.new(c)
+	c.trade.from_dict(d.trade)
+	c._init_common()
+	c._update_labor()
+	c._count_population()
+	c._update_desirability()
+	return c

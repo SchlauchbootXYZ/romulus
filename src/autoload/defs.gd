@@ -16,7 +16,7 @@ const CART_LOAD := 10
 const WALKER_SPEED := 0.12            # Felder pro Tick
 const ROAM_DISTANCE := 32
 const SERVICE_RADIUS := 2
-const SERVICE_DURATION := 360         # Ticks, die ein Walker-Besuch wirkt
+const SERVICE_DURATION := 900         # Ticks, die ein Walker-Besuch wirkt
 const WORKER_RATIO := 0.4
 
 const LABOR_CATEGORIES := ["food", "industry", "infrastructure", "services", "admin", "commerce"]
@@ -43,7 +43,7 @@ const HOUSE_SERVICES := ["water", "religion", "health", "baths", "education", "l
 const HOUSE_GOODS := ["pottery", "oil", "furniture", "wine"]
 ## Jahresverbrauch je Einwohner
 const GOOD_CONSUMPTION := {"pottery": 0.12, "oil": 0.12, "furniture": 0.08, "wine": 0.12}
-const FOOD_PER_PERSON_YEAR := 1.0
+const FOOD_PER_PERSON_YEAR := 0.6
 
 # Geländetypen (siehe CityMap.Terrain)
 const TERRAIN_NAMES := ["Wiese", "Fruchtbares Land", "Wald", "Fels", "Erzfels", "Marmorfels",

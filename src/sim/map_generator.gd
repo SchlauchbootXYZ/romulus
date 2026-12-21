@@ -373,11 +373,15 @@ func _lay_via(a: Vector2i, b: Vector2i) -> void:
 			if nx < 0 or ny < 0 or nx >= n or ny >= n:
 				continue
 			var t := _get_t(nx, ny)
-			if t == T.DEEP or t == T.SHALLOW or t == T.ROCK or t == T.ORE or t == T.MARBLE:
+			if t == T.ROCK or t == T.ORE or t == T.MARBLE:
 				continue
 			var cost := 1.0
 			if t == T.FOREST:
 				cost = 2.5
+			elif t == T.SHALLOW:
+				cost = 14.0     # Brücke
+			elif t == T.DEEP:
+				cost = 30.0
 			if nd != cd:
 				cost += 8.0
 			var ni := (ny * n + nx) * 4 + nd
