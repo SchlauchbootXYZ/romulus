@@ -1,24 +1,101 @@
 extends Node
 ## Wurzelknoten: wechselt zwischen Hauptmenü und Spiel und erledigt automatisierte Screenshots.
 
+var current: Node
 var _frames := 0
 var _shot_path := ""
-var _shot_frames := 60
+var _shot_frames := 90
 
 
 func _ready() -> void:
+	Game.main = self
 	_shot_path = Game.arg("screenshot")
-	_shot_frames = int(Game.arg("frames", "60"))
-	var view := CityView.new()
-	add_child(view)
-	view.setup_map(MapGenerator.generate(Game.arg("map", "tiber")))
+	_shot_frames = int(Game.arg("frames", "90"))
+	var scene := Game.arg("scene", "menu")
+	if scene == "menu" or scene == "maps":
+		show_menu()
+		if scene == "maps":
+			current._maps_page()
+	else:
+		_start_scripted()
+
+
+func _replace(n: Node) -> void:
+	if current:
+		current.queue_free()
+	current = n
+	add_child(n)
+
+
+func show_menu() -> void:
+	Game.city = null
+	_replace(MainMenu.new())
+
+
+func start_city(c: City) -> void:
+	var gs := GameScreen.new()
+	_replace(gs)
+	gs.setup(c)
+
+
+## Für Screenshots und Tests: Stadt per Kommandozeile aufbauen
+func _start_scripted() -> void:
+	var c := City.create(Game.arg("map", "tiber"))
+	if Game.args.has("demo"):
+		DemoBuilder.build(c, int(Game.arg("demo", "3")), Game.args.has("rich"))
+		for i in int(Game.arg("months", "6")) * Defs.TICKS_PER_MONTH:
+			c.step()
+		if Game.args.has("open_routes"):
+			c.treasury += 20000
+			for p in c.trade.routes.keys().slice(0, 4):
+				c.trade.open_route(p)
+	start_city(c)
+	var gs: GameScreen = current
 	if Game.args.has("camera"):
-		var c := Game.arg("camera").split(",")
-		view.camera.center_on_tile(Vector2(float(c[0]), float(c[1])))
+		var p := Game.arg("camera").split(",")
+		gs.view.camera.center_on_tile(Vector2(float(p[0]), float(p[1])))
 	if Game.args.has("zoom"):
 		var z := float(Game.arg("zoom"))
-		view.camera.zoom = Vector2(z, z)
-		view.camera.target_zoom = z
+		gs.view.camera.zoom = Vector2(z, z)
+		gs.view.camera.target_zoom = z
+	if Game.args.has("overlay"):
+		gs.view.set_overlay(Game.arg("overlay"))
+	if Game.args.has("select"):
+		var sel := Game.arg("select")
+		var b: Building = null
+		if "," in sel:
+			var p := sel.split(",")
+			b = c.building_at(int(p[0]), int(p[1]))
+		else:
+			for bb: Building in c.buildings.values():
+				if bb.type == sel and (b == null or bb.level > b.level):
+					b = bb
+		if b:
+			gs.view.select(b)
+			gs.hud.info.show_building(b)
+	if Game.args.has("advisor"):
+		gs.hud.advisors.open(Game.arg("advisor"))
+	if Game.args.has("world"):
+		gs.hud.world.open()
+	if Game.args.has("tool"):
+		gs.view.set_tool(Game.arg("tool"))
+	Game.speed_index = int(Game.arg("speed", "1"))
+	if Game.args.has("mouse"):
+		var m := Game.arg("mouse").split(",")
+		await get_tree().process_frame
+		Input.warp_mouse(Vector2(float(m[0]), float(m[1])))
+		if Game.args.has("drag"):
+			var d := Game.arg("drag").split(",")
+			var press := InputEventMouseButton.new()
+			press.button_index = MOUSE_BUTTON_LEFT
+			press.pressed = true
+			press.position = Vector2(float(m[0]), float(m[1]))
+			Input.parse_input_event(press)
+			await get_tree().process_frame
+			Input.warp_mouse(Vector2(float(d[0]), float(d[1])))
+			var mv := InputEventMouseMotion.new()
+			mv.position = Vector2(float(d[0]), float(d[1]))
+			Input.parse_input_event(mv)
 
 
 func _process(_delta: float) -> void:

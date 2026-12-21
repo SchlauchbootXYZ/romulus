@@ -1,0 +1,319 @@
+class_name InfoPanel
+extends PanelContainer
+## Infofenster zum ausgewählten Gebäude.
+
+var hud: Hud
+var building: Building
+var _timer := 0.0
+var _body: VBoxContainer
+
+
+func setup(h: Hud) -> void:
+	hud = h
+	visible = false
+	set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	custom_minimum_size = Vector2(410, 0)
+	grow_vertical = Control.GROW_DIRECTION_BEGIN
+	position = Vector2(10, 0)
+	_body = UITheme.vbox(6)
+	add_child(_body)
+	hud.city.building_removed.connect(func(b):
+		if b == building:
+			close())
+
+
+func show_building(b: Building) -> void:
+	building = b
+	visible = true
+	_rebuild()
+
+
+func close() -> void:
+	visible = false
+	building = null
+	hud.view.select(null)
+
+
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	_timer -= delta
+	var hovered := get_global_rect().has_point(get_global_mouse_position())
+	if _timer <= 0.0 and not hovered:
+		_timer = 0.6
+		_rebuild()
+	# unten links verankert halten
+	var vh := get_parent_area_size().y
+	position = Vector2(10, vh - size.y - 40)
+
+
+func _rebuild() -> void:
+	for c in _body.get_children():
+		_body.remove_child(c)
+		c.queue_free()
+	var b := building
+	if b == null or not hud.city.buildings.has(b.id):
+		visible = false
+		return
+	var city := hud.city
+	# Kopf
+	var head := UITheme.hbox(10)
+	head.add_child(UITheme.thumb(b.sprite_key(), Vector2(72, 60)))
+	var tv := UITheme.vbox(0)
+	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tv.add_child(UITheme.label(b.name(), "Title", 20))
+	tv.add_child(UITheme.label(_subtitle(b), "Small"))
+	head.add_child(tv)
+	var x := UITheme.button("✕", close, "FlatButton")
+	x.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	head.add_child(x)
+	_body.add_child(head)
+	var desc: String = b.def.get("desc", "")
+	if b.kind == "ruin":
+		desc = "Überreste von „%s“. Räume die Ruine mit dem Abriss-Werkzeug." % Defs.building(b.ruin_of).get("name", "Gebäude") if b.ruin_of != "" else "Überreste eines Gebäudes."
+	if desc != "":
+		var d := UITheme.label(desc, "Small")
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d.custom_minimum_size.x = 380
+		_body.add_child(d)
+	_body.add_child(HSeparator.new())
+	if b.burning > 0:
+		_warn("Das Gebäude brennt! Vigiles sind alarmiert.")
+	elif b.kind not in ["decoration", "ruin"] and not city.has_access(b):
+		_warn("Keine Straße in Reichweite – das Gebäude kann nicht arbeiten.")
+	match b.kind:
+		"house":
+			_house(b)
+		"farm", "workshop":
+			_producer(b)
+		"storage":
+			_storage(b)
+		"market":
+			_market(b)
+		"service":
+			_service(b)
+		"dock":
+			_dock(b)
+	if b.needs_workers() > 0:
+		_workers(b)
+	if b.kind not in ["decoration", "ruin"]:
+		_risks(b)
+
+
+func _subtitle(b: Building) -> String:
+	match b.kind:
+		"house":
+			return "Wohnhaus · Stufe %d von %d" % [b.level, b.levels().size() - 1]
+		"farm":
+			return "Erzeuger · %s" % Defs.good_name(b.def.produces)
+		"workshop":
+			return "Werkstatt · %s → %s" % [Defs.good_name(b.def.consumes), Defs.good_name(b.def.produces)]
+		"storage":
+			return "Lager · %d von %d Einheiten" % [b.stock_total(), b.capacity_storage()]
+		"service":
+			return Defs.SERVICE_NAMES.get(b.def.service, "Dienst")
+		"decoration":
+			var d: Array = b.def.desirability
+			return "Schmuck · Attraktivität %+d, Reichweite %d" % [int(d[0]), int(d[1])]
+	return Defs.BUILD_CATEGORY_NAMES.get(b.def.get("category", ""), "")
+
+
+func _warn(text: String) -> void:
+	var l := UITheme.label(text)
+	l.add_theme_color_override("font_color", UITheme.BAD)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = 380
+	_body.add_child(l)
+
+
+func _row(caption: String, value: String, color := UITheme.INK) -> void:
+	var h := UITheme.hbox(8)
+	var c := UITheme.label(caption)
+	c.add_theme_color_override("font_color", UITheme.INK_DIM)
+	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(c)
+	var v := UITheme.label(value, "Value", 15)
+	v.add_theme_color_override("font_color", color)
+	h.add_child(v)
+	_body.add_child(h)
+
+
+func _bar(caption: String, value: float, color: Color) -> void:
+	var h := UITheme.hbox(8)
+	var c := UITheme.label(caption)
+	c.custom_minimum_size.x = 110
+	c.add_theme_color_override("font_color", UITheme.INK_DIM)
+	h.add_child(c)
+	var p := ProgressBar.new()
+	p.min_value = 0
+	p.max_value = 100
+	p.value = value
+	p.show_percentage = false
+	p.custom_minimum_size = Vector2(0, 12)
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = color
+	fill.set_corner_radius_all(2)
+	p.add_theme_stylebox_override("fill", fill)
+	h.add_child(p)
+	_body.add_child(h)
+
+
+func _house(b: Building) -> void:
+	var city := hud.city
+	if b.level == 0:
+		_row("Bewohner", "noch niemand")
+		var l := UITheme.label("Ein Bauplatz. Einwanderer kommen, wenn die Stadt einen guten Ruf hat und eine Straße zur Via führt." if b.house_type() == "pleb" else "Patrizier ziehen erst ein, wenn die Umgebung prächtig ist (Attraktivität ≥ 18) und alles für eine Domus bereitsteht.", "Small")
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = 380
+		_body.add_child(l)
+		if b.house_type() == "patrician":
+			_needs(b, 1)
+		return
+	_row("Bewohner", "%d / %d" % [b.pop, b.capacity()])
+	if b.house_type() == "pleb":
+		_row("davon arbeitsfähig", str(int(b.pop * Defs.WORKER_RATIO)))
+	var foods := []
+	for f in Defs.food_goods:
+		if b.food.get(f, 0.0) >= 0.1:
+			foods.append("%s %d" % [Defs.good_name(f), int(round(b.food[f]))])
+	_row("Vorräte", ", ".join(foods) if not foods.is_empty() else "keine", UITheme.INK if not foods.is_empty() else UITheme.INK_DIM)
+	var goods := []
+	for g in Defs.HOUSE_GOODS:
+		if b.goods.get(g, 0.0) >= 0.05:
+			goods.append(Defs.good_name(g))
+	if not goods.is_empty():
+		_row("Waren", ", ".join(goods))
+	_row("Steuern", "werden gezahlt" if b.tax_timer > 0 else "kein Steuereintreiber", UITheme.GOOD if b.tax_timer > 0 else UITheme.WARN)
+	_row("Attraktivität", "%+.1f" % b.desirability)
+	if b.problem != "":
+		_warn("Verfällt bald – es fehlt: %s" % b.problem)
+	if b.level + 1 < b.levels().size():
+		_needs(b, b.level + 1)
+	else:
+		var l := UITheme.label("Höchste Stufe erreicht – ein Schmuckstück der Stadt!", "Small")
+		l.add_theme_color_override("font_color", UITheme.GOOD)
+		_body.add_child(l)
+
+
+func _needs(b: Building, lvl: int) -> void:
+	var info: Dictionary = b.levels()[lvl]
+	_body.add_child(UITheme.label("Für „%s“ (%d Bewohner) braucht es:" % [info.name, int(info.pop)], "Heading", 14))
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 12)
+	flow.custom_minimum_size.x = 380
+	var needs: Dictionary = info.needs
+	for k: String in needs:
+		var ok: bool
+		var name: String
+		if k == "food":
+			name = "%d× Nahrung" % int(needs[k])
+			ok = b.food_types() >= int(needs[k])
+		elif k in Defs.HOUSE_GOODS:
+			name = Defs.good_name(k)
+			ok = b.goods.get(k, 0.0) >= 0.05
+		else:
+			name = Defs.SERVICE_NAMES.get(k, k)
+			ok = b.services.has(k)
+		flow.add_child(_check(name, ok))
+	if float(info.desirability) > -50:
+		flow.add_child(_check("Attraktivität %d" % int(info.desirability), b.desirability >= float(info.desirability)))
+	_body.add_child(flow)
+
+
+func _check(text: String, ok: bool) -> Label:
+	var l := UITheme.label(("✔ " if ok else "✘ ") + text)
+	l.add_theme_color_override("font_color", UITheme.GOOD if ok else UITheme.BAD)
+	return l
+
+
+func _producer(b: Building) -> void:
+	var good: String = b.def.produces
+	_bar("Produktion", b.progress, Color(0.75, 0.6, 0.25))
+	if b.kind == "workshop":
+		var inp: String = b.def.consumes
+		_row("Vorrat %s" % Defs.good_name(inp), "%d / %d je Fertigung" % [int(b.stock.get(inp, 0)), int(b.def.batch)],
+				UITheme.INK if int(b.stock.get(inp, 0)) >= int(b.def.batch) else UITheme.WARN)
+	_row("Fertig: %s" % Defs.good_name(good), "%d Einheiten" % int(b.stock.get(good, 0)))
+	if b.def.get("requires", "") == "fertile":
+		_row("Bodenqualität", "%d %%" % roundi(b.fertility_factor * 100.0))
+	var carts := 0
+	for wid in b.walker_ids:
+		var w: Walker = hud.city.walkers.get(wid)
+		if w and w.role == "cart":
+			carts += 1
+	if int(b.stock.get(good, 0)) >= Defs.CART_LOAD * 2 and carts == 0:
+		_warn("Lager voll – kein Abnehmer erreichbar (Lager, Kornspeicher oder Werkstatt bauen).")
+	var year := 2880.0 / float(b.def.cycle) * float(b.def.batch)
+	_row("Leistung bei voller Belegschaft", "≈ %d / Jahr" % roundi(year * (b.fertility_factor if b.def.get("requires", "") == "fertile" else 1.0)))
+
+
+func _storage(b: Building) -> void:
+	_bar("Belegung", 100.0 * b.stock_total() / maxf(1.0, b.capacity_storage()), Color(0.6, 0.5, 0.3))
+	_body.add_child(UITheme.label("Annehmen:", "Heading", 14))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 16)
+	for g in Defs.all_goods:
+		if not b.accept.has(g):
+			continue
+		if b.def.get("storage") == "food" and Defs.goods[g].category != "food":
+			continue
+		var cb := CheckBox.new()
+		cb.focus_mode = Control.FOCUS_NONE
+		cb.text = "%s  %d" % [Defs.good_name(g), int(b.stock.get(g, 0))]
+		cb.button_pressed = b.accept[g]
+		cb.toggled.connect(func(on): b.accept[g] = on)
+		grid.add_child(cb)
+	_body.add_child(grid)
+
+
+func _market(b: Building) -> void:
+	var lines := []
+	for g in Defs.food_goods + Defs.HOUSE_GOODS:
+		var n := int(b.stock.get(g, 0))
+		if n > 0:
+			lines.append("%s %d" % [Defs.good_name(g), n])
+	_row("Angebot", ", ".join(lines) if not lines.is_empty() else "leer – Einkäuferin holt Waren aus Speichern", UITheme.INK if not lines.is_empty() else UITheme.WARN)
+
+
+func _service(b: Building) -> void:
+	var god: String = b.def.get("god", "")
+	if god != "":
+		var g: Dictionary = Defs.gods[god]
+		_row("Gottheit", "%s, %s" % [g.name, g.title])
+		_bar("Gunst", float(hud.city.favor[god]), Color(0.75, 0.6, 0.9))
+	var n := 0
+	for wid in b.walker_ids:
+		if hud.city.walkers.has(wid):
+			n += 1
+	_row("Unterwegs", "%d %s" % [n, Defs.walkers.get(b.def.walker, {}).get("name", "Walker")])
+
+
+func _dock(b: Building) -> void:
+	var open := 0
+	for p in hud.city.trade.routes:
+		if hud.city.trade.routes[p].open and hud.city.trade.routes[p].kind == "sea":
+			open += 1
+	_row("Seehandelsrouten", str(open))
+	var l := UITheme.label("Schiffe legen hier an und handeln mit den Lagerhäusern, die über Straßen erreichbar sind.", "Small")
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = 380
+	_body.add_child(l)
+
+
+func _workers(b: Building) -> void:
+	var eff := b.efficiency()
+	_row("Arbeiter", "%d / %d" % [b.workers, b.needs_workers()], UITheme.GOOD if eff >= 1.0 else UITheme.WARN if eff > 0 else UITheme.BAD)
+
+
+func _risks(b: Building) -> void:
+	_body.add_child(HSeparator.new())
+	_bar("Brandgefahr", b.fire_risk, Color(0.9, 0.45, 0.2))
+	_bar("Baufälligkeit", b.damage, Color(0.6, 0.55, 0.5))
+	var demolish := UITheme.button("Abreißen", func():
+		hud.city.remove_building(b)
+		close())
+	demolish.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_body.add_child(demolish)

@@ -1,24 +1,372 @@
 class_name CityView
 extends Node2D
-## Detailansicht der Stadt: Boden, Objekte, Kamera.
+## Detailansicht der Stadt: Boden, Markierungen, Objekte, Bauvorschau, Werkzeuge und Kamera.
 
-var city_map: CityMap
+signal building_clicked(b: Building)
+signal hover_changed(tile: Vector2i)
+signal tool_changed(tool: String)
+signal placement_hint(text: String, ok: bool)
+
+const OK_COLOR := Color(0.35, 0.95, 0.45, 0.42)
+const BAD_COLOR := Color(1.0, 0.25, 0.2, 0.45)
+const SEL_COLOR := Color(1.0, 0.85, 0.35, 0.9)
+
+var city: City
 var terrain: TerrainLayer
+var marker: Node2D
+var objects: ObjectLayer
+var ghosts: Node2D
 var camera: CameraController
 
+var tool := ""                  ## "", "road", "plaza", "demolish" oder Gebäudetyp
+var hover := Vector2i(-1, -1)
+var drag_start := Vector2i(-1, -1)
+var dragging := false
+var selected: Building = null
+var overlay := ""
 
-func setup_map(m: CityMap) -> void:
-	city_map = m
+var _plan: Array = []           ## [{type, x, y, ok}]
+var _plan_tiles: Array = []     ## [[Vector2i, ok]] für Straße/Platz/Abriss
+var _ghost_pool: Array = []
+
+
+func setup(c: City) -> void:
+	city = c
 	terrain = TerrainLayer.new()
 	add_child(terrain)
-	terrain.setup(m)
+	terrain.setup(c.map)
+	marker = Node2D.new()
+	marker.draw.connect(_draw_marker)
+	add_child(marker)
+	objects = ObjectLayer.new()
+	add_child(objects)
+	objects.setup(c)
+	ghosts = Node2D.new()
+	ghosts.z_index = 10
+	add_child(ghosts)
 	camera = CameraController.new()
-	camera.map_size = m.size
+	camera.map_size = c.map.size
 	add_child(camera)
 	camera.make_current()
-	camera.center_on_tile(Vector2(m.size / 2, m.size / 2))
+	camera.center_on_tile(Vector2(c.map.entry) + Vector2(14, 0))
+	c.tiles_changed.connect(func(r): terrain.refresh_tiles(r))
+	c.building_removed.connect(func(b):
+		if selected == b:
+			select(null))
+	terrain.set_grid(Settings.show_grid)
+
+
+# ================================================================ Werkzeuge
+func set_tool(t: String) -> void:
+	tool = t
+	dragging = false
+	_update_preview()
+	tool_changed.emit(tool)
+	if t != "":
+		select(null)
+
+
+func select(b: Building) -> void:
+	selected = b
+	objects.set_highlight(b.id if b else 0)
+	marker.queue_redraw()
+
+
+func mouse_tile() -> Vector2i:
+	var p := Defs.screen_to_tile(get_global_mouse_position())
+	return Vector2i(floori(p.x), floori(p.y))
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if camera and camera.handle_input(event):
+	if camera.handle_input(event):
 		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventMouseMotion:
+		_update_hover()
+	elif event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				_update_hover()
+				drag_start = hover
+				dragging = true
+				_update_preview()
+			elif dragging:
+				dragging = false
+				_apply()
+			get_viewport().set_input_as_handled()
+		elif mb.button_index == MOUSE_BUTTON_RIGHT and not mb.pressed:
+			cancel()
+			get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("cancel"):
+		if cancel():
+			get_viewport().set_input_as_handled()
+
+
+## Bricht die aktuelle Aktion ab; false, wenn nichts abzubrechen war.
+func cancel() -> bool:
+	if dragging:
+		dragging = false
+		_update_preview()
+	elif tool != "":
+		set_tool("")
+	elif selected:
+		select(null)
+	else:
+		return false
+	return true
+
+
+func _process(_delta: float) -> void:
+	if city and mouse_tile() != hover:
+		_update_hover()
+
+
+func _update_hover() -> void:
+	var t := mouse_tile()
+	if t == hover:
+		return
+	hover = t
+	hover_changed.emit(t)
+	_update_preview()
+
+
+func _building_origin(type: String, t: Vector2i) -> Vector2i:
+	var s := int(Defs.building(type).size)
+	return t - Vector2i((s - 1) / 2, (s - 1) / 2)
+
+
+func refresh_preview() -> void:
+	_update_preview()
+
+
+func _update_preview() -> void:
+	_plan = []
+	_plan_tiles = []
+	var hint := ""
+	var hint_ok := true
+	if tool == "" or not city.map.in_bounds(hover.x, hover.y):
+		_show_ghosts()
+		marker.queue_redraw()
+		placement_hint.emit("", true)
+		return
+	match tool:
+		"road", "plaza":
+			var tiles := _road_path(drag_start if dragging else hover, hover)
+			var cost := 0
+			for t: Vector2i in tiles:
+				var ok: bool
+				if tool == "road":
+					ok = city.can_place_road(t.x, t.y) or city.map.has_road(t.x, t.y)
+					if ok and not city.map.has_road(t.x, t.y):
+						cost += city.road_cost(t.x, t.y)
+				else:
+					ok = city.map.roads[city.map.idx(t.x, t.y)] == CityMap.ROAD and not city.map.is_water(t.x, t.y)
+					if ok:
+						cost += int(Defs.building("plaza").cost)
+				_plan_tiles.append([t, ok])
+			hint = "%s – %d Dn" % ["Straße" if tool == "road" else "Platz", cost]
+			hint_ok = cost <= city.treasury
+			if tool == "plaza" and cost == 0:
+				hint = "Plätze werden auf vorhandene Straßen gelegt"
+				hint_ok = false
+		"demolish":
+			var r := _rect(drag_start if dragging else hover, hover)
+			for y in range(r.position.y, r.end.y):
+				for x in range(r.position.x, r.end.x):
+					var i := city.map.idx(x, y)
+					if city.map.occupant[i] != 0 or city.map.roads[i] != 0 or city.map.trees[i] != 0:
+						_plan_tiles.append([Vector2i(x, y), false])
+			hint = "Abreißen / Roden" if not _plan_tiles.is_empty() else ""
+		_:
+			var def := Defs.building(tool)
+			var s := int(def.size)
+			var multi: bool = def.kind == "house" or (def.kind == "decoration" and s == 1)
+			if dragging and multi:
+				var r := _rect(drag_start, hover)
+				var count := 0
+				var cost := 0
+				var y := r.position.y
+				while y == r.position.y or y + s <= r.end.y:
+					var x := r.position.x
+					while x == r.position.x or x + s <= r.end.x:
+						var chk := city.can_place(tool, x, y)
+						var ok: bool = chk.ok and city.treasury >= cost + int(def.cost)
+						if ok:
+							cost += int(def.cost)
+							count += 1
+						_plan.append({"type": tool, "x": x, "y": y, "ok": ok})
+						x += s
+					y += s
+				hint = "%d × %s – %d Dn" % [count, def.name, cost]
+				hint_ok = count > 0
+			else:
+				var o := _building_origin(tool, hover)
+				var chk := city.can_place(tool, o.x, o.y)
+				_plan.append({"type": tool, "x": o.x, "y": o.y, "ok": chk.ok, "side": chk.get("side", "")})
+				hint = "%s – %d Dn" % [def.name, int(def.cost)]
+				hint_ok = chk.ok
+				if not chk.ok:
+					hint += " · " + chk.reason
+				elif not _access_preview(tool, o):
+					hint += " · keine Straße in der Nähe"
+	_show_ghosts()
+	marker.queue_redraw()
+	placement_hint.emit(hint, hint_ok)
+
+
+func _access_preview(type: String, o: Vector2i) -> bool:
+	var def := Defs.building(type)
+	if def.kind == "decoration":
+		return true
+	var s := int(def.size)
+	var reach := 2 if def.kind == "house" else 1
+	for y in range(o.y - reach, o.y + s + reach):
+		for x in range(o.x - reach, o.x + s + reach):
+			if city.map.has_road(x, y):
+				return true
+	return false
+
+
+func _rect(a: Vector2i, b: Vector2i) -> Rect2i:
+	var lim := Vector2i(city.map.size - 1, city.map.size - 1)
+	var p := Vector2i(mini(a.x, b.x), mini(a.y, b.y)).clamp(Vector2i.ZERO, lim)
+	var q := Vector2i(maxi(a.x, b.x), maxi(a.y, b.y)).clamp(Vector2i.ZERO, lim)
+	return Rect2i(p, q - p + Vector2i.ONE)
+
+
+## L-förmiger Straßenverlauf; folgt zuerst der längeren Achse
+func _road_path(a: Vector2i, b: Vector2i) -> Array:
+	if not city.map.in_bounds(a.x, a.y):
+		a = b
+	var out := [a]
+	var d := b - a
+	var p := a
+	var steps := [Vector2i(signi(d.x), 0), Vector2i(0, signi(d.y))]
+	var counts := [absi(d.x), absi(d.y)]
+	var order := [0, 1] if absi(d.x) >= absi(d.y) else [1, 0]
+	for k in order:
+		for i in counts[k]:
+			p += steps[k]
+			if city.map.in_bounds(p.x, p.y):
+				out.append(p)
+	return out
+
+
+func _apply() -> void:
+	if tool == "":
+		var b := city.building_at(hover.x, hover.y)
+		select(b)
+		if b:
+			building_clicked.emit(b)
+			Audio.play("click")
+		return
+	var built := 0
+	match tool:
+		"road":
+			for e in _plan_tiles:
+				if e[1] and not city.map.has_road(e[0].x, e[0].y) and city.place_road(e[0].x, e[0].y):
+					built += 1
+		"plaza":
+			for e in _plan_tiles:
+				if e[1] and city.place_plaza(e[0].x, e[0].y):
+					built += 1
+		"demolish":
+			for e in _plan_tiles:
+				if city.demolish(e[0].x, e[0].y) >= 0:
+					built += 1
+		_:
+			for e in _plan:
+				if e.ok and city.place(e.type, e.x, e.y):
+					built += 1
+	if built > 0:
+		Audio.play("demolish" if tool == "demolish" else "build")
+	_update_preview()
+
+
+# ================================================================ Darstellung
+func _show_ghosts() -> void:
+	var i := 0
+	for e in _plan:
+		var key := _ghost_key(e)
+		var tex := Sprites.texture(key)
+		if tex == null:
+			continue
+		var sp: Sprite2D
+		if i < _ghost_pool.size():
+			sp = _ghost_pool[i]
+		else:
+			sp = Sprite2D.new()
+			sp.centered = false
+			sp.scale = Vector2(Sprites.SCALE, Sprites.SCALE)
+			ghosts.add_child(sp)
+			_ghost_pool.append(sp)
+		sp.visible = true
+		sp.texture = tex
+		var top := Defs.tile_to_screen(Vector2(e.x, e.y))
+		sp.position = top - Sprites.anchor(key) * Sprites.SCALE
+		sp.modulate = Color(1, 1, 1, 0.75) if e.ok else Color(1.0, 0.45, 0.4, 0.5)
+		i += 1
+	for j in range(i, _ghost_pool.size()):
+		_ghost_pool[j].visible = false
+
+
+func _ghost_key(e: Dictionary) -> String:
+	var type: String = e.type
+	match type:
+		"house":
+			return "house_pleb_0_0"
+		"villa":
+			return "house_villa_0_0"
+		"farm_wheat", "farm_vegetables", "farm_olives", "farm_vines":
+			return type + "_4"
+		"fishing_wharf", "dock":
+			var side: String = e.get("side", "")
+			return "%s_%s" % [type, side if side != "" else "px"]
+	return type
+
+
+func _draw_marker() -> void:
+	for e in _plan:
+		_diamond(Vector2(e.x, e.y), int(Defs.building(e.type).size), OK_COLOR if e.ok else BAD_COLOR)
+	for e in _plan_tiles:
+		var col := BAD_COLOR if tool == "demolish" else (OK_COLOR if e[1] else BAD_COLOR)
+		_diamond(Vector2(e[0]), 1, col)
+	if tool == "" and city.map.in_bounds(hover.x, hover.y):
+		var b := city.building_at(hover.x, hover.y)
+		if b:
+			_outline(Vector2(b.x, b.y), b.size, Color(1, 1, 1, 0.55), 1.5)
+		else:
+			_outline(Vector2(hover), 1, Color(1, 1, 1, 0.3), 1.0)
+	if selected and city.buildings.has(selected.id):
+		_outline(Vector2(selected.x, selected.y), selected.size, SEL_COLOR, 2.5)
+		if selected.access.x >= 0:
+			_diamond(Vector2(selected.access), 1, Color(1.0, 0.85, 0.3, 0.3))
+
+
+func _corners(t: Vector2, s: int) -> PackedVector2Array:
+	return PackedVector2Array([
+		Defs.tile_to_screen(t), Defs.tile_to_screen(t + Vector2(s, 0)),
+		Defs.tile_to_screen(t + Vector2(s, s)), Defs.tile_to_screen(t + Vector2(0, s))])
+
+
+func _diamond(t: Vector2, s: int, c: Color) -> void:
+	marker.draw_colored_polygon(_corners(t, s), c)
+
+
+func _outline(t: Vector2, s: int, c: Color, w: float) -> void:
+	var p := _corners(t, s)
+	p.append(p[0])
+	marker.draw_polyline(p, c, w, true)
+
+
+func set_overlay(kind: String) -> void:
+	overlay = kind
+	refresh_overlay()
+
+
+func refresh_overlay() -> void:
+	if overlay == "":
+		terrain.set_overlay(PackedByteArray())
+	else:
+		terrain.set_overlay(Overlays.compute(city, overlay))
