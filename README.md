@@ -2,7 +2,7 @@
 
 **Städtebau in der römischen Antike** – gründe eine Kolonie am Rand des Imperiums, versorge ihre
 Bewohner, besänftige die Götter und handle über das Mare Nostrum. Isometrische 2D-Ansicht,
-freies Spiel ohne Kampagne, für Linux und macOS.
+freies Spiel ohne Kampagne, für Linux (macOS folgt später).
 
 ![Eine gewachsene Stadt im Tal des Tiberis](docs/screenshots/stadt.jpg)
 
@@ -39,6 +39,8 @@ freies Spiel ohne Kampagne, für Linux und macOS.
 | ![Hauptmenü](docs/screenshots/hauptmenue.jpg) | ![Kartenwahl](docs/screenshots/kartenwahl.jpg) |
 | ![Weltkarte und Handel](docs/screenshots/weltkarte.jpg) | ![Berater](docs/screenshots/berater.jpg) |
 
+![Nahansicht mit Platz und Feldweg](docs/screenshots/platz.jpg)
+
 ![Overlay Attraktivität](docs/screenshots/overlay.jpg)
 
 ## Installieren und spielen
@@ -53,16 +55,9 @@ tar -xzf Romulus-linux-x86_64.tar.gz
 ./Romulus.x86_64
 ```
 
-**macOS** (Intel und Apple Silicon): ZIP entpacken und `Romulus.app` in den
-Programme-Ordner ziehen. Die App ist nur ad hoc signiert und nicht notarisiert. Beim ersten Start
-deshalb im Finder mit Rechtsklick → *Öffnen* starten, oder einmalig im Terminal:
+**macOS**: vorerst ausgesetzt. Das Export-Preset bleibt im Projekt, Pakete gibt es derzeit nur für Linux.
 
-```sh
-xattr -dr com.apple.quarantine /Applications/Romulus.app
-```
-
-Spielstände und Einstellungen liegen unter `~/.local/share/godot/app_userdata/Romulus` (Linux)
-bzw. `~/Library/Application Support/Godot/app_userdata/Romulus` (macOS).
+Spielstände und Einstellungen liegen unter `~/.local/share/godot/app_userdata/Romulus`.
 
 ## Steuerung
 
@@ -75,7 +70,7 @@ bzw. `~/Library/Application Support/Godot/app_userdata/Romulus` (macOS).
 | W A S D / Pfeiltasten, Bildschirmrand | Ansicht verschieben |
 | Leertaste / P | Pause |
 | + / − | Tempo (×1 bis ×8) |
-| R | Straße bauen |
+| R / F | Straße / Feldweg bauen |
 | Entf / X | Abriss |
 | Tab | nächstes Overlay |
 | M | Weltkarte |
@@ -85,7 +80,8 @@ bzw. `~/Library/Application Support/Godot/app_userdata/Romulus` (macOS).
 
 ## Erste Schritte
 
-1. **Straßen** von der Via aus anlegen. Alles braucht Straßenanschluss.
+1. **Straßen** oder billige **Feldwege** von der Via aus anlegen. Alles braucht Anschluss. Auf Feldwegen
+   geht es langsamer voran. **Plätze** ziehst du als Fläche auf, sie verschönern die Umgebung.
 2. **Wohnhäuser** als Bauplätze ziehen. Einwanderer kommen, solange die Stimmung stimmt.
 3. **Brunnen** in die Nähe stellen, dann **Farmen**, einen **Kornspeicher** und einen **Markt**.
 4. **Präfektur** gegen Feuer, **Ingenieur** gegen Verfall, **Forum** für Steuern.
@@ -109,7 +105,7 @@ godot --headless --path . --export-release macOS build/macos/Romulus.zip
 ```
 
 Für den Export braucht Godot die Exportvorlagen. `tools/ci/fetch_templates.py` lädt gezielt nur
-die Vorlagen für Linux und macOS. Das sind etwa 270 MB statt 1,3 GB.
+die Vorlagen für Linux statt des gesamten Archivs (1,3 GB); mit `--macos` kommt die für macOS dazu.
 
 | Ordner | Inhalt |
 |---|---|

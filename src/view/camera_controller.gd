@@ -5,7 +5,7 @@ extends Camera2D
 signal moved
 
 const ZOOM_MIN := 0.35
-const ZOOM_MAX := 2.0
+const ZOOM_MAX := 3.0
 const PAN_SPEED := 900.0
 
 var map_size := 128

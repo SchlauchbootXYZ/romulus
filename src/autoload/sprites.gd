@@ -1,9 +1,9 @@
 extends Node
 ## Lädt das Sprite-Manifest (vorgerenderte isometrische Grafiken) und stellt Texturen bereit.
-## Alle Sprites liegen in doppelter Auflösung vor (Feld = 128 × 64 px) und werden mit 0,5 skaliert.
+## „res“ im Manifest nennt die Auflösung: Gebäude und Natur liegen vierfach vor (Feld = 256 × 128 px),
+## Figuren und Symbole doppelt. scale_of() rechnet auf Spielpixel bei Zoom 1 um.
 
 const MANIFEST := "res://assets/sprites/manifest.json"
-const SCALE := 0.5
 
 var entries: Dictionary = {}
 var _cache: Dictionary = {}
@@ -34,7 +34,12 @@ func texture(key: String) -> Texture2D:
 	return tex
 
 
-## Anker: Pixelposition der oberen Ecke der Grundfläche im Bild (doppelte Auflösung)
+## Bildpixel -> Spielpixel bei Zoom 1
+func scale_of(key: String) -> float:
+	return 1.0 / float(entries.get(key, {}).get("res", 2))
+
+
+## Anker: Pixelposition der oberen Ecke der Grundfläche im Bild (in Bildpixeln)
 func anchor(key: String) -> Vector2:
 	var e: Dictionary = entries.get(key, {})
 	if e.is_empty():

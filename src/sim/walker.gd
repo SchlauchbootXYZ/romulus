@@ -20,6 +20,7 @@ var path: Array[Vector2i] = []
 var path_index: int = 0
 var steps: int = 0
 var speed: float = Defs.WALKER_SPEED
+var pace := 1.0                      ## Tempofaktor des Untergrunds (Feldweg < 1), nicht gespeichert
 var service: String = ""
 var cargo: Dictionary = {}        ## Ware -> Menge
 var group: int = 0                ## Einwanderer: Personenzahl
@@ -60,8 +61,8 @@ func at_path_end() -> bool:
 func advance() -> bool:
 	if next == tile:
 		return false
-	progress += speed
-	anim += speed
+	progress += speed * pace
+	anim += speed * pace
 	if progress >= 1.0:
 		progress = 0.0
 		last = tile

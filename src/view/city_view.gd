@@ -19,7 +19,7 @@ var objects: ObjectLayer
 var ghosts: Node2D
 var camera: CameraController
 
-var tool := ""                  ## "", "road", "plaza", "demolish" oder Gebäudetyp
+var tool := ""                  ## "", "road", "path", "plaza", "demolish" oder Gebäudetyp
 var hover := Vector2i(-1, -1)
 var drag_start := Vector2i(-1, -1)
 var dragging := false
@@ -27,7 +27,7 @@ var selected: Building = null
 var overlay := ""
 
 var _plan: Array = []           ## [{type, x, y, ok}]
-var _plan_tiles: Array = []     ## [[Vector2i, ok]] für Straße/Platz/Abriss
+var _plan_tiles: Array = []     ## [[Vector2i, ok]] für Wege/Platz/Abriss
 var _ghost_pool: Array = []
 
 
@@ -152,25 +152,30 @@ func _update_preview() -> void:
 		placement_hint.emit("", true)
 		return
 	match tool:
-		"road", "plaza":
-			var tiles := _road_path(drag_start if dragging else hover, hover)
+		"road", "path", "plaza":
+			var from := drag_start if dragging else hover
+			var tiles := _rect_tiles(from, hover) if tool == "plaza" else _road_path(from, hover)
 			var cost := 0
+			var blocked := false
 			for t: Vector2i in tiles:
+				var buildable: bool
 				var ok: bool
-				if tool == "road":
-					ok = city.can_place_road(t.x, t.y) or city.map.has_road(t.x, t.y)
-					if ok and not city.map.has_road(t.x, t.y):
-						cost += city.road_cost(t.x, t.y)
-				else:
-					ok = city.map.roads[city.map.idx(t.x, t.y)] == CityMap.ROAD and not city.map.is_water(t.x, t.y)
-					if ok:
-						cost += int(Defs.building("plaza").cost)
+				match tool:
+					"road":
+						buildable = city.can_place_road(t.x, t.y) or city.can_upgrade_path(t.x, t.y)
+						ok = buildable or city.map.has_road(t.x, t.y)
+					"path":
+						buildable = city.can_place_road(t.x, t.y)
+						ok = buildable or city.map.has_road(t.x, t.y)
+					_:
+						buildable = city.can_place_plaza(t.x, t.y)
+						ok = buildable or city.map.roads[city.map.idx(t.x, t.y)] == CityMap.PLAZA
+				if buildable:
+					cost += city.road_cost(t.x, t.y, tool)
+				blocked = blocked or not ok
 				_plan_tiles.append([t, ok])
-			hint = "%s – %d Dn" % ["Straße" if tool == "road" else "Platz", cost]
-			hint_ok = cost <= city.treasury
-			if tool == "plaza" and cost == 0:
-				hint = "Plätze werden auf vorhandene Straßen gelegt"
-				hint_ok = false
+			hint = "%s – %d Dn" % [Defs.building(tool).name, cost]
+			hint_ok = cost <= city.treasury and not (blocked and cost == 0)
 		"demolish":
 			var r := _rect(drag_start if dragging else hover, hover)
 			for y in range(r.position.y, r.end.y):
@@ -229,6 +234,15 @@ func _access_preview(type: String, o: Vector2i) -> bool:
 	return false
 
 
+func _rect_tiles(a: Vector2i, b: Vector2i) -> Array:
+	var out := []
+	var r := _rect(a, b)
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			out.append(Vector2i(x, y))
+	return out
+
+
 func _rect(a: Vector2i, b: Vector2i) -> Rect2i:
 	var lim := Vector2i(city.map.size - 1, city.map.size - 1)
 	var p := Vector2i(mini(a.x, b.x), mini(a.y, b.y)).clamp(Vector2i.ZERO, lim)
@@ -266,7 +280,11 @@ func _apply() -> void:
 	match tool:
 		"road":
 			for e in _plan_tiles:
-				if e[1] and not city.map.has_road(e[0].x, e[0].y) and city.place_road(e[0].x, e[0].y):
+				if e[1] and (city.place_road(e[0].x, e[0].y) or city.upgrade_path(e[0].x, e[0].y)):
+					built += 1
+		"path":
+			for e in _plan_tiles:
+				if e[1] and city.place_path(e[0].x, e[0].y):
 					built += 1
 		"plaza":
 			for e in _plan_tiles:
@@ -281,7 +299,7 @@ func _apply() -> void:
 				if e.ok and city.place(e.type, e.x, e.y):
 					built += 1
 	if built > 0:
-		Audio.play({"demolish": "demolish", "road": "road", "plaza": "road"}.get(tool, "build"))
+		Audio.play({"demolish": "demolish", "road": "road", "path": "road", "plaza": "road"}.get(tool, "build"))
 	_update_preview()
 
 
@@ -325,13 +343,14 @@ func _show_ghosts() -> void:
 		else:
 			sp = Sprite2D.new()
 			sp.centered = false
-			sp.scale = Vector2(Sprites.SCALE, Sprites.SCALE)
 			ghosts.add_child(sp)
 			_ghost_pool.append(sp)
 		sp.visible = true
 		sp.texture = tex
 		var top := Defs.tile_to_screen(Vector2(e.x, e.y))
-		sp.position = top - Sprites.anchor(key) * Sprites.SCALE
+		var sc := Sprites.scale_of(key)
+		sp.scale = Vector2(sc, sc)
+		sp.position = top - Sprites.anchor(key) * sc
 		sp.modulate = Color(1, 1, 1, 0.75) if e.ok else Color(1.0, 0.45, 0.4, 0.5)
 		i += 1
 	for j in range(i, _ghost_pool.size()):

@@ -54,7 +54,7 @@ static func _plan(blocks: int, rich: bool) -> Array:
 		["house", "house", "house", "well", "garden", "house", "house", "house", "house"],
 		["house", "market", "house", "temple_ceres", "garden", "house", "house", "prefecture", "house"],
 		["granary", "", "house", "", "", "house", "house", "house", "house"],
-		["house", "house", "house", "forum", "garden", "doctor", "house", "house", "house"],
+		["house", "doctor", "house", "forum", "plaza", "plaza", "house", "house", "house"],
 		["warehouse", "", "house", "", "", "pottery", "house", "engineer", "house"],
 		["house", "house", "house", "temple_jupiter", "statue", "house", "house", "well", "house"],
 		["house", "well", "house", "school", "garden", "market", "house", "house", "house"],
@@ -74,6 +74,10 @@ static func _fill_block(city: City, ox: int, oy: int, cells: Array) -> void:
 	for i in 9:
 		var t: String = cells[i]
 		if t == "":
+			continue
+		if t == "plaza":
+			for d in 4:
+				city.place_plaza(ox + (i % 3) * 2 + d % 2, oy + (i / 3) * 2 + d / 2)
 			continue
 		var col := i % 3
 		var row := i / 3
@@ -127,8 +131,8 @@ static func _find_area(city: City, size: int) -> Rect2i:
 	return best
 
 
-static func _connect_to_via(city: City, from: Vector2i) -> bool:
-	## Legt eine Straße von from zum nächsten Straßenfeld mit Anschluss an die Via.
+static func _connect_to_via(city: City, from: Vector2i, as_path := false) -> bool:
+	## Legt eine Straße (oder einen Feldweg) von from zum nächsten Straßenfeld mit Anschluss an die Via.
 	var m := city.map
 	var n := m.size
 	var prev := {}
@@ -160,7 +164,10 @@ static func _connect_to_via(city: City, from: Vector2i) -> bool:
 			continue
 		if m.trees[m.idx(p.x, p.y)] != 0:
 			city.demolish(p.x, p.y)
-		city.place_road(p.x, p.y)
+		if as_path:
+			city.place_path(p.x, p.y)
+		else:
+			city.place_road(p.x, p.y)
 	city._recompute_roads()
 	return true
 
@@ -186,7 +193,7 @@ static func _place_near(city: City, type: String, area: Rect2i) -> void:
 			return
 		# Zufahrt bauen: freies Nachbarfeld suchen
 		for t in _ring(b):
-			if city.map.is_free(t.x, t.y) and _connect_to_via(city, t):
+			if city.map.is_free(t.x, t.y) and _connect_to_via(city, t, true):
 				city._recompute_roads()
 				if city.has_access(b):
 					return

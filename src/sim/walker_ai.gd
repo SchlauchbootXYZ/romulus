@@ -90,6 +90,7 @@ func _update(w: Walker) -> void:
 			if w.wait <= 0:
 				_wait_done(w)
 			return
+	w.pace = Defs.PATH_PACE if city.map.roads[city.map.idx(w.tile.x, w.tile.y)] == CityMap.PATH else 1.0
 	if w.next == w.tile:
 		_arrived(w)
 	elif w.advance():
@@ -154,6 +155,8 @@ func _roam_next(w: Walker) -> Vector2i:
 			continue
 		options += 1
 		var score := visits[city.map.idx(t.x, t.y)] + city.rng.randi_range(0, 40)
+		if _inside_plaza(t):
+			score += 2000   # am Rand entlang gehen, dort stehen die Häuser
 		if d == w.dir:
 			score -= 30
 		if score < best_score:
@@ -164,6 +167,15 @@ func _roam_next(w: Walker) -> Vector2i:
 	if best != w.tile:
 		visits[city.map.idx(best.x, best.y)] = city.tick
 	return best
+
+
+## Platzfeld, das ringsum von Platz umgeben ist
+func _inside_plaza(t: Vector2i) -> bool:
+	for d: Vector2i in [Vector2i.ZERO] + Walker.DIRS:
+		var n := t + d
+		if not city.map.in_bounds(n.x, n.y) or city.map.roads[city.map.idx(n.x, n.y)] != CityMap.PLAZA:
+			return false
+	return true
 
 
 func _visit_array(service: String) -> PackedInt32Array:

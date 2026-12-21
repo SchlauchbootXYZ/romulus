@@ -14,6 +14,7 @@ const START_YEAR := -120  # 120 v. Chr.
 
 const CART_LOAD := 10
 const WALKER_SPEED := 0.12            # Felder pro Tick
+const PATH_PACE := 0.8                # Tempo auf Feldwegen im Verhältnis zur Straße
 const ROAM_DISTANCE := 32
 const SERVICE_RADIUS := 2
 const SERVICE_DURATION := 900         # Ticks, die ein Walker-Besuch wirkt
@@ -28,7 +29,7 @@ const LABOR_NAMES := {
 const BUILD_CATEGORIES := ["housing", "roads", "food", "industry", "storage", "water_health",
 		"religion", "culture", "admin", "decoration"]
 const BUILD_CATEGORY_NAMES := {
-	"housing": "Wohnen", "roads": "Straßen", "food": "Nahrung", "industry": "Industrie",
+	"housing": "Wohnen", "roads": "Wege & Plätze", "food": "Nahrung", "industry": "Industrie",
 	"storage": "Lager & Handel", "water_health": "Wasser & Gesundheit", "religion": "Religion",
 	"culture": "Bildung & Kultur", "admin": "Verwaltung & Schutz", "decoration": "Schmuck",
 }

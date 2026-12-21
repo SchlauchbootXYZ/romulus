@@ -7,6 +7,8 @@ const CATEGORY_ICON := {
 	"storage": "warehouse", "water_health": "well", "religion": "temple_jupiter", "culture": "theater",
 	"admin": "forum", "decoration": "statue",
 }
+const LOCKED_INK := Color(0.50, 0.48, 0.45)
+const SURFACES := ["road", "path", "plaza"]
 const SPEED_LABELS := ["II", "1×", "2×", "4×", "8×"]
 
 var screen: GameScreen
@@ -24,6 +26,7 @@ var _speed_buttons: Array = []
 var _cat_buttons: Dictionary = {}
 var _build_list: VBoxContainer
 var _build_title: Label
+static var _locked_mat: ShaderMaterial
 var _tool_group := ButtonGroup.new()
 var _category := "housing"
 var _hint: Label
@@ -241,11 +244,7 @@ func _build_side_panel() -> void:
 		var key: String = CATEGORY_ICON[cat]
 		var icon: Control
 		if key == "":
-			icon = TextureRect.new()
-			icon.texture = _road_icon()
-			icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			icon = _icon_rect(_surface_icon("road"), Vector2.ZERO)
 		else:
 			icon = UITheme.thumb(key, Vector2(40, 36))
 		icon.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -296,19 +295,75 @@ func _build_side_panel() -> void:
 	v.add_child(nav)
 
 
-func _road_icon() -> Texture2D:
-	var img := Image.create(64, 40, false, Image.FORMAT_RGBA8)
-	for y in 40:
-		for x in 64:
-			var dx := absf(x - 31.5) / 32.0
-			var dy := absf(y - 19.5) / 20.0
-			if dx + dy <= 1.0:
-				var n := sin(x * 1.7) * cos(y * 2.3) * 0.06
-				var c := Color(0.62 + n, 0.58 + n, 0.52 + n)
-				if (x + y * 2) % 9 == 0 or (x * 2 - y) % 11 == 0:
-					c = c.darkened(0.3)
-				img.set_pixel(x, y, c)
+## Kleines Bild eines Wegebelags als Raute (Straße, Feldweg oder Platz)
+static func _surface_icon(kind: String) -> Texture2D:
+	const W := 128
+	const H := 64
+	var img := Image.create(W, H, false, Image.FORMAT_RGBA8)
+	for y in H:
+		for x in W:
+			var a := (x - W * 0.5 + 0.5) / (W * 0.5)
+			var b := (y + 0.5) / (H * 0.5)
+			var u := (a + b) * 0.5
+			var v := (b - a) * 0.5
+			if u < 0.0 or v < 0.0 or u > 1.0 or v > 1.0:
+				continue
+			var grain := float(absi((x * 73856093) ^ (y * 19349663)) % 100) / 100.0
+			var c: Color
+			match kind:
+				"plaza":
+					var d := absf(u - 0.5) + absf(v - 0.5)
+					var edge := minf(minf(u, 1.0 - u), minf(v, 1.0 - v))
+					var seam := minf(fmod(u * 5.0, 1.0), fmod(v * 5.0, 1.0)) < 0.12
+					c = Color(0.84, 0.76, 0.62).darkened(0.25 if seam else grain * 0.08)
+					if d < 0.2 or (edge > 0.04 and edge < 0.1):
+						c = Color(0.68, 0.40, 0.28).darkened(grain * 0.1)
+				"path":
+					var off := absf(v - 0.5 + sin(u * 9.0) * 0.02)
+					if off > 0.3 + grain * 0.06:
+						c = Color(0.42, 0.47, 0.21).darkened(grain * 0.25)
+					elif absf(off - 0.14) < 0.045:
+						c = Color(0.42, 0.30, 0.18).darkened(grain * 0.12)
+					elif off < 0.05 and grain > 0.45:
+						c = Color(0.45, 0.48, 0.22)
+					else:
+						c = Color(0.64, 0.48, 0.31).darkened(grain * 0.12)
+				_:
+					var row := floorf(v * 6.0)
+					var fu := fmod(u * 5.0 + fmod(row, 2.0) * 0.5, 1.0)
+					var fv := fmod(v * 6.0, 1.0)
+					var tone := fmod(row * 0.37 + floorf(u * 5.0 + fmod(row, 2.0) * 0.5) * 0.61, 1.0)
+					c = Color(0.62, 0.46, 0.32).lerp(Color(0.78, 0.63, 0.46), tone).darkened(grain * 0.08)
+					if fu < 0.12 or fv < 0.14:
+						c = Color(0.47, 0.33, 0.22)
+			img.set_pixel(x, y, c)
+	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
+
+
+static func _icon_rect(tex: Texture2D, size: Vector2) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = tex
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r.custom_minimum_size = size
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
+
+
+## Graustufen für Gebäude, die der Stadtrang noch nicht erlaubt
+static func _locked_material() -> ShaderMaterial:
+	if _locked_mat == null:
+		var sh := Shader.new()
+		sh.code = """shader_type canvas_item;
+void fragment() {
+	vec4 c = texture(TEXTURE, UV);
+	float g = dot(c.rgb, vec3(0.3, 0.59, 0.11));
+	COLOR = vec4(vec3(g * 0.62 + 0.06), c.a * 0.75);
+}"""
+		_locked_mat = ShaderMaterial.new()
+		_locked_mat.shader = sh
+	return _locked_mat
 
 
 func _select_category(cat: String) -> void:
@@ -340,23 +395,17 @@ func _fill_build_list() -> void:
 		h.offset_left = 4
 		h.offset_right = -4
 		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		if id == "road":
-			var tr := TextureRect.new()
-			tr.texture = _road_icon()
-			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			tr.custom_minimum_size = Vector2(52, 44)
-			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			h.add_child(tr)
-		else:
-			h.add_child(UITheme.thumb(_thumb_key(id), Vector2(52, 44)))
+		var unlocked := city.is_unlocked(id)
+		var icon := _icon_rect(_surface_icon(id), Vector2(52, 44)) if id in SURFACES else UITheme.thumb(_thumb_key(id), Vector2(52, 44))
+		if not unlocked:
+			icon.material = _locked_material()
+		h.add_child(icon)
 		var tv := UITheme.vbox(-3)
 		tv.alignment = BoxContainer.ALIGNMENT_CENTER
 		tv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var nl := UITheme.label(def.name)
 		nl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tv.add_child(nl)
-		var unlocked := city.is_unlocked(id)
 		var sub := "%d Dn" % int(def.cost)
 		if int(def.get("workers", 0)) > 0:
 			sub += " · %d Arbeiter" % int(def.workers)
@@ -365,10 +414,17 @@ func _fill_build_list() -> void:
 		var sl := UITheme.label(sub, "Small", 13)
 		sl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tv.add_child(sl)
+		if not unlocked:
+			for l: Label in [nl, sl]:
+				l.add_theme_color_override("font_color", LOCKED_INK)
 		h.add_child(tv)
 		b.add_child(h)
 		b.disabled = not unlocked
 		b.tooltip_text = def.get("desc", "")
+		if not unlocked:
+			var need: Dictionary = Defs.ranks[int(def.rank)]
+			b.tooltip_text = "Noch nicht verfügbar: erst ab Rang %s (%s Einwohner).\n%s" % [
+					need.name, UITheme.money(int(need.pop)), b.tooltip_text]
 		b.pressed.connect(func(): view.set_tool(id if view.tool != id else ""))
 		_build_list.add_child(b)
 	_on_tool_changed(view.tool)
@@ -380,8 +436,6 @@ func _thumb_key(id: String) -> String:
 			return "house_pleb_3_0"
 		"villa":
 			return "house_villa_2_0"
-		"plaza":
-			return "garden"
 		"farm_wheat", "farm_vegetables", "farm_olives", "farm_vines":
 			return id + "_4"
 		"fishing_wharf", "dock":
@@ -413,7 +467,7 @@ func _on_hover(t: Vector2i) -> void:
 	if b:
 		parts = [b.name()]
 	elif city.map.roads[i] != 0:
-		parts = ["Brücke" if city.map.is_water(t.x, t.y) else ("Platz" if city.map.roads[i] == CityMap.PLAZA else "Straße")]
+		parts = ["Brücke" if city.map.is_water(t.x, t.y) else {CityMap.PLAZA: "Platz", CityMap.PATH: "Feldweg"}.get(city.map.roads[i], "Straße")]
 	elif city.map.trees[i] != 0:
 		parts.append("Bäume")
 	var f := city.map.fertility[i]
@@ -441,6 +495,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		Settings.save_settings()
 	elif event.is_action_pressed("tool_road"):
 		view.set_tool("road" if view.tool != "road" else "")
+	elif event.is_action_pressed("tool_path"):
+		view.set_tool("path" if view.tool != "path" else "")
 	elif event.is_action_pressed("tool_demolish"):
 		view.set_tool("demolish" if view.tool != "demolish" else "")
 	elif event.is_action_pressed("world_map"):

@@ -76,11 +76,11 @@ def windows_x(y0, y1, x, z, count, M, w=0.1, h=0.14):
 
 
 def door_y(x, y, M, w=0.14, h=0.28):
-    lib.box(x - w / 2, y - 0.01, 0, x + w / 2, y + 0.015, h, M["wood"], bevel=0)
+    lib.door(x, y, w, h, "+y")
 
 
 def door_x(x, y, M, w=0.14, h=0.28):
-    lib.box(x - 0.01, y - w / 2, 0, x + 0.015, y + w / 2, h, M["wood"], bevel=0)
+    lib.door(x, y, w, h, "+x")
 
 
 def amphora(x, y, M, s=1.0):
@@ -110,7 +110,7 @@ def pleb_0(rng, M):
 
 def pleb_1(rng, M):
     lib.ground_plane(0.1, 0.1, 1.9, 1.9, M["dirt"])
-    cloth = rng.choice(["canvas", "canvas", "canvas_red"])
+    cloth = lib.variant(["canvas", "canvas_red"])
     tent(0.6, 0.65, 0.7, 0.55, 0.42, M, cloth)
     tent(1.35, 1.25, 0.55, 0.7, 0.38, M, "canvas", axis="y")
     campfire(1.35, 0.5, M)
@@ -130,8 +130,8 @@ def pleb_2(rng, M):
 
 def pleb_3(rng, M):
     lib.ground_plane(0.06, 0.06, 1.94, 1.94, M["dirt"])
-    wall = rng.choice(["mud", "mud", "plaster_ochre"])
-    lib.box(0.2, 0.2, 0, 1.5, 1.2, 0.48, M[wall])
+    wall = lib.variant(["mud", "plaster_ochre"])
+    lib.walls(0.2, 0.2, 1.5, 1.2, 0.48, M[wall])
     lib.gable_roof(0.2, 0.2, 1.5, 1.2, 0.48, 0.38, M["straw"], axis="x", gable_mat=M[wall])
     door_y(0.85, 1.2, M)
     windows_y(0.2, 1.5, 1.2, 0.26, 2, M)
@@ -144,9 +144,9 @@ def pleb_3(rng, M):
 
 def pleb_4(rng, M):
     lib.ground_plane(0.05, 0.05, 1.95, 1.95, M["dirt"])
-    wall = rng.choice(["plaster_ochre", "plaster", "plaster_red"])
-    lib.box(0.15, 0.15, 0, 1.25, 1.75, 0.62, M[wall])
-    lib.box(1.25, 0.15, 0, 1.85, 0.95, 0.5, M[wall])
+    wall = lib.variant(["plaster_ochre", "plaster", "plaster_red"])
+    lib.walls(0.15, 0.15, 1.25, 1.75, 0.62, M[wall])
+    lib.walls(1.25, 0.15, 1.85, 0.95, 0.5, M[wall])
     lib.gable_roof(0.15, 0.15, 1.25, 1.75, 0.62, 0.36, M["tiles"], axis="y", gable_mat=M[wall])
     lib.gable_roof(1.25, 0.15, 1.85, 0.95, 0.5, 0.28, M["tiles"], axis="x", gable_mat=M[wall])
     door_y(0.7, 1.75, M)
@@ -162,7 +162,7 @@ def pleb_4(rng, M):
 
 def pleb_5(rng, M):
     lib.ground_plane(0.04, 0.04, 1.96, 1.96, M["travertine"])
-    wall = rng.choice(["plaster", "plaster_ochre", "plaster_white"])
+    wall = lib.variant(["plaster", "plaster_ochre", "plaster_white"])
     lib.box(0.12, 0.12, 0, 1.88, 1.4, 0.5, M["stone"])
     lib.box(0.12, 0.12, 0.5, 1.88, 1.4, 1.0, M[wall])
     lib.hip_roof(0.12, 0.12, 1.88, 1.4, 1.0, 0.38, M["tiles"])
@@ -183,7 +183,7 @@ def pleb_5(rng, M):
 
 def pleb_6(rng, M):
     lib.ground_plane(0.02, 0.02, 1.98, 1.98, M["travertine"])
-    wall = rng.choice(["plaster_red", "plaster_ochre", "plaster_red"])
+    wall = lib.variant(["plaster_red", "plaster_ochre"])
     x0, y0, x1, y1 = 0.08, 0.08, 1.92, 1.72
     lib.box(x0, y0, 0, x1, y1, 0.42, M["brick"])
     lib.box(x0, y0, 0.42, x1, y1, 1.5, M[wall])
@@ -211,7 +211,7 @@ def pleb_6(rng, M):
 
 def pleb_7(rng, M):
     lib.ground_plane(0.0, 0.0, 2.0, 2.0, M["travertine"])
-    wall = rng.choice(["plaster_ochre", "plaster_red", "plaster"])
+    wall = lib.variant(["plaster_ochre", "plaster_red", "plaster"])
     x0, y0, x1, y1 = 0.06, 0.06, 1.94, 1.6
     lib.box(x0, y0, 0, x1, y1, 0.45, M["brick"])
     lib.box(x0, y0, 0.45, x1, y1, 1.95, M[wall])
@@ -246,7 +246,7 @@ def villa_0(rng, M):
 
 def _atrium_house(x0, y0, x1, y1, h, wall, M):
     """Rechteckiges Haus mit Atrium-Öffnung (Compluvium) und Wasserbecken."""
-    lib.box(x0, y0, 0, x1, y1, h, M[wall])
+    lib.walls(x0, y0, x1, y1, h, M[wall])
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     hw, hd = (x1 - x0) / 2, (y1 - y0) / 2
     o = 0.1
@@ -266,7 +266,7 @@ def _atrium_house(x0, y0, x1, y1, h, wall, M):
 
 def villa_1(rng, M):
     lib.ground_plane(0.06, 0.06, 2.94, 2.94, M["grass"])
-    wall = rng.choice(["plaster_white", "plaster", "plaster_ochre"])
+    wall = lib.variant(["plaster_white", "plaster", "plaster_ochre"])
     _atrium_house(0.15, 0.15, 2.0, 2.1, 0.62, wall, M)
     door_y(1.0, 2.1, M, w=0.2, h=0.36)
     windows_x(0.15, 2.1, 2.0, 0.32, 3, M)
@@ -282,10 +282,10 @@ def villa_1(rng, M):
 
 def villa_2(rng, M):
     lib.ground_plane(0.04, 0.04, 2.96, 2.96, M["travertine"])
-    wall = rng.choice(["plaster_white", "plaster_ochre"])
+    wall = lib.variant(["plaster_white", "plaster_ochre"])
     _atrium_house(0.1, 0.1, 1.9, 1.7, 0.7, wall, M)
     # Seitenflügel
-    lib.box(1.9, 0.1, 0, 2.9, 0.75, 0.6, M[wall])
+    lib.walls(1.9, 0.1, 2.9, 0.75, 0.6, M[wall])
     lib.gable_roof(1.9, 0.1, 2.9, 0.75, 0.6, 0.28, M["tiles"], axis="x", gable_mat=M[wall])
     # Peristyl-Garten
     lib.ground_plane(0.3, 1.9, 2.7, 2.8, M["grass"], z=0.005)
@@ -304,9 +304,9 @@ def villa_2(rng, M):
 
 def villa_3(rng, M):
     lib.ground_plane(0.0, 0.0, 3.0, 3.0, M["travertine"])
-    wall = rng.choice(["plaster_white", "marble"])
+    wall = lib.variant(["plaster_white", "marble"])
     # Hauptgebäude zweistöckig
-    lib.box(0.08, 0.08, 0, 2.0, 1.5, 1.15, M[wall])
+    lib.walls(0.08, 0.08, 2.0, 1.5, 1.15, M[wall])
     lib.box(0.06, 0.06, 0.55, 2.02, 1.52, 0.6, M["marble"])
     lib.hip_roof(0.08, 0.08, 2.0, 1.5, 1.15, 0.36, M["tiles"])
     # Portikus mit Giebel
@@ -318,7 +318,7 @@ def villa_3(rng, M):
     windows_x(0.08, 1.5, 2.0, 0.3, 3, M)
     windows_x(0.08, 1.5, 2.0, 0.78, 3, M)
     # Seitenflügel mit Säulengang
-    lib.box(2.0, 0.08, 0, 2.92, 0.9, 0.65, M[wall])
+    lib.walls(2.0, 0.08, 2.92, 0.9, 0.65, M[wall])
     lib.gable_roof(2.0, 0.08, 2.92, 0.9, 0.65, 0.26, M["tiles"], axis="x", gable_mat=M[wall])
     # Garten mit Becken, Statuen und Zypressen
     lib.ground_plane(2.05, 1.0, 2.95, 2.95, M["grass"], z=0.005)
@@ -338,6 +338,7 @@ VILLA = [villa_0, villa_1, villa_2, villa_3]
 
 
 def render_all(out_dir, manifest, only=None):
+    lib.set_resolution(4)
     M = lib.M()
     for lvl, fn in enumerate(PLEB):
         for var in range(1 if lvl == 0 else 2):
@@ -345,6 +346,7 @@ def render_all(out_dir, manifest, only=None):
             if only and not key.startswith(only):
                 continue
             lib.clear()
+            lib.set_variant(var)
             fn(random.Random(lvl * 31 + var * 7 + 3), M)
             anchor, size = lib.render(out_dir + key + ".png", (2, 2))
             manifest.add(key, key + ".png", anchor, size, [2, 2])
@@ -354,6 +356,7 @@ def render_all(out_dir, manifest, only=None):
             if only and not key.startswith(only):
                 continue
             lib.clear()
+            lib.set_variant(var)
             fn(random.Random(lvl * 53 + var * 11 + 5), M)
             anchor, size = lib.render(out_dir + key + ".png", (3, 3))
             manifest.add(key, key + ".png", anchor, size, [3, 3])

@@ -1,12 +1,16 @@
 {
 	"road": {
 		"name": "Straße", "category": "roads", "kind": "road", "size": 1, "cost": 4,
-		"desc": "Römische Pflasterstraße. Fast alle Gebäude brauchen Straßenanschluss, Walker laufen nur auf Straßen."
+		"desc": "Mit lehmfarbenen Steinen befestigte Straße. Fast alle Gebäude brauchen Anschluss an eine Straße, einen Feldweg oder einen Platz."
+	},
+	"path": {
+		"name": "Feldweg", "category": "roads", "kind": "path", "size": 1, "cost": 1,
+		"desc": "Einfacher Karrenweg aus Erde. Fast umsonst, aber Fußgänger und Karren kommen darauf langsamer voran. Lässt sich später zur Straße ausbauen."
 	},
 	"plaza": {
-		"name": "Platz", "category": "decoration", "kind": "plaza", "size": 1, "cost": 12, "rank": 1,
+		"name": "Platz", "category": "roads", "kind": "plaza", "size": 1, "cost": 12,
 		"desirability": [4, 2],
-		"desc": "Pflastert eine Straße mit Marmorplatten und macht die Umgebung schöner."
+		"desc": "Mit Travertin gepflasterter Platz. Lässt sich als Fläche aufziehen, auch über Straßen und Wege, ist begehbar und macht die Umgebung schöner."
 	},
 	"house": {
 		"name": "Wohnhaus", "category": "housing", "kind": "house", "house_type": "pleb", "size": 2, "cost": 10,

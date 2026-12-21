@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Lädt nur die benötigten Godot-Exportvorlagen (Linux, macOS).
+"""Lädt nur die benötigten Godot-Exportvorlagen (Linux, mit --macos auch macOS).
 
 Das offizielle Vorlagenarchiv (.tpz) ist über 1 GB groß und enthält alle
 Plattformen. Weil es ein ZIP ist, lassen sich einzelne Einträge per
-HTTP-Range-Anfrage gezielt lesen; so werden nur rund 270 MB übertragen.
+HTTP-Range-Anfrage gezielt lesen; so wird nur ein Bruchteil übertragen.
 
-Aufruf: python3 tools/ci/fetch_templates.py [Version, z. B. 4.8-stable]
+Aufruf: python3 tools/ci/fetch_templates.py [--macos] [Version, z. B. 4.8-stable]
 """
 import io
 import os
@@ -14,7 +14,7 @@ import sys
 import urllib.request
 import zipfile
 
-WANTED = ["version.txt", "linux_release.x86_64", "linux_debug.x86_64", "macos.zip"]
+WANTED = ["version.txt", "linux_release.x86_64", "linux_debug.x86_64"]
 
 
 class RangeFile(io.RawIOBase):
@@ -56,13 +56,15 @@ class RangeFile(io.RawIOBase):
 
 
 def main() -> None:
-    release = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("GODOT_RELEASE", "4.8-stable")
+    args = [a for a in sys.argv[1:] if a != "--macos"]
+    wanted = WANTED + (["macos.zip"] if "--macos" in sys.argv else [])
+    release = args[0] if args else os.environ.get("GODOT_RELEASE", "4.8-stable")
     url = f"https://github.com/godotengine/godot/releases/download/{release}/Godot_v{release}_export_templates.tpz"
     version = release.replace("-", ".")
     dest = os.path.join(os.path.expanduser("~"), ".local", "share", "godot", "export_templates", version)
     os.makedirs(dest, exist_ok=True)
     archive = zipfile.ZipFile(io.BufferedReader(RangeFile(url), buffer_size=1 << 20))
-    for name in WANTED:
+    for name in wanted:
         info = archive.getinfo("templates/" + name)
         print(f"{name}: {info.file_size / (1 << 20):.0f} MiB", flush=True)
         target = os.path.join(dest, name)
