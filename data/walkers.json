@@ -1,0 +1,20 @@
+{
+	"immigrant":      { "name": "Einwanderer" },
+	"emigrant":       { "name": "Auswanderer" },
+	"water_carrier":  { "name": "Wasserträgerin" },
+	"market_lady":    { "name": "Marktfrau" },
+	"market_buyer":   { "name": "Einkäuferin" },
+	"priest":         { "name": "Priester" },
+	"doctor":         { "name": "Arzt" },
+	"bath_attendant": { "name": "Bademeister" },
+	"teacher":        { "name": "Lehrer" },
+	"librarian":      { "name": "Bibliothekar" },
+	"actor":          { "name": "Schauspieler" },
+	"gladiator":      { "name": "Gladiator" },
+	"tax_collector":  { "name": "Steuereintreiber" },
+	"prefect":        { "name": "Vigil" },
+	"engineer":       { "name": "Baumeister" },
+	"cart":           { "name": "Karrenschieber" },
+	"caravan":        { "name": "Handelskarawane" },
+	"ship":           { "name": "Handelsschiff" }
+}

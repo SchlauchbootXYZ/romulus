@@ -1,0 +1,11 @@
+# Godot
+.godot/
+*.translation
+export/
+build/
+/android/
+# Python
+__pycache__/
+*.pyc
+# OS
+.DS_Store

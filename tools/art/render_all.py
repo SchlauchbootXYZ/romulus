@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+"""Rendert alle Sprites nach assets/sprites und schreibt manifest.json.
+
+Aufruf (mit Blender als Python-Modul, `pip install bpy`):
+    python tools/art/render_all.py              # alles
+    python tools/art/render_all.py tree_        # nur Schlüssel mit diesem Präfix
+"""
+import os
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import lib  # noqa: E402
+
+OUT = os.path.normpath(os.path.join(HERE, "..", "..", "assets", "sprites")) + "/"
+
+
+def main():
+    only = sys.argv[1] if len(sys.argv) > 1 else None
+    os.makedirs(OUT, exist_ok=True)
+    lib.init()
+    manifest = lib.Manifest(OUT + "manifest.json")
+    start = time.time()
+    import nature
+    nature.render_all(OUT, manifest, only)
+    for modname in ["houses", "buildings", "walkers", "icons"]:
+        path = os.path.join(HERE, modname + ".py")
+        if os.path.exists(path):
+            mod = __import__(modname)
+            mod.render_all(OUT, manifest, only)
+    manifest.save()
+    print("Fertig in %.1f s, %d Einträge" % (time.time() - start, len(manifest.data)))
+
+
+if __name__ == "__main__":
+    main()

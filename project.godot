@@ -1,0 +1,59 @@
+; Engine configuration file.
+; Romulus – römischer Städtebau
+
+config_version=5
+
+[application]
+
+config/name="Romulus"
+config/description="Städtebau in der römischen Antike"
+config/version="0.1.0"
+run/main_scene="res://src/main.tscn"
+config/features=PackedStringArray("4.8", "GL Compatibility")
+config/icon="res://icon.svg"
+boot_splash/bg_color=Color(0.07, 0.055, 0.045, 1)
+boot_splash/show_image=false
+config/macos_native_icon="res://assets/ui/icon.icns"
+
+[autoload]
+
+Defs="*res://src/autoload/defs.gd"
+Settings="*res://src/autoload/settings.gd"
+Sprites="*res://src/autoload/sprites.gd"
+Audio="*res://src/autoload/audio.gd"
+Game="*res://src/autoload/game.gd"
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/size/resizable=true
+window/dpi/allow_hidpi=true
+window/stretch/mode="disabled"
+window/energy_saving/keep_screen_on=true
+
+[gui]
+
+common/snap_controls_to_pixels=true
+theme/default_font_antialiasing=1
+
+[importer_defaults]
+
+texture={
+"mipmaps/generate": true,
+"process/fix_alpha_border": true,
+"compress/mode": 0
+}
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=false
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/canvas_textures/default_texture_filter=3
+environment/defaults/default_clear_color=Color(0.07, 0.055, 0.045, 1)
+2d/snap/snap_2d_transforms_to_pixel=false
+anti_aliasing/quality/msaa_2d=0

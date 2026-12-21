@@ -1,0 +1,2423 @@
+{
+ "amphitheater": {
+  "anchor": [
+   262.0,
+   69.35
+  ],
+  "file": "amphitheater.png",
+  "footprint": [
+   4,
+   4
+  ],
+  "size": [
+   524,
+   370
+  ]
+ },
+ "baths": {
+  "anchor": [
+   198.0,
+   85.01
+  ],
+  "file": "baths.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   396,
+   322
+  ]
+ },
+ "carpenter": {
+  "anchor": [
+   134.0,
+   71.47
+  ],
+  "file": "carpenter.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   244
+  ]
+ },
+ "clay_pit": {
+  "anchor": [
+   134.0,
+   6.8
+  ],
+  "file": "clay_pit.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   180
+  ]
+ },
+ "dock_nx": {
+  "anchor": [
+   198.0,
+   31.3
+  ],
+  "file": "dock_nx.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   396,
+   268
+  ]
+ },
+ "dock_ny": {
+  "anchor": [
+   203.81,
+   34.9
+  ],
+  "file": "dock_ny.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   402,
+   272
+  ]
+ },
+ "dock_px": {
+  "anchor": [
+   198.0,
+   74.63
+  ],
+  "file": "dock_px.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   396,
+   312
+  ]
+ },
+ "dock_py": {
+  "anchor": [
+   198.19,
+   74.63
+  ],
+  "file": "dock_py.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   402,
+   312
+  ]
+ },
+ "doctor": {
+  "anchor": [
+   90.0,
+   63.16
+  ],
+  "file": "doctor.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   172
+  ]
+ },
+ "engineer": {
+  "anchor": [
+   90.0,
+   56.63
+  ],
+  "file": "engineer.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   166
+  ]
+ },
+ "farm_olives_0": {
+  "anchor": [
+   200.0,
+   59.45
+  ],
+  "file": "farm_olives_0.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   400,
+   296
+  ]
+ },
+ "farm_olives_1": {
+  "anchor": [
+   200.0,
+   59.45
+  ],
+  "file": "farm_olives_1.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   400,
+   296
+  ]
+ },
+ "farm_olives_2": {
+  "anchor": [
+   200.0,
+   59.45
+  ],
+  "file": "farm_olives_2.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   400,
+   296
+  ]
+ },
+ "farm_olives_3": {
+  "anchor": [
+   200.0,
+   59.45
+  ],
+  "file": "farm_olives_3.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   400,
+   296
+  ]
+ },
+ "farm_olives_4": {
+  "anchor": [
+   200.0,
+   59.45
+  ],
+  "file": "farm_olives_4.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   400,
+   296
+  ]
+ },
+ "farm_vegetables_0": {
+  "anchor": [
+   200.0,
+   59.45
+  ],
+  "file": "farm_vegetables_0.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   400,
+   296
+  ]
+ },
+ "farm_vegetables_1": {
+  "anchor": [
+   200.0,
+   59.45
+  ],
+  "file": "farm_vegetables_1.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   400,
+   296
+  ]
+ },
+ "farm_vegetables_2": {
+  "anchor": [
+   200.0,
+   59.45
+  ],
+  "file": "farm_vegetables_2.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   400,
+   296
+  ]
+ },
+ "farm_vegetables_3": {
+  "anchor": [
+   200.0,
+   59.45
+  ],
+  "file": "farm_vegetables_3.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   400,
+   296
+  ]
+ },
+ "farm_vegetables_4": {
+  "anchor": [
+   200.0,
+   59.45
+  ],
+  "file": "farm_vegetables_4.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   400,
+   296
+  ]
+ },
+ "farm_vines_0": {
+  "anchor": [
+   200.0,
+   59.45
+  ],
+  "file": "farm_vines_0.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   400,
+   296
+  ]
+ },
+ "farm_vines_1": {
+  "anchor": [
+   200.0,
+   59.45
+  ],
+  "file": "farm_vines_1.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   400,
+   296
+  ]
+ },
+ "farm_vines_2": {
+  "anchor": [
+   200.0,
+   59.45
+  ],
+  "file": "farm_vines_2.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   400,
+   296
+  ]
+ },
+ "farm_vines_3": {
+  "anchor": [
+   200.0,
+   59.45
+  ],
+  "file": "farm_vines_3.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   400,
+   296
+  ]
+ },
+ "farm_vines_4": {
+  "anchor": [
+   200.0,
+   59.45
+  ],
+  "file": "farm_vines_4.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   400,
+   296
+  ]
+ },
+ "farm_wheat_0": {
+  "anchor": [
+   200.0,
+   59.45
+  ],
+  "file": "farm_wheat_0.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   400,
+   296
+  ]
+ },
+ "farm_wheat_1": {
+  "anchor": [
+   200.0,
+   59.45
+  ],
+  "file": "farm_wheat_1.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   400,
+   296
+  ]
+ },
+ "farm_wheat_2": {
+  "anchor": [
+   200.0,
+   59.45
+  ],
+  "file": "farm_wheat_2.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   400,
+   296
+  ]
+ },
+ "farm_wheat_3": {
+  "anchor": [
+   200.0,
+   59.45
+  ],
+  "file": "farm_wheat_3.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   400,
+   296
+  ]
+ },
+ "farm_wheat_4": {
+  "anchor": [
+   200.0,
+   59.45
+  ],
+  "file": "farm_wheat_4.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   400,
+   296
+  ]
+ },
+ "fishing_wharf_nx": {
+  "anchor": [
+   134.0,
+   6.8
+  ],
+  "file": "fishing_wharf_nx.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   180
+  ]
+ },
+ "fishing_wharf_ny": {
+  "anchor": [
+   134.0,
+   22.82
+  ],
+  "file": "fishing_wharf_ny.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   196
+  ]
+ },
+ "fishing_wharf_px": {
+  "anchor": [
+   134.0,
+   56.62
+  ],
+  "file": "fishing_wharf_px.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   230
+  ]
+ },
+ "fishing_wharf_py": {
+  "anchor": [
+   134.0,
+   25.42
+  ],
+  "file": "fishing_wharf_py.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   198
+  ]
+ },
+ "forum": {
+  "anchor": [
+   134.0,
+   91.19
+  ],
+  "file": "forum.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   264
+  ]
+ },
+ "garden": {
+  "anchor": [
+   90.0,
+   37.03
+  ],
+  "file": "garden.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   146
+  ]
+ },
+ "granary": {
+  "anchor": [
+   198.0,
+   117.43
+  ],
+  "file": "granary.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   396,
+   354
+  ]
+ },
+ "house_pleb_0_0": {
+  "anchor": [
+   134.0,
+   15.42
+  ],
+  "file": "house_pleb_0_0.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   188
+  ]
+ },
+ "house_pleb_1_0": {
+  "anchor": [
+   134.0,
+   19.26
+  ],
+  "file": "house_pleb_1_0.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   192
+  ]
+ },
+ "house_pleb_1_1": {
+  "anchor": [
+   134.0,
+   19.26
+  ],
+  "file": "house_pleb_1_1.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   192
+  ]
+ },
+ "house_pleb_2_0": {
+  "anchor": [
+   134.0,
+   52.72
+  ],
+  "file": "house_pleb_2_0.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   226
+  ]
+ },
+ "house_pleb_2_1": {
+  "anchor": [
+   134.0,
+   52.72
+  ],
+  "file": "house_pleb_2_1.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   226
+  ]
+ },
+ "house_pleb_3_0": {
+  "anchor": [
+   134.0,
+   66.66
+  ],
+  "file": "house_pleb_3_0.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   240
+  ]
+ },
+ "house_pleb_3_1": {
+  "anchor": [
+   134.0,
+   66.66
+  ],
+  "file": "house_pleb_3_1.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   240
+  ]
+ },
+ "house_pleb_4_0": {
+  "anchor": [
+   134.0,
+   78.97
+  ],
+  "file": "house_pleb_4_0.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   252
+  ]
+ },
+ "house_pleb_4_1": {
+  "anchor": [
+   134.0,
+   78.97
+  ],
+  "file": "house_pleb_4_1.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   252
+  ]
+ },
+ "house_pleb_5_0": {
+  "anchor": [
+   134.0,
+   112.6
+  ],
+  "file": "house_pleb_5_0.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   286
+  ]
+ },
+ "house_pleb_5_1": {
+  "anchor": [
+   134.0,
+   112.6
+  ],
+  "file": "house_pleb_5_1.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   286
+  ]
+ },
+ "house_pleb_6_0": {
+  "anchor": [
+   134.0,
+   147.35
+  ],
+  "file": "house_pleb_6_0.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   320
+  ]
+ },
+ "house_pleb_6_1": {
+  "anchor": [
+   134.0,
+   147.35
+  ],
+  "file": "house_pleb_6_1.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   320
+  ]
+ },
+ "house_pleb_7_0": {
+  "anchor": [
+   134.72,
+   182.84
+  ],
+  "file": "house_pleb_7_0.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   272,
+   356
+  ]
+ },
+ "house_pleb_7_1": {
+  "anchor": [
+   134.72,
+   182.84
+  ],
+  "file": "house_pleb_7_1.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   272,
+   356
+  ]
+ },
+ "house_villa_0_0": {
+  "anchor": [
+   198.0,
+   15.42
+  ],
+  "file": "house_villa_0_0.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   396,
+   252
+  ]
+ },
+ "house_villa_1_0": {
+  "anchor": [
+   198.0,
+   77.04
+  ],
+  "file": "house_villa_1_0.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   396,
+   314
+  ]
+ },
+ "house_villa_1_1": {
+  "anchor": [
+   198.0,
+   77.04
+  ],
+  "file": "house_villa_1_1.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   396,
+   314
+  ]
+ },
+ "house_villa_2_0": {
+  "anchor": [
+   198.0,
+   86.78
+  ],
+  "file": "house_villa_2_0.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   396,
+   324
+  ]
+ },
+ "house_villa_2_1": {
+  "anchor": [
+   198.0,
+   86.78
+  ],
+  "file": "house_villa_2_1.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   396,
+   324
+  ]
+ },
+ "house_villa_3_0": {
+  "anchor": [
+   198.0,
+   124.98
+  ],
+  "file": "house_villa_3_0.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   396,
+   362
+  ]
+ },
+ "house_villa_3_1": {
+  "anchor": [
+   198.0,
+   124.98
+  ],
+  "file": "house_villa_3_1.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   396,
+   362
+  ]
+ },
+ "icon_clay": {
+  "anchor": [
+   48.0,
+   48.0
+  ],
+  "file": "icon_clay.png",
+  "footprint": [
+   0,
+   0
+  ],
+  "size": [
+   96,
+   96
+  ]
+ },
+ "icon_fish": {
+  "anchor": [
+   48.0,
+   48.0
+  ],
+  "file": "icon_fish.png",
+  "footprint": [
+   0,
+   0
+  ],
+  "size": [
+   96,
+   96
+  ]
+ },
+ "icon_furniture": {
+  "anchor": [
+   48.0,
+   48.0
+  ],
+  "file": "icon_furniture.png",
+  "footprint": [
+   0,
+   0
+  ],
+  "size": [
+   96,
+   96
+  ]
+ },
+ "icon_grapes": {
+  "anchor": [
+   48.0,
+   48.0
+  ],
+  "file": "icon_grapes.png",
+  "footprint": [
+   0,
+   0
+  ],
+  "size": [
+   96,
+   96
+  ]
+ },
+ "icon_iron": {
+  "anchor": [
+   48.0,
+   48.0
+  ],
+  "file": "icon_iron.png",
+  "footprint": [
+   0,
+   0
+  ],
+  "size": [
+   96,
+   96
+  ]
+ },
+ "icon_marble": {
+  "anchor": [
+   48.0,
+   48.0
+  ],
+  "file": "icon_marble.png",
+  "footprint": [
+   0,
+   0
+  ],
+  "size": [
+   96,
+   96
+  ]
+ },
+ "icon_meat": {
+  "anchor": [
+   48.0,
+   48.0
+  ],
+  "file": "icon_meat.png",
+  "footprint": [
+   0,
+   0
+  ],
+  "size": [
+   96,
+   96
+  ]
+ },
+ "icon_oil": {
+  "anchor": [
+   48.0,
+   48.0
+  ],
+  "file": "icon_oil.png",
+  "footprint": [
+   0,
+   0
+  ],
+  "size": [
+   96,
+   96
+  ]
+ },
+ "icon_olives": {
+  "anchor": [
+   48.0,
+   48.0
+  ],
+  "file": "icon_olives.png",
+  "footprint": [
+   0,
+   0
+  ],
+  "size": [
+   96,
+   96
+  ]
+ },
+ "icon_pottery": {
+  "anchor": [
+   48.0,
+   48.0
+  ],
+  "file": "icon_pottery.png",
+  "footprint": [
+   0,
+   0
+  ],
+  "size": [
+   96,
+   96
+  ]
+ },
+ "icon_timber": {
+  "anchor": [
+   48.0,
+   48.0
+  ],
+  "file": "icon_timber.png",
+  "footprint": [
+   0,
+   0
+  ],
+  "size": [
+   96,
+   96
+  ]
+ },
+ "icon_vegetables": {
+  "anchor": [
+   48.0,
+   48.0
+  ],
+  "file": "icon_vegetables.png",
+  "footprint": [
+   0,
+   0
+  ],
+  "size": [
+   96,
+   96
+  ]
+ },
+ "icon_weapons": {
+  "anchor": [
+   48.0,
+   48.0
+  ],
+  "file": "icon_weapons.png",
+  "footprint": [
+   0,
+   0
+  ],
+  "size": [
+   96,
+   96
+  ]
+ },
+ "icon_wheat": {
+  "anchor": [
+   48.0,
+   48.0
+  ],
+  "file": "icon_wheat.png",
+  "footprint": [
+   0,
+   0
+  ],
+  "size": [
+   96,
+   96
+  ]
+ },
+ "icon_wine": {
+  "anchor": [
+   48.0,
+   48.0
+  ],
+  "file": "icon_wine.png",
+  "footprint": [
+   0,
+   0
+  ],
+  "size": [
+   96,
+   96
+  ]
+ },
+ "iron_mine": {
+  "anchor": [
+   134.0,
+   61.44
+  ],
+  "file": "iron_mine.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   234
+  ]
+ },
+ "library": {
+  "anchor": [
+   134.0,
+   92.99
+  ],
+  "file": "library.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   266
+  ]
+ },
+ "lumber_camp": {
+  "anchor": [
+   134.0,
+   57.03
+  ],
+  "file": "lumber_camp.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   230
+  ]
+ },
+ "marble_quarry": {
+  "anchor": [
+   134.0,
+   39.2
+  ],
+  "file": "marble_quarry.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   212
+  ]
+ },
+ "market": {
+  "anchor": [
+   134.0,
+   33.49
+  ],
+  "file": "market.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   206
+  ]
+ },
+ "oil_press": {
+  "anchor": [
+   134.0,
+   71.47
+  ],
+  "file": "oil_press.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   244
+  ]
+ },
+ "pig_farm": {
+  "anchor": [
+   198.0,
+   59.45
+  ],
+  "file": "pig_farm.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   396,
+   296
+  ]
+ },
+ "pottery": {
+  "anchor": [
+   134.0,
+   71.47
+  ],
+  "file": "pottery.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   244
+  ]
+ },
+ "prefecture": {
+  "anchor": [
+   90.0,
+   64.95
+  ],
+  "file": "prefecture.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   174
+  ]
+ },
+ "rock_marble_1": {
+  "anchor": [
+   90.0,
+   51.49
+  ],
+  "file": "rock_marble_1.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   160
+  ]
+ },
+ "rock_marble_2": {
+  "anchor": [
+   90.0,
+   44.66
+  ],
+  "file": "rock_marble_2.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   154
+  ]
+ },
+ "rock_marble_3": {
+  "anchor": [
+   90.0,
+   59.29
+  ],
+  "file": "rock_marble_3.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   168
+  ]
+ },
+ "rock_marble_4": {
+  "anchor": [
+   90.0,
+   45.46
+  ],
+  "file": "rock_marble_4.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   154
+  ]
+ },
+ "rock_ore_1": {
+  "anchor": [
+   90.0,
+   51.24
+  ],
+  "file": "rock_ore_1.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   160
+  ]
+ },
+ "rock_ore_2": {
+  "anchor": [
+   90.0,
+   47.36
+  ],
+  "file": "rock_ore_2.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   156
+  ]
+ },
+ "rock_ore_3": {
+  "anchor": [
+   90.0,
+   50.91
+  ],
+  "file": "rock_ore_3.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   160
+  ]
+ },
+ "rock_ore_4": {
+  "anchor": [
+   90.0,
+   54.7
+  ],
+  "file": "rock_ore_4.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   164
+  ]
+ },
+ "rock_rock_1": {
+  "anchor": [
+   90.0,
+   43.15
+  ],
+  "file": "rock_rock_1.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   152
+  ]
+ },
+ "rock_rock_2": {
+  "anchor": [
+   90.0,
+   55.46
+  ],
+  "file": "rock_rock_2.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   164
+  ]
+ },
+ "rock_rock_3": {
+  "anchor": [
+   90.0,
+   47.11
+  ],
+  "file": "rock_rock_3.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   156
+  ]
+ },
+ "rock_rock_4": {
+  "anchor": [
+   90.0,
+   50.6
+  ],
+  "file": "rock_rock_4.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   160
+  ]
+ },
+ "ruin_1": {
+  "anchor": [
+   90.0,
+   26.68
+  ],
+  "file": "ruin_1.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   136
+  ]
+ },
+ "ruin_2": {
+  "anchor": [
+   90.0,
+   26.68
+  ],
+  "file": "ruin_2.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   136
+  ]
+ },
+ "school": {
+  "anchor": [
+   134.0,
+   79.39
+  ],
+  "file": "school.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   252
+  ]
+ },
+ "senate": {
+  "anchor": [
+   262.0,
+   185.1
+  ],
+  "file": "senate.png",
+  "footprint": [
+   4,
+   4
+  ],
+  "size": [
+   524,
+   486
+  ]
+ },
+ "smithy": {
+  "anchor": [
+   134.0,
+   70.69
+  ],
+  "file": "smithy.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   244
+  ]
+ },
+ "statue": {
+  "anchor": [
+   90.0,
+   56.85
+  ],
+  "file": "statue.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   166
+  ]
+ },
+ "statue_large": {
+  "anchor": [
+   134.0,
+   60.63
+  ],
+  "file": "statue_large.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   234
+  ]
+ },
+ "temple_ceres": {
+  "anchor": [
+   134.0,
+   108.97
+  ],
+  "file": "temple_ceres.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   282
+  ]
+ },
+ "temple_jupiter": {
+  "anchor": [
+   134.0,
+   108.97
+  ],
+  "file": "temple_jupiter.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   282
+  ]
+ },
+ "temple_mercury": {
+  "anchor": [
+   134.0,
+   108.97
+  ],
+  "file": "temple_mercury.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   282
+  ]
+ },
+ "temple_neptune": {
+  "anchor": [
+   134.0,
+   108.97
+  ],
+  "file": "temple_neptune.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   282
+  ]
+ },
+ "temple_venus": {
+  "anchor": [
+   134.0,
+   108.97
+  ],
+  "file": "temple_venus.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   282
+  ]
+ },
+ "temple_vulcan": {
+  "anchor": [
+   134.0,
+   108.97
+  ],
+  "file": "temple_vulcan.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   282
+  ]
+ },
+ "theater": {
+  "anchor": [
+   198.0,
+   99.31
+  ],
+  "file": "theater.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   396,
+   336
+  ]
+ },
+ "tree_mixed_1": {
+  "anchor": [
+   90.0,
+   71.11
+  ],
+  "file": "tree_mixed_1.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   180
+  ]
+ },
+ "tree_mixed_2": {
+  "anchor": [
+   90.0,
+   79.19
+  ],
+  "file": "tree_mixed_2.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   188
+  ]
+ },
+ "tree_mixed_3": {
+  "anchor": [
+   90.0,
+   97.17
+  ],
+  "file": "tree_mixed_3.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   206
+  ]
+ },
+ "tree_mixed_4": {
+  "anchor": [
+   90.0,
+   95.03
+  ],
+  "file": "tree_mixed_4.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   204
+  ]
+ },
+ "tree_mixed_5": {
+  "anchor": [
+   90.0,
+   71.47
+  ],
+  "file": "tree_mixed_5.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   180
+  ]
+ },
+ "tree_mixed_6": {
+  "anchor": [
+   90.0,
+   112.9
+  ],
+  "file": "tree_mixed_6.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   222
+  ]
+ },
+ "tree_palm_1": {
+  "anchor": [
+   90.0,
+   98.98
+  ],
+  "file": "tree_palm_1.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   208
+  ]
+ },
+ "tree_palm_2": {
+  "anchor": [
+   90.0,
+   122.95
+  ],
+  "file": "tree_palm_2.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   232
+  ]
+ },
+ "tree_palm_3": {
+  "anchor": [
+   90.0,
+   116.77
+  ],
+  "file": "tree_palm_3.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   226
+  ]
+ },
+ "tree_palm_4": {
+  "anchor": [
+   90.0,
+   31.07
+  ],
+  "file": "tree_palm_4.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   140
+  ]
+ },
+ "tree_palm_5": {
+  "anchor": [
+   90.0,
+   96.82
+  ],
+  "file": "tree_palm_5.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   206
+  ]
+ },
+ "tree_palm_6": {
+  "anchor": [
+   90.0,
+   6.8
+  ],
+  "file": "tree_palm_6.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   116
+  ]
+ },
+ "tree_pine_1": {
+  "anchor": [
+   90.0,
+   95.4
+  ],
+  "file": "tree_pine_1.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   204
+  ]
+ },
+ "tree_pine_2": {
+  "anchor": [
+   90.0,
+   112.64
+  ],
+  "file": "tree_pine_2.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   222
+  ]
+ },
+ "tree_pine_3": {
+  "anchor": [
+   90.0,
+   93.33
+  ],
+  "file": "tree_pine_3.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   202
+  ]
+ },
+ "tree_pine_4": {
+  "anchor": [
+   90.0,
+   104.83
+  ],
+  "file": "tree_pine_4.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   214
+  ]
+ },
+ "tree_pine_5": {
+  "anchor": [
+   90.0,
+   109.43
+  ],
+  "file": "tree_pine_5.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   218
+  ]
+ },
+ "tree_pine_6": {
+  "anchor": [
+   90.0,
+   43.37
+  ],
+  "file": "tree_pine_6.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   152
+  ]
+ },
+ "triumphal_arch": {
+  "anchor": [
+   198.0,
+   118.9
+  ],
+  "file": "triumphal_arch.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   396,
+   356
+  ]
+ },
+ "walker_actor": {
+  "anchor": [
+   60.0,
+   93.55
+  ],
+  "dirs": [
+   "se",
+   "ne"
+  ],
+  "file": "walker_actor.png",
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   120,
+   134
+  ],
+  "frames": 8,
+  "size": [
+   960,
+   268
+  ]
+ },
+ "walker_bath_attendant": {
+  "anchor": [
+   60.0,
+   93.55
+  ],
+  "dirs": [
+   "se",
+   "ne"
+  ],
+  "file": "walker_bath_attendant.png",
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   120,
+   134
+  ],
+  "frames": 8,
+  "size": [
+   960,
+   268
+  ]
+ },
+ "walker_caravan": {
+  "anchor": [
+   86.0,
+   106.35
+  ],
+  "dirs": [
+   "se",
+   "ne"
+  ],
+  "file": "walker_caravan.png",
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   172,
+   150
+  ],
+  "frames": 8,
+  "size": [
+   1376,
+   300
+  ]
+ },
+ "walker_caravan_camel": {
+  "anchor": [
+   92.0,
+   110.35
+  ],
+  "dirs": [
+   "se",
+   "ne"
+  ],
+  "file": "walker_caravan_camel.png",
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   184,
+   158
+  ],
+  "frames": 8,
+  "size": [
+   1472,
+   316
+  ]
+ },
+ "walker_cart": {
+  "anchor": [
+   79.0,
+   103.35
+  ],
+  "dirs": [
+   "se",
+   "ne"
+  ],
+  "file": "walker_cart.png",
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   158,
+   144
+  ],
+  "frames": 8,
+  "size": [
+   1264,
+   288
+  ]
+ },
+ "walker_doctor": {
+  "anchor": [
+   60.0,
+   93.55
+  ],
+  "dirs": [
+   "se",
+   "ne"
+  ],
+  "file": "walker_doctor.png",
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   120,
+   134
+  ],
+  "frames": 8,
+  "size": [
+   960,
+   268
+  ]
+ },
+ "walker_emigrant": {
+  "anchor": [
+   60.0,
+   93.55
+  ],
+  "dirs": [
+   "se",
+   "ne"
+  ],
+  "file": "walker_emigrant.png",
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   120,
+   134
+  ],
+  "frames": 8,
+  "size": [
+   960,
+   268
+  ]
+ },
+ "walker_engineer": {
+  "anchor": [
+   60.0,
+   93.55
+  ],
+  "dirs": [
+   "se",
+   "ne"
+  ],
+  "file": "walker_engineer.png",
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   120,
+   134
+  ],
+  "frames": 8,
+  "size": [
+   960,
+   268
+  ]
+ },
+ "walker_gladiator": {
+  "anchor": [
+   60.0,
+   93.55
+  ],
+  "dirs": [
+   "se",
+   "ne"
+  ],
+  "file": "walker_gladiator.png",
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   120,
+   134
+  ],
+  "frames": 8,
+  "size": [
+   960,
+   268
+  ]
+ },
+ "walker_immigrant": {
+  "anchor": [
+   60.0,
+   93.55
+  ],
+  "dirs": [
+   "se",
+   "ne"
+  ],
+  "file": "walker_immigrant.png",
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   120,
+   134
+  ],
+  "frames": 8,
+  "size": [
+   960,
+   268
+  ]
+ },
+ "walker_librarian": {
+  "anchor": [
+   60.0,
+   93.55
+  ],
+  "dirs": [
+   "se",
+   "ne"
+  ],
+  "file": "walker_librarian.png",
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   120,
+   134
+  ],
+  "frames": 8,
+  "size": [
+   960,
+   268
+  ]
+ },
+ "walker_market_buyer": {
+  "anchor": [
+   60.0,
+   93.55
+  ],
+  "dirs": [
+   "se",
+   "ne"
+  ],
+  "file": "walker_market_buyer.png",
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   120,
+   134
+  ],
+  "frames": 8,
+  "size": [
+   960,
+   268
+  ]
+ },
+ "walker_market_lady": {
+  "anchor": [
+   60.0,
+   93.55
+  ],
+  "dirs": [
+   "se",
+   "ne"
+  ],
+  "file": "walker_market_lady.png",
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   120,
+   134
+  ],
+  "frames": 8,
+  "size": [
+   960,
+   268
+  ]
+ },
+ "walker_prefect": {
+  "anchor": [
+   60.0,
+   93.55
+  ],
+  "dirs": [
+   "se",
+   "ne"
+  ],
+  "file": "walker_prefect.png",
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   120,
+   134
+  ],
+  "frames": 8,
+  "size": [
+   960,
+   268
+  ]
+ },
+ "walker_priest": {
+  "anchor": [
+   60.0,
+   93.55
+  ],
+  "dirs": [
+   "se",
+   "ne"
+  ],
+  "file": "walker_priest.png",
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   120,
+   134
+  ],
+  "frames": 8,
+  "size": [
+   960,
+   268
+  ]
+ },
+ "walker_ship": {
+  "anchor": [
+   124.0,
+   164.95
+  ],
+  "dirs": [
+   "se",
+   "ne"
+  ],
+  "file": "walker_ship.png",
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   248,
+   228
+  ],
+  "frames": 8,
+  "size": [
+   1984,
+   456
+  ]
+ },
+ "walker_tax_collector": {
+  "anchor": [
+   60.0,
+   93.55
+  ],
+  "dirs": [
+   "se",
+   "ne"
+  ],
+  "file": "walker_tax_collector.png",
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   120,
+   134
+  ],
+  "frames": 8,
+  "size": [
+   960,
+   268
+  ]
+ },
+ "walker_teacher": {
+  "anchor": [
+   60.0,
+   93.55
+  ],
+  "dirs": [
+   "se",
+   "ne"
+  ],
+  "file": "walker_teacher.png",
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   120,
+   134
+  ],
+  "frames": 8,
+  "size": [
+   960,
+   268
+  ]
+ },
+ "walker_water_carrier": {
+  "anchor": [
+   60.0,
+   93.55
+  ],
+  "dirs": [
+   "se",
+   "ne"
+  ],
+  "file": "walker_water_carrier.png",
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   120,
+   134
+  ],
+  "frames": 8,
+  "size": [
+   960,
+   268
+  ]
+ },
+ "warehouse": {
+  "anchor": [
+   198.0,
+   85.14
+  ],
+  "file": "warehouse.png",
+  "footprint": [
+   3,
+   3
+  ],
+  "size": [
+   396,
+   322
+  ]
+ },
+ "well": {
+  "anchor": [
+   90.0,
+   53.01
+  ],
+  "file": "well.png",
+  "footprint": [
+   1,
+   1
+  ],
+  "size": [
+   180,
+   162
+  ]
+ },
+ "winery": {
+  "anchor": [
+   134.0,
+   71.47
+  ],
+  "file": "winery.png",
+  "footprint": [
+   2,
+   2
+  ],
+  "size": [
+   268,
+   244
+  ]
+ }
+}

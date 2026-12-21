@@ -1,0 +1,9 @@
+[
+	{ "name": "Castrum",    "pop": 0,     "desc": "Ein befestigtes Lager in der Wildnis." },
+	{ "name": "Vicus",      "pop": 150,   "desc": "Ein Dorf mit ersten festen Häusern." },
+	{ "name": "Oppidum",    "pop": 500,   "desc": "Eine kleine Stadt mit Märkten und Werkstätten." },
+	{ "name": "Municipium", "pop": 1200,  "desc": "Eine Landstadt mit eigenem Stadtrecht." },
+	{ "name": "Colonia",    "pop": 2500,  "desc": "Eine römische Kolonie von Rang und Namen." },
+	{ "name": "Urbs",       "pop": 5000,  "desc": "Eine große Stadt, die mit Rom wetteifert." },
+	{ "name": "Metropolis", "pop": 10000, "desc": "Eine Weltstadt. Dein Name wird nicht vergessen." }
+]

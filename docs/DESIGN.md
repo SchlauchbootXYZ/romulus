@@ -1,0 +1,162 @@
+# Romulus – Design-Dokument
+
+Romulus ist ein isometrischer 2D-Städtebau in der römischen Antike, angelehnt an das klassische
+„Walker“-Genre (Versorgung über Figuren, die durch die Straßen laufen). Reines Sandbox-Spiel ohne
+Kampagne. Plattformen: Linux und macOS. Engine: Godot 4.8 (GDScript, Compatibility-Renderer).
+
+## Säulen
+
+1. **Lebendige Stadt** – jede Versorgung ist sichtbar: Wasserträger, Priester, Marktfrauen, Karren.
+2. **Klare Kreisläufe** – Rohstoff → Werkstatt → Lager → Markt → Haus; jede Lücke ist im Spiel ablesbar.
+3. **Wachstum als Belohnung** – Häuser wachsen sichtbar vom Zelt zur Insula, die Stadt steigt im Rang.
+4. **Zwei Ebenen** – Detailansicht für den Aufbau, Weltkarte des Mittelmeers für den Handel.
+
+## Zeit
+
+| Größe | Wert |
+|---|---|
+| Simulations-Tick | 1/10 s bei Tempo 1 |
+| Monat | 240 Ticks (24 s bei Tempo 1) |
+| Jahr | 12 Monate, republikanische Monatsnamen (Ianuarius … Quintilis, Sextilis … December) |
+| Startjahr | 120 v. Chr. |
+| Tempo | Pause, ×1, ×2, ×4, ×8 |
+
+## Karten (Sandbox)
+
+Drei feste, deterministisch generierte Karten (128 × 128 Felder):
+
+| Karte | Charakter | Start-Denare |
+|---|---|---|
+| **Tal des Tiberis** (Latium) | Fluss durch fruchtbare Ebene, Wälder, wenig Fels. Leicht. | 8000 |
+| **Bucht von Neapolis** (Kampanien) | Küste, vulkanisch-fruchtbare Hänge, Seehandel. Mittel. | 6000 |
+| **Provincia Africa** | Trockenes Land, Oase und Wadi, Marmor und Erz, Karawanen. Schwer. | 5000 |
+
+Jede Karte hat einen Landeingang (Via), über den Einwanderer und Karawanen kommen, und – sofern
+Wasser vorhanden – einen Seeeingang für Schiffe.
+
+## Gelände
+
+Gras (bebaubar), fruchtbarer Boden (Wert 0–255 je Feld, für Farmen), Wald (Bäume, Holzfäller),
+Fels / Erzfels / Marmorfels (unpassierbar, Abbau angrenzend), Sand, trockene Erde, flaches und tiefes
+Wasser. Bäume können gegen Gebühr gerodet werden.
+
+## Wohnen
+
+**Wohnhaus (2×2)** – Plebejer, stellen 40 % ihrer Bewohner als Arbeitskräfte.
+
+| Stufe | Name | Bewohner | Neu benötigt | Attraktivität ≥ |
+|---|---|---|---|---|
+| 0 | Bauplatz | 0 | – | – |
+| 1 | Zelt | 6 | Straßenanschluss | – |
+| 2 | Hütte | 12 | Wasser | – |
+| 3 | Lehmhaus | 18 | 1 Nahrungssorte | – |
+| 4 | Casa | 26 | Religion | 0 |
+| 5 | Steinhaus | 34 | Keramik, Medicus | 6 |
+| 6 | Insula | 46 | 2 Nahrungssorten, Olivenöl, Theater, Schule | 14 |
+| 7 | Große Insula | 60 | Möbel, Thermen | 24 |
+
+**Villa (3×3)** – Patrizier, arbeiten nicht, zahlen hohe Steuern. Bauplätze ziehen nur Bewohner an,
+wenn die Attraktivität ≥ 18 ist.
+
+| Stufe | Name | Bewohner | Benötigt | Attraktivität ≥ |
+|---|---|---|---|---|
+| 1 | Domus | 10 | Wasser, 2 Nahrungssorten, Religion, Medicus, Keramik, Öl, Möbel | 18 |
+| 2 | Atriumhaus | 16 | + Wein, Theater, Thermen, Schule | 32 |
+| 3 | Villa urbana | 24 | + 3 Nahrungssorten, Amphitheater, Bibliothek | 46 |
+
+Fehlt eine Voraussetzung länger als einen halben Monat, fällt das Haus eine Stufe zurück; überzählige
+Bewohner ziehen aus.
+
+## Versorgung durch Walker
+
+Dienstgebäude schicken Walker auf Rundgänge (max. 32 Felder, dann Rückkehr). Jedes Haus im Umkreis
+von 2 Feldern um den Walker erhält Zugang zum Dienst für 1,5 Monate.
+
+| Dienst | Gebäude | Walker |
+|---|---|---|
+| Wasser | Brunnen (1×1) | Wasserträgerin |
+| Nahrung & Waren | Markt (2×2) | Marktfrau (verteilt), Einkäuferin (holt aus Lagern) |
+| Religion | Tempel (2×2), je Gott | Priester |
+| Gesundheit | Medicus (1×1) | Arzt |
+| Thermen | Thermen (3×3) | Bademeister |
+| Bildung | Schule (2×2), Bibliothek (2×2) | Lehrer, Bibliothekar |
+| Unterhaltung | Theater (3×3), Amphitheater (4×4) | Schauspieler, Gladiator |
+| Brandschutz | Vigiles-Wache (1×1) | Vigil (setzt Brandrisiko zurück, löscht Feuer) |
+| Bauschutz | Baumeisterei (1×1) | Baumeister (setzt Verfall zurück) |
+| Steuern | Forum (2×2) | Steuereintreiber |
+
+## Wirtschaft
+
+Waren in Einheiten, Karren tragen 10 Einheiten.
+
+* **Nahrung**: Weizen, Gemüse (Farmen 3×3 auf fruchtbarem Boden), Fisch (Fischerei am Ufer),
+  Fleisch (Schweinezucht). Ein Einwohner isst 1 Einheit pro Jahr.
+* **Rohstoffe**: Holz (Holzfäller am Wald), Ton (Tongrube nahe Wasser), Oliven, Trauben (Farmen),
+  Eisenerz (Mine an Erzfels), Marmor (Steinbruch an Marmorfels).
+* **Werkstätten (2×2)**: Töpferei (Ton → Keramik), Ölpresse (Oliven → Öl), Kelterei (Trauben → Wein),
+  Schreinerei (Holz → Möbel), Schmiede (Eisen → Waffen, nur Handel).
+* **Logistik**: Erzeuger liefern per Karren an Werkstätten, sonst an Kornspeicher (Nahrung) bzw.
+  Lagerhaus. Werkstätten holen fehlende Rohstoffe aus Lagerhäusern. Märkte kaufen in Speichern ein.
+
+## Arbeit
+
+Arbeitskräfte = 40 % der Plebejer. Gebäude brauchen Anschluss an ein Straßennetz mit Wohnhäusern.
+Verteilung nach Prioritäten der Kategorien Nahrung, Industrie, Infrastruktur, Dienste, Verwaltung,
+Handel. Die Effizienz eines Gebäudes ist Beschäftigte / Bedarf.
+
+## Finanzen
+
+* Lohn: 20 Denare pro Arbeiter und Jahr (monatlich gezahlt).
+* Steuer: Steuersatz (Standard 9 %) × Wohlstand der Hausstufe pro Bewohner und Jahr, nur für Häuser,
+  die ein Steuereintreiber besucht hat.
+* Wohlstand Plebejer: 0, 20, 30, 45, 60, 80, 100, 130; Patrizier: 0, 400, 600, 900.
+* Handel bringt das meiste Geld.
+
+## Stimmung & Einwanderung
+
+Stimmung 0–100 aus Arbeitslosigkeit, Steuersatz, Löhnen, Nahrungsversorgung und Unterhaltung.
+Bei guter Stimmung kommen Einwanderergruppen über die Via zu freien Häusern; bei schlechter Stimmung
+oder hoher Arbeitslosigkeit wandern Bewohner ab.
+
+## Risiken
+
+Jedes Gebäude sammelt Brandrisiko und Verfall pro Monat. Bei 100 brennt es bzw. stürzt ein und wird
+zur Ruine. Vigiles und Baumeister setzen die Werte beim Vorbeigehen zurück. Feuer greift auf
+Nachbarn über, Vigiles in der Nähe eilen zum Löschen.
+
+## Attraktivität
+
+Jedes Gebäude wirkt mit Wert und Reichweite auf die Umgebung (linear abfallend). Gärten, Statuen,
+Plätze, Tempel und Thermen heben sie, Industrie, Lager und Minen senken sie.
+
+## Götter
+
+Jupiter, Ceres, Neptun, Venus, Mercur, Vulcanus. Die Gunst jedes Gottes (0–100) folgt der Zahl seiner
+Tempel im Verhältnis zur Bevölkerung und Festen. Hohe Gunst bringt Segen (z. B. Ceres: reichere Ernte,
+Mercur: bessere Preise), niedrige Gunst Zorn (z. B. Vulcanus: Brände, Neptun: verlorene Schiffe).
+
+## Stadtrang
+
+| Rang | Bevölkerung | Neu verfügbar |
+|---|---|---|
+| Castrum | 0 | Grundversorgung, Weizen/Gemüse, Holz, Ton, Töpferei, Tempel des Ceres und Jupiter |
+| Vicus | 150 | Oliven, Ölpresse, Schule, Statue, weitere Tempel |
+| Oppidum | 500 | Wein, Kelterei, Schreinerei, Theater, Thermen, Schweinezucht, Hafen, Villa |
+| Municipium | 1200 | Bibliothek, Erz, Schmiede, Marmor, große Statue |
+| Colonia | 2500 | Amphitheater, Senat |
+| Urbs | 5000 | Triumphbogen |
+| Metropolis | 10000 | Ehre und Ruhm |
+
+## Handel (Weltkarte)
+
+Weltkarte des Mittelmeers mit Handelsstädten (Roma, Ostia, Massilia, Carthago, Gades, Athenae,
+Alexandria, Antiochia, Lugdunum, Syracusae, Byzantium, Tarraco). Jede Stadt kauft und verkauft
+bestimmte Waren mit Jahreskontingent; Routen (Land oder See) kosten einmalig Gebühr.
+Karawanen kommen über die Via zum Lagerhaus, Schiffe zum Hafen. Je Ware legt der Spieler fest:
+kein Handel, Import oder Export (mit Mindestvorrat).
+
+## Darstellung
+
+* Isometrie 2:1, Feld 64 × 32 px bei Zoom 1; Sprites in doppelter Auflösung vorgerendert (Blender/Cycles).
+* Boden per Shader: weiche Übergänge, animiertes Wasser, gepflasterte Römerstraßen.
+* Große Gebäude werden zur korrekten Tiefensortierung in Streifen von einem halben Feld zerlegt.

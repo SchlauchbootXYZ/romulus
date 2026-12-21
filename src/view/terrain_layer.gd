@@ -1,0 +1,163 @@
+class_name TerrainLayer
+extends Node2D
+## Zeichnet den Boden der Karte mit einem Shader auf ein einziges Polygon.
+
+const GROUND_LAYERS := [
+	"res://assets/textures/ground_0_grass.png",
+	"res://assets/textures/ground_1_meadow.png",
+	"res://assets/textures/ground_2_forest.png",
+	"res://assets/textures/ground_3_rock.png",
+	"res://assets/textures/ground_4_sand.png",
+	"res://assets/textures/ground_5_dry.png",
+	"res://assets/textures/ground_6_mud.png",
+]
+const MARGIN := 6.0
+
+var city_map: CityMap
+var data_image: Image
+var data_tex: ImageTexture
+var material_ref: ShaderMaterial
+var _poly: Polygon2D
+var _mask_a_tex: ImageTexture
+var _mask_b_tex: ImageTexture
+
+const MASK_SCALE := 4
+var _overlay_dirty := false
+
+
+func setup(m: CityMap) -> void:
+	city_map = m
+	var n := m.size
+	data_image = Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			_write_pixel(x, y)
+	data_tex = ImageTexture.create_from_image(data_image)
+
+	var images: Array[Image] = []
+	for path: String in GROUND_LAYERS:
+		var tex: Texture2D = load(path)
+		var img := tex.get_image()
+		if img.is_compressed():
+			img.decompress()
+		img.convert(Image.FORMAT_RGBA8)
+		if not img.has_mipmaps():
+			img.generate_mipmaps()
+		images.append(img)
+	var arr := Texture2DArray.new()
+	arr.create_from_images(images)
+
+	var shader: Shader = load("res://src/view/terrain.gdshader")
+	material_ref = ShaderMaterial.new()
+	material_ref.shader = shader
+	material_ref.set_shader_parameter("map_data", data_tex)
+	material_ref.set_shader_parameter("ground", arr)
+	material_ref.set_shader_parameter("noise_tex", load("res://assets/textures/noise.png"))
+	material_ref.set_shader_parameter("map_size", float(n))
+	rebuild_masks()
+
+	if _poly:
+		_poly.queue_free()
+	_poly = Polygon2D.new()
+	var lo := -MARGIN
+	var hi := n + MARGIN
+	_poly.polygon = PackedVector2Array([
+		Defs.tile_to_screen(Vector2(lo, lo)),
+		Defs.tile_to_screen(Vector2(hi, lo)),
+		Defs.tile_to_screen(Vector2(hi, hi)),
+		Defs.tile_to_screen(Vector2(lo, hi)),
+	])
+	_poly.material = material_ref
+	add_child(_poly)
+
+
+func _write_pixel(x: int, y: int) -> void:
+	var i := city_map.idx(x, y)
+	var a := data_image.get_pixel(x, y).a8 if data_image else 0
+	data_image.set_pixel(x, y, Color8(city_map.terrain[i], city_map.fertility[i], city_map.roads[i], a))
+
+
+## Baut die weich interpolierten Gewichtsfelder für die Geländeübergänge neu auf.
+func rebuild_masks() -> void:
+	var T := CityMap.Terrain
+	var n := city_map.size
+	var a := PackedByteArray()
+	var b := PackedByteArray()
+	a.resize(n * n * 4)
+	b.resize(n * n * 4)
+	for i in n * n:
+		var t := city_map.terrain[i]
+		var water := t == T.SHALLOW or t == T.DEEP
+		var rock := t == T.ROCK or t == T.ORE or t == T.MARBLE
+		var forest := t == T.FOREST or city_map.trees[i] > 0
+		a[i * 4] = 255 if water else 0
+		a[i * 4 + 1] = 255 if t == T.DEEP else 0
+		a[i * 4 + 2] = 255 if t == T.SAND else 0
+		a[i * 4 + 3] = 255 if forest else 0
+		b[i * 4] = 255 if rock else 0
+		b[i * 4 + 1] = 255 if t == T.DRY else 0
+		b[i * 4 + 2] = city_map.fertility[i]
+		b[i * 4 + 3] = 128 + (127 if t == T.MARBLE else 0) - (128 if t == T.ORE else 0)
+	a = _blur(a, n)
+	b = _blur(b, n)
+	var img_a := Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, a)
+	var img_b := Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, b)
+	img_a.resize(n * MASK_SCALE, n * MASK_SCALE, Image.INTERPOLATE_CUBIC)
+	img_b.resize(n * MASK_SCALE, n * MASK_SCALE, Image.INTERPOLATE_CUBIC)
+	if _mask_a_tex == null:
+		_mask_a_tex = ImageTexture.create_from_image(img_a)
+		_mask_b_tex = ImageTexture.create_from_image(img_b)
+		material_ref.set_shader_parameter("mask_a", _mask_a_tex)
+		material_ref.set_shader_parameter("mask_b", _mask_b_tex)
+	else:
+		_mask_a_tex.update(img_a)
+		_mask_b_tex.update(img_b)
+
+
+## Leichter 3×3-Weichzeichner (Gewichte 4-2-1), damit die Konturen rund werden.
+static func _blur(src: PackedByteArray, n: int) -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(src.size())
+	for y in n:
+		var y0 := maxi(y - 1, 0) * n
+		var y1 := y * n
+		var y2 := mini(y + 1, n - 1) * n
+		for x in n:
+			var x0 := maxi(x - 1, 0)
+			var x2 := mini(x + 1, n - 1)
+			for c in 4:
+				var v := src[(y1 + x) * 4 + c] * 4
+				v += (src[(y0 + x) * 4 + c] + src[(y2 + x) * 4 + c] + src[(y1 + x0) * 4 + c] + src[(y1 + x2) * 4 + c]) * 2
+				v += src[(y0 + x0) * 4 + c] + src[(y0 + x2) * 4 + c] + src[(y2 + x0) * 4 + c] + src[(y2 + x2) * 4 + c]
+				out[(y1 + x) * 4 + c] = v / 16
+	return out
+
+
+## Nach Änderungen an Gelände oder Straßen aufrufen
+func refresh_tiles(rect: Rect2i) -> void:
+	var r := rect.intersection(Rect2i(0, 0, city_map.size, city_map.size))
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			_write_pixel(x, y)
+	data_tex.update(data_image)
+
+
+func refresh_all() -> void:
+	refresh_tiles(Rect2i(0, 0, city_map.size, city_map.size))
+
+
+func set_grid(on: bool) -> void:
+	material_ref.set_shader_parameter("show_grid", on)
+
+
+## values: PackedByteArray mit 0 (kein Wert) oder 1..255 (schlecht..gut); leer = Overlay aus
+func set_overlay(values: PackedByteArray) -> void:
+	var n := city_map.size
+	var on := values.size() == n * n
+	for y in n:
+		for x in n:
+			var c := data_image.get_pixel(x, y)
+			c.a8 = values[y * n + x] if on else 0
+			data_image.set_pixel(x, y, c)
+	data_tex.update(data_image)
+	material_ref.set_shader_parameter("overlay_mode", 1 if on else 0)

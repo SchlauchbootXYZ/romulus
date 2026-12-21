@@ -1,0 +1,8 @@
+{
+	"jupiter": { "name": "Jupiter",  "title": "Göttervater",            "blessing": "Jupiter schenkt der Stadt Gold aus seinem Schatz.",       "wrath": "Jupiter schleudert einen Blitz auf die Stadt!" },
+	"ceres":   { "name": "Ceres",    "title": "Göttin der Ernte",       "blessing": "Ceres segnet die Felder: Ein Jahr lang reiche Ernte.",    "wrath": "Ceres zürnt: Mehltau befällt die Felder." },
+	"neptune": { "name": "Neptun",   "title": "Herr der Meere",         "blessing": "Neptun schenkt volle Netze: Die Fischerei blüht.",        "wrath": "Neptun zürnt: Ein Handelsschiff ist gesunken." },
+	"venus":   { "name": "Venus",    "title": "Göttin der Schönheit",   "blessing": "Venus lächelt: Die Bürger sind glücklich.",              "wrath": "Venus zürnt: Missmut breitet sich aus." },
+	"mercury": { "name": "Mercur",   "title": "Gott der Händler",       "blessing": "Mercur begünstigt den Handel: bessere Preise für ein Jahr.", "wrath": "Mercur zürnt: Diebe plündern ein Lagerhaus." },
+	"vulcan":  { "name": "Vulcanus", "title": "Gott des Feuers",        "blessing": "Vulcanus beflügelt die Werkstätten.",                     "wrath": "Vulcanus zürnt: Feuer bricht aus!" }
+}

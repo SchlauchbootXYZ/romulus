@@ -1,0 +1,17 @@
+{
+	"wheat":      { "name": "Weizen",     "category": "food",  "price": 3 },
+	"vegetables": { "name": "Gemüse",     "category": "food",  "price": 4 },
+	"fish":       { "name": "Fisch",      "category": "food",  "price": 5 },
+	"meat":       { "name": "Fleisch",    "category": "food",  "price": 6 },
+	"olives":     { "name": "Oliven",     "category": "raw",   "price": 3 },
+	"grapes":     { "name": "Trauben",    "category": "raw",   "price": 3 },
+	"clay":       { "name": "Ton",        "category": "raw",   "price": 2 },
+	"timber":     { "name": "Holz",       "category": "raw",   "price": 4 },
+	"iron":       { "name": "Eisenerz",   "category": "raw",   "price": 6 },
+	"marble":     { "name": "Marmor",     "category": "raw",   "price": 9 },
+	"pottery":    { "name": "Keramik",    "category": "goods", "price": 9 },
+	"oil":        { "name": "Olivenöl",   "category": "goods", "price": 11 },
+	"furniture":  { "name": "Möbel",      "category": "goods", "price": 14 },
+	"wine":       { "name": "Wein",       "category": "goods", "price": 15 },
+	"weapons":    { "name": "Waffen",     "category": "goods", "price": 20 }
+}

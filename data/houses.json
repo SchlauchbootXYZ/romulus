@@ -1,0 +1,18 @@
+{
+	"pleb": [
+		{ "name": "Bauplatz",     "pop": 0,  "wealth": 0,   "desirability": -99, "fire": 0, "damage": 0,  "needs": {} },
+		{ "name": "Zelt",         "pop": 6,  "wealth": 20,  "desirability": -99, "fire": 6, "damage": 2,  "needs": {} },
+		{ "name": "Hütte",        "pop": 12, "wealth": 30,  "desirability": -99, "fire": 6, "damage": 3,  "needs": { "water": 1 } },
+		{ "name": "Lehmhaus",     "pop": 18, "wealth": 45,  "desirability": -99, "fire": 5, "damage": 3,  "needs": { "water": 1, "food": 1 } },
+		{ "name": "Casa",         "pop": 26, "wealth": 60,  "desirability": 0,   "fire": 5, "damage": 4,  "needs": { "water": 1, "food": 1, "religion": 1 } },
+		{ "name": "Steinhaus",    "pop": 34, "wealth": 80,  "desirability": 6,   "fire": 4, "damage": 4,  "needs": { "water": 1, "food": 1, "religion": 1, "pottery": 1, "health": 1 } },
+		{ "name": "Insula",       "pop": 46, "wealth": 100, "desirability": 14,  "fire": 5, "damage": 6,  "needs": { "water": 1, "food": 2, "religion": 1, "pottery": 1, "health": 1, "oil": 1, "theater": 1, "education": 1 } },
+		{ "name": "Große Insula", "pop": 60, "wealth": 130, "desirability": 24,  "fire": 5, "damage": 7,  "needs": { "water": 1, "food": 2, "religion": 1, "pottery": 1, "health": 1, "oil": 1, "theater": 1, "education": 1, "furniture": 1, "baths": 1 } }
+	],
+	"patrician": [
+		{ "name": "Villengrundstück", "pop": 0,  "wealth": 0,   "desirability": 18, "fire": 0, "damage": 0, "needs": {} },
+		{ "name": "Domus",            "pop": 10, "wealth": 400, "desirability": 18, "fire": 3, "damage": 3, "needs": { "water": 1, "food": 2, "religion": 1, "health": 1, "pottery": 1, "oil": 1, "furniture": 1 } },
+		{ "name": "Atriumhaus",       "pop": 16, "wealth": 600, "desirability": 32, "fire": 3, "damage": 3, "needs": { "water": 1, "food": 2, "religion": 1, "health": 1, "pottery": 1, "oil": 1, "furniture": 1, "wine": 1, "theater": 1, "baths": 1, "education": 1 } },
+		{ "name": "Villa urbana",     "pop": 24, "wealth": 900, "desirability": 46, "fire": 2, "damage": 3, "needs": { "water": 1, "food": 3, "religion": 1, "health": 1, "pottery": 1, "oil": 1, "furniture": 1, "wine": 1, "theater": 1, "baths": 1, "education": 1, "arena": 1, "library": 1 } }
+	]
+}
