@@ -160,3 +160,14 @@ kein Handel, Import oder Export (mit Mindestvorrat).
 * Isometrie 2:1, Feld 64 × 32 px bei Zoom 1; Sprites in doppelter Auflösung vorgerendert (Blender/Cycles).
 * Boden per Shader: weiche Übergänge, animiertes Wasser, gepflasterte Römerstraßen.
 * Große Gebäude werden zur korrekten Tiefensortierung in Streifen von einem halben Feld zerlegt.
+* Overlays färben Gebäude (rot schlecht … grün gut) und dunkeln die übrigen ab; nur die Attraktivität
+  wird als Bodenfärbung mit weicher Sättigung (tanh) gezeigt.
+
+## Klang
+
+* Zwei Musikstücke in dorischen Modi (Harfe/Lyra per Karplus-Strong, Flöte, Bordun, Rahmentrommel),
+  als gemischte Playlist mit Ein- und Ausblenden und Pausen von 6–14 s zwischen den Stücken.
+* Umgebungsschleife im Spiel (Wind, Vogelgezwitscher, fernes Stadtgemurmel), Effekte für Bauen, Straße, Abriss, Münzen
+  (Handel), Alarm (Feuer, Einsturz, Zorn) und Fanfare (Rang, Segen), mit leichter Tonhöhenvariation.
+* Eigene Busse für Musik, Effekte und Umgebung; die Regler wirken sofort.
+* Alles wird von `tools/audio/gen_audio.py` synthetisiert, es gibt keine fremden Aufnahmen.
