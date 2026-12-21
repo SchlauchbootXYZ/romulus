@@ -11,6 +11,7 @@ const PAN_SPEED := 900.0
 var map_size := 128
 var target_zoom := 1.0
 var edge_scroll := true
+var locked := false  ## gesperrt, solange ein bildschirmfüllendes Fenster offen ist
 var _dragging := false
 var _drag_moved := false
 var _drag_origin := Vector2.ZERO
@@ -32,7 +33,9 @@ func center_on_tile(t: Vector2) -> void:
 
 func _process(delta: float) -> void:
 	var dir := Vector2.ZERO
-	if not _text_focus():
+	if locked:
+		_dragging = false
+	elif not _text_focus():
 		if Input.is_action_pressed("cam_left"):
 			dir.x -= 1
 		if Input.is_action_pressed("cam_right"):
@@ -41,7 +44,7 @@ func _process(delta: float) -> void:
 			dir.y -= 1
 		if Input.is_action_pressed("cam_down"):
 			dir.y += 1
-	if edge_scroll and not _dragging and get_window().has_focus():
+	if edge_scroll and not locked and not _dragging and get_window().has_focus():
 		var vp := get_viewport()
 		var mp := vp.get_mouse_position()
 		var sz := vp.get_visible_rect().size
@@ -88,6 +91,8 @@ func zoom_by(factor: float, screen_anchor: Vector2) -> void:
 
 ## Wird von der Spielansicht für unbehandelte Eingaben aufgerufen.
 func handle_input(event: InputEvent) -> bool:
+	if locked:
+		return false
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP:

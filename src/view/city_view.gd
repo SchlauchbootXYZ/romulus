@@ -49,7 +49,7 @@ func setup(c: City) -> void:
 	camera.map_size = c.map.size
 	add_child(camera)
 	camera.make_current()
-	camera.center_on_tile(Vector2(c.map.entry) + Vector2(14, 0))
+	camera.center_on_tile(start_tile(c))
 	c.tiles_changed.connect(func(r): terrain.refresh_tiles(r))
 	c.building_removed.connect(func(b):
 		if selected == b:
@@ -283,6 +283,32 @@ func _apply() -> void:
 	if built > 0:
 		Audio.play({"demolish": "demolish", "road": "road", "plaza": "road"}.get(tool, "build"))
 	_update_preview()
+
+
+## Startblick: Schwerpunkt der Bebauung, sonst ein Stück von der Via ins Land hinein
+static func start_tile(c: City) -> Vector2:
+	var sum := Vector2.ZERO
+	var n := 0
+	for b: Building in c.buildings.values():
+		if not b.kind in ["house", "service", "market"]:
+			continue
+		sum += Vector2(b.x, b.y) + Vector2(b.size, b.size) * 0.5
+		n += 1
+	if n > 0:
+		return sum / n
+	# neue Stadt: das Stück Via, das der Kartenmitte am nächsten liegt
+	var center := Vector2(c.map.size, c.map.size) * 0.5
+	var best := Vector2(c.map.entry)
+	var best_d := INF
+	for y in c.map.size:
+		for x in c.map.size:
+			if c.map.has_road(x, y):
+				var d := center.distance_squared_to(Vector2(x, y))
+				if d < best_d:
+					best_d = d
+					best = Vector2(x, y)
+	# etwas ins Landesinnere rücken, damit Bauland im Blick ist
+	return best + (center - best).limit_length(10.0)
 
 
 # ================================================================ Darstellung

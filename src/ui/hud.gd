@@ -199,6 +199,7 @@ func _update_stats() -> void:
 
 
 func _process(delta: float) -> void:
+	view.camera.locked = is_modal_open()
 	_stat_timer -= delta
 	if _stat_timer <= 0.0:
 		_stat_timer = 0.25

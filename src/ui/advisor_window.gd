@@ -162,9 +162,11 @@ func _page_overview(page: VBoxContainer) -> void:
 	var keys := missing.keys()
 	keys.sort_custom(func(a, b): return missing[a] > missing[b])
 	for k in keys.slice(0, 6):
-		_text(page, "• %d Häuser brauchen %s, um aufzusteigen." % [missing[k], k])
+		var n: int = missing[k]
+		_text(page, ("• 1 Haus braucht %s, um aufzusteigen." % k) if n == 1 else "• %d Häuser brauchen %s, um aufzusteigen." % [n, k])
 	for k in problems:
-		var l := _text(page, "• %d Häuser verfallen, weil %s fehlt." % [problems[k], k])
+		var m: int = problems[k]
+		var l := _text(page, ("• 1 Haus verfällt, weil %s fehlt." % k) if m == 1 else "• %d Häuser verfallen, weil %s fehlt." % [m, k])
 		l.add_theme_color_override("font_color", UITheme.BAD)
 
 
@@ -298,7 +300,7 @@ func _page_population(page: VBoxContainer) -> void:
 	chart.values = city.pop_history
 	chart.custom_minimum_size = Vector2(860, 190)
 	page.add_child(chart)
-	_text(page, "Entwicklung der letzten %d Monate" % city.pop_history.size(), "Small")
+	_text(page, ("Entwicklung des letzten Monats" if city.pop_history.size() == 1 else "Entwicklung der letzten %d Monate" % city.pop_history.size()), "Small")
 	page.add_child(HSeparator.new())
 	var g := _table(page, 4)
 	for t in ["Wohnstufe", "Häuser", "Bewohner", "Platz"]:
@@ -382,14 +384,14 @@ func _page_gods(page: VBoxContainer) -> void:
 		b.disabled = not unlocked or city.festival_cooldown.has(god) or city.treasury < city.festival_cost()
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		if city.festival_cooldown.has(god):
-			b.tooltip_text = "Erst in %d Monaten wieder möglich" % int(city.festival_cooldown[god])
+			b.tooltip_text = "Erst in %s wieder möglich" % UITheme.plural(int(city.festival_cooldown[god]), "Monat", "Monaten")
 		h.add_child(b)
 		page.add_child(h)
 		var eff := []
 		if city.effects.has(god + "_blessing"):
-			eff.append("Segen wirkt noch %d Monate" % int(city.effects[god + "_blessing"]))
+			eff.append("Segen wirkt noch %s" % UITheme.plural(int(city.effects[god + "_blessing"]), "Monat", "Monate"))
 		if city.effects.has(god + "_wrath"):
-			eff.append("Zorn wirkt noch %d Monate" % int(city.effects[god + "_wrath"]))
+			eff.append("Zorn wirkt noch %s" % UITheme.plural(int(city.effects[god + "_wrath"]), "Monat", "Monate"))
 		if not eff.is_empty():
 			_text(page, "     " + ", ".join(eff), "Small")
 

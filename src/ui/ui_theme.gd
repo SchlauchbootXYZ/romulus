@@ -192,6 +192,11 @@ static func button(text: String, cb: Callable, variation := "") -> Button:
 	return b
 
 
+## Zahl mit passendem Wort: plural(1, "Monat", "Monate") -> "1 Monat"
+static func plural(n: int, one: String, many: String) -> String:
+	return "%d %s" % [n, one if n == 1 else many]
+
+
 static func hbox(sep := 8) -> HBoxContainer:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", sep)

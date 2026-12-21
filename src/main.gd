@@ -40,7 +40,11 @@ func start_city(c: City) -> void:
 
 ## Für Screenshots und Tests: Stadt per Kommandozeile aufbauen
 func _start_scripted() -> void:
-	var c := City.create(Game.arg("map", "tiber"))
+	var map_id := Game.arg("map", "tiber")
+	if not Defs.maps.has(map_id):
+		push_warning("Unbekannte Karte „%s“, verwende tiber" % map_id)
+		map_id = "tiber"
+	var c := City.create(map_id)
 	if Game.args.has("demo"):
 		DemoBuilder.build(c, int(Game.arg("demo", "3")), Game.args.has("rich"))
 		for i in int(Game.arg("months", "6")) * Defs.TICKS_PER_MONTH:
