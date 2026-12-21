@@ -90,6 +90,7 @@ func _init_common() -> void:
 		for x in n:
 			if map.roads[map.idx(x, y)] != 0:
 				road_grid.set_point_solid(Vector2i(x, y), false)
+				_apply_path_weight(x, y)
 			water_grid.set_point_solid(Vector2i(x, y), not map.is_water(x, y))
 	_recompute_roads()
 
@@ -302,38 +303,64 @@ func can_place_road(x: int, y: int) -> bool:
 	return true
 
 
-func road_cost(x: int, y: int) -> int:
-	return 40 if map.is_water(x, y) else int(Defs.building("road").cost)
+## Wege auf Wasser sind immer Brücken und kosten gleich viel.
+func road_cost(x: int, y: int, type: String = "road") -> int:
+	return 40 if map.is_water(x, y) else int(Defs.building(type).cost)
 
 
 func place_road(x: int, y: int) -> bool:
+	return can_place_road(x, y) and _pave(x, y, CityMap.ROAD, road_cost(x, y))
+
+
+func place_path(x: int, y: int) -> bool:
 	if not can_place_road(x, y):
 		return false
-	var cost := road_cost(x, y)
+	return _pave(x, y, CityMap.ROAD if map.is_water(x, y) else CityMap.PATH, road_cost(x, y, "path"))
+
+
+## Feldweg zur Straße ausbauen
+func can_upgrade_path(x: int, y: int) -> bool:
+	return map.in_bounds(x, y) and map.roads[map.idx(x, y)] == CityMap.PATH
+
+
+func upgrade_path(x: int, y: int) -> bool:
+	return can_upgrade_path(x, y) and _pave(x, y, CityMap.ROAD, road_cost(x, y))
+
+
+## Plätze entstehen auf freiem Land oder ersetzen Straßen und Feldwege, aber keine Brücken.
+func can_place_plaza(x: int, y: int) -> bool:
+	if not map.in_bounds(x, y) or map.is_water(x, y):
+		return false
+	var r := map.roads[map.idx(x, y)]
+	return r == CityMap.ROAD or r == CityMap.PATH or can_place_road(x, y)
+
+
+func place_plaza(x: int, y: int) -> bool:
+	if not can_place_plaza(x, y) or not _pave(x, y, CityMap.PLAZA, road_cost(x, y, "plaza")):
+		return false
+	_desir_dirty = true
+	return true
+
+
+func _pave(x: int, y: int, surface: int, cost: int) -> bool:
 	if treasury < cost:
 		return false
 	spend(cost, "construction")
-	map.roads[map.idx(x, y)] = CityMap.ROAD
-	road_grid.set_point_solid(Vector2i(x, y), false)
-	_roads_dirty = true
+	var i := map.idx(x, y)
+	var is_new := map.roads[i] == 0
+	map.roads[i] = surface
+	_apply_path_weight(x, y)
+	if is_new:
+		road_grid.set_point_solid(Vector2i(x, y), false)
+		_roads_dirty = true
 	tiles_changed.emit(Rect2i(x - 1, y - 1, 3, 3))
 	return true
 
 
-func place_plaza(x: int, y: int) -> bool:
-	if not map.in_bounds(x, y):
-		return false
-	var i := map.idx(x, y)
-	if map.roads[i] != CityMap.ROAD or map.is_water(x, y) or not is_unlocked("plaza"):
-		return false
-	var cost := int(Defs.building("plaza").cost)
-	if treasury < cost:
-		return false
-	spend(cost, "construction")
-	map.roads[i] = CityMap.PLAZA
-	_desir_dirty = true
-	tiles_changed.emit(Rect2i(x, y, 1, 1))
-	return true
+## Wegsuche meidet langsame Feldwege, wenn eine Straße schneller ans Ziel führt.
+func _apply_path_weight(x: int, y: int) -> void:
+	var slow := map.roads[map.idx(x, y)] == CityMap.PATH
+	road_grid.set_point_weight_scale(Vector2i(x, y), 1.0 / Defs.PATH_PACE if slow else 1.0)
 
 
 ## Räumt ein Feld: Gebäude, Ruine, Straße oder Bäume. Gibt die Kosten zurück (-1 = nichts zu tun).

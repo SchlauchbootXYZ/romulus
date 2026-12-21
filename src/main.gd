@@ -87,6 +87,8 @@ func _start_scripted() -> void:
 		gs.hud.advisors.open(Game.arg("advisor"))
 	if Game.args.has("world"):
 		gs.hud.world.open()
+	if Game.args.has("category"):
+		gs.hud._select_category(Game.arg("category"))
 	if Game.args.has("tool"):
 		gs.view.set_tool(Game.arg("tool"))
 	Game.speed_index = int(Game.arg("speed", "1"))

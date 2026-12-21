@@ -2,7 +2,7 @@
 
 Romulus ist ein isometrischer 2D-Städtebau in der römischen Antike, angelehnt an das klassische
 „Walker“-Genre (Versorgung über Figuren, die durch die Straßen laufen). Reines Sandbox-Spiel ohne
-Kampagne. Plattformen: Linux und macOS. Engine: Godot 4.8 (GDScript, Compatibility-Renderer).
+Kampagne. Plattformen: Linux; macOS folgt später (Export-Preset vorhanden, wird derzeit nicht gebaut). Engine: Godot 4.8 (GDScript, Compatibility-Renderer).
 
 ## Säulen
 
@@ -39,6 +39,18 @@ Wasser vorhanden – einen Seeeingang für Schiffe.
 Gras (bebaubar), fruchtbarer Boden (Wert 0–255 je Feld, für Farmen), Wald (Bäume, Holzfäller),
 Fels / Erzfels / Marmorfels (unpassierbar, Abbau angrenzend), Sand, trockene Erde, flaches und tiefes
 Wasser. Bäume können gegen Gebühr gerodet werden.
+
+## Wege und Plätze
+
+| Belag | Kosten je Feld | Wirkung |
+|---|---|---|
+| Feldweg | 1 Dn | 80 % Lauftempo, gilt als Straßenanschluss, lässt sich zur Straße ausbauen |
+| Straße | 4 Dn | volles Tempo |
+| Platz | 12 Dn | volles Tempo, Attraktivität +4 (Reichweite 2), als Fläche aufziehbar |
+
+Alle drei sind von Beginn an verfügbar. Plätze entstehen auf freiem Land oder ersetzen Straßen und
+Feldwege. Brücken kosten immer 40 Dn. Die Wegsuche rechnet mit dem langsameren Tempo der Feldwege;
+Walker auf Rundgang bleiben am Rand großer Plätze.
 
 ## Wohnen
 
@@ -157,8 +169,12 @@ kein Handel, Import oder Export (mit Mindestvorrat).
 
 ## Darstellung
 
-* Isometrie 2:1, Feld 64 × 32 px bei Zoom 1; Sprites in doppelter Auflösung vorgerendert (Blender/Cycles).
-* Boden per Shader: weiche Übergänge, animiertes Wasser, gepflasterte Römerstraßen.
+* Isometrie 2:1, Feld 64 × 32 px bei Zoom 1; Sprites vorgerendert (Blender/Cycles), Gebäude und
+  Natur in vierfacher (Feld 256 × 128 px), Figuren und Symbole in doppelter Auflösung („res“ im Manifest).
+* Materialien (`tools/art/materials.py`) sind prozedural: abgeplatzter Putz über Ziegeln, Quader mit Fugen,
+  geäderter Marmor, Bretter, Stroh, Schmutz in Ecken und am Boden. Dachziegel sind einzelne Geometrie.
+* Boden per Shader: weiche Übergänge, animiertes Wasser, lehmfarbenes Straßenpflaster, Feldwege mit Karrenspuren, Plätze mit Randband.
+* Baumenü: Was der Stadtrang noch nicht erlaubt, erscheint ausgegraut mit dem nötigen Rang.
 * Große Gebäude werden zur korrekten Tiefensortierung in Streifen von einem halben Feld zerlegt.
 * Overlays färben Gebäude (rot schlecht … grün gut) und dunkeln die übrigen ab; nur die Attraktivität
   wird als Bodenfärbung mit weicher Sättigung (tanh) gezeigt.

@@ -124,6 +124,8 @@ ICONS = {
 
 
 def render_all(out_dir, manifest, only=None):
+    lib.set_resolution(2)
+    lib.set_variant(0)
     M = lib.M()
     for good, fn in ICONS.items():
         key = "icon_" + good

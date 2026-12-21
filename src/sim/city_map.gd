@@ -7,12 +7,13 @@ const T := Terrain
 
 const ROAD := 1
 const PLAZA := 2
+const PATH := 3                       ## Feldweg: billig, aber langsam
 
 var size: int = 128
 var terrain := PackedByteArray()
 var fertility := PackedByteArray()
 var trees := PackedByteArray()        ## 0 = kein Baum, sonst Variante 1..n
-var roads := PackedByteArray()        ## 0, ROAD, PLAZA
+var roads := PackedByteArray()        ## 0, ROAD, PLAZA, PATH
 var occupant := PackedInt32Array()    ## Gebäude-ID (0 = frei); Straßen belegen nicht
 var water_dist := PackedByteArray()   ## Abstand zum nächsten Wasserfeld (0 = Wasser)
 var desirability := PackedFloat32Array()

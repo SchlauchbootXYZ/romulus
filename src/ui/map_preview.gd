@@ -14,7 +14,7 @@ func set_map(m: CityMap) -> void:
 		if m.trees[i] > 0:
 			c = Color(0.22, 0.35, 0.17)
 		if m.roads[i] != 0:
-			c = Color(0.88, 0.82, 0.68)
+			c = Color(0.68, 0.53, 0.36) if m.roads[i] == CityMap.PATH else Color(0.86, 0.72, 0.53)
 		# leichte Schattierung für Tiefe
 		var shade := 0.93 + 0.07 * sin(i * 0.37) * cos(i * 0.011)
 		data[i * 3] = int(clampf(c.r * shade, 0, 1) * 255)

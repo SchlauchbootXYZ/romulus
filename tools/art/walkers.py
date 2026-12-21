@@ -4,6 +4,7 @@ import math
 import os
 import random
 import lib
+import materials as mt
 from PIL import Image
 
 FRAMES = 8
@@ -250,8 +251,14 @@ def walker_catalog():
     }
 
 
+def clothing():
+    """Figuren tragen Stoff, wo der Katalog Gebäudematerialien als Farbnamen nutzt."""
+    return {**lib.M(), "plaster_ochre": mt.cloth((0.84, 0.62, 0.38), "ochre"), "stone": mt.cloth((0.62, 0.58, 0.52), "grey"),
+            "wood_light": mt.cloth((0.62, 0.46, 0.28), "brown")}
+
+
 def render_sheet(key, fn, out_dir, manifest, radius, height=1.0, samples=None):
-    M = lib.M()
+    M = clothing()
     frames = []
     anchor = None
     tmp = out_dir + "_tmp_%s.png"
@@ -279,6 +286,8 @@ def render_sheet(key, fn, out_dir, manifest, radius, height=1.0, samples=None):
 
 
 def render_all(out_dir, manifest, only=None):
+    lib.set_resolution(2)
+    lib.set_variant(0)
     import bpy
     scene = bpy.context.scene
     old = scene.cycles.samples

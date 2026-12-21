@@ -161,6 +161,8 @@ TREES = {
 
 
 def render_all(out_dir, manifest, only=None):
+    lib.set_resolution(4)
+    lib.set_variant(0)
     M = lib.M()
     for style, funcs in TREES.items():
         for i, fn in enumerate(funcs):

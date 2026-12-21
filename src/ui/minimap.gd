@@ -34,7 +34,7 @@ func _rebuild() -> void:
 		if m.trees[i] > 0:
 			c = Color(0.2, 0.33, 0.16)
 		if m.roads[i] != 0:
-			c = Color(0.85, 0.8, 0.68)
+			c = Color(0.68, 0.53, 0.36) if m.roads[i] == CityMap.PATH else Color(0.86, 0.72, 0.53)
 		var id := m.occupant[i]
 		if id != 0:
 			var b: Building = city.buildings.get(id)

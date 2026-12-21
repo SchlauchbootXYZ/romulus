@@ -70,7 +70,7 @@ func _add_building(b: Building) -> void:
 	if tex == null:
 		push_warning("Sprite fehlt: " + key)
 		return
-	var sprites := make_strips(tex, Sprites.anchor(key), Vector2i(b.x, b.y), b.size)
+	var sprites := make_strips(tex, Sprites.anchor(key), Sprites.scale_of(key), Vector2i(b.x, b.y), b.size)
 	var tint := _base_modulate(b)
 	for s: Sprite2D in sprites:
 		s.modulate = tint
@@ -83,7 +83,7 @@ func _add_building(b: Building) -> void:
 
 
 ## Zerlegt ein Gebäudebild in Streifen mit passender Sortierposition.
-static func make_strips(tex: Texture2D, anchor: Vector2, tile: Vector2i, s: int) -> Array:
+static func make_strips(tex: Texture2D, anchor: Vector2, sc: float, tile: Vector2i, s: int) -> Array:
 	var out := []
 	var top := Defs.tile_to_screen(Vector2(tile))
 	var w := float(tex.get_width())
@@ -92,8 +92,8 @@ static func make_strips(tex: Texture2D, anchor: Vector2, tile: Vector2i, s: int)
 	for i in count:
 		var x0 := -s * STRIP + STRIP * i
 		var x1 := x0 + STRIP
-		var px0 := anchor.x + x0 * 2.0
-		var px1 := anchor.x + x1 * 2.0
+		var px0 := anchor.x + x0 / sc
+		var px1 := anchor.x + x1 / sc
 		if i == 0:
 			px0 = 0.0
 		if i == count - 1:
@@ -109,9 +109,9 @@ static func make_strips(tex: Texture2D, anchor: Vector2, tile: Vector2i, s: int)
 		sp.centered = false
 		sp.region_enabled = true
 		sp.region_rect = Rect2(px0, 0.0, px1 - px0, h)
-		sp.scale = Vector2(Sprites.SCALE, Sprites.SCALE)
-		sp.position = Vector2(top.x + (px0 - anchor.x) * Sprites.SCALE, sort_y)
-		sp.offset = Vector2(0.0, (top.y - anchor.y * Sprites.SCALE - sort_y) / Sprites.SCALE)
+		sp.scale = Vector2(sc, sc)
+		sp.position = Vector2(top.x + (px0 - anchor.x) * sc, sort_y)
+		sp.offset = Vector2(0.0, (top.y - anchor.y * sc - sort_y) / sc)
 		out.append(sp)
 	return out
 
@@ -266,15 +266,16 @@ func _refresh_static(x: int, y: int) -> void:
 	if old:
 		old.queue_free()
 	var a := Sprites.anchor(key)
+	var sc := Sprites.scale_of(key)
 	var top := Defs.tile_to_screen(Vector2(x, y))
 	var sp := Sprite2D.new()
 	sp.texture = tex
 	sp.centered = false
-	sp.scale = Vector2(Sprites.SCALE, Sprites.SCALE)
+	sp.scale = Vector2(sc, sc)
 	# kleine Zufallsverschiebung, damit Wälder nicht wie ein Raster wirken
 	var jitter := Vector2(float(_hash(x * 7, y) % 9) - 4.0, float(_hash(x, y * 5) % 5) - 2.0)
 	sp.position = Vector2(top.x, top.y + STRIP) + jitter
-	sp.offset = (top - a * Sprites.SCALE - sp.position + jitter) / Sprites.SCALE
+	sp.offset = (top - a * sc - sp.position + jitter) / sc
 	add_child(sp)
 	_statics[i] = sp
 
@@ -303,13 +304,14 @@ func _process(_delta: float) -> void:
 			sp.texture = tex
 			sp.centered = false
 			sp.region_enabled = true
-			sp.scale = Vector2(Sprites.SCALE, Sprites.SCALE)
+			sp.scale = Vector2.ONE * Sprites.scale_of(key)
 			sp.offset = -Sprites.anchor(key)
 			sp.set_meta("key", key)
 			add_child(sp)
 			_walkers[w.id] = sp
 		elif sp.get_meta("key") != key:
 			sp.texture = Sprites.texture(key)
+			sp.scale = Vector2.ONE * Sprites.scale_of(key)
 			sp.offset = -Sprites.anchor(key)
 			sp.set_meta("key", key)
 		_place_walker(sp, w, key)
@@ -325,7 +327,7 @@ func _place_walker(sp: Sprite2D, w: Walker, key: String) -> void:
 	var moving := w.next != w.tile and w.state != Walker.State.WAIT
 	var prog := w.progress
 	if moving:
-		prog = minf(prog + w.speed * tick_frac, 0.999)
+		prog = minf(prog + w.speed * w.pace * tick_frac, 0.999)
 	var a := Vector2(w.tile) + Vector2(0.5, 0.5)
 	var b := Vector2(w.next) + Vector2(0.5, 0.5)
 	var p := a.lerp(b, prog)
@@ -340,7 +342,7 @@ func _place_walker(sp: Sprite2D, w: Walker, key: String) -> void:
 	var frames: int = e.frames
 	var frame := 0
 	if moving:
-		frame = int((w.anim + w.speed * tick_frac) * 9.0) % frames
+		frame = int((w.anim + w.speed * w.pace * tick_frac) * 9.0) % frames
 	var row := 0 if w.dir == 0 or w.dir == 1 else 1
 	sp.flip_h = w.dir == 1 or w.dir == 2
 	sp.region_rect = Rect2(frame * fw, row * fh, fw, fh)

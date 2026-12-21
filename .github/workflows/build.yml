@@ -42,13 +42,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # macOS ist vorerst ausgesetzt; das Export-Preset „macOS“ bleibt für später erhalten.
         include:
           - preset: Linux
             output: build/linux/Romulus.x86_64
             package: Romulus-linux-x86_64.tar.gz
-          - preset: macOS
-            output: build/macos/Romulus.zip
-            package: Romulus-macos-universal.zip
     steps:
       - uses: actions/checkout@v4
 
@@ -60,7 +58,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.local/share/godot/export_templates
-          key: godot-templates-${{ env.GODOT_RELEASE }}
+          key: godot-templates-linux-${{ env.GODOT_RELEASE }}
 
       - name: Exportvorlagen laden
         if: steps.templates.outputs.cache-hit != 'true'

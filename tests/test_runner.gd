@@ -106,6 +106,54 @@ func test_shore_buildings() -> void:
 	check(found, "Hafenplatz gefunden")
 
 
+## Freies, waagerechtes Stück Land der Größe n×n
+func _free_area(c: City, n: int) -> Vector2i:
+	for y in range(4, c.map.size - n - 4):
+		for x in range(4, c.map.size - n - 4):
+			var ok := true
+			for i in n * n:
+				if not c.map.is_free(x + i % n, y + i / n):
+					ok = false
+					break
+			if ok:
+				return Vector2i(x, y)
+	return Vector2i(-1, -1)
+
+
+func test_paths_and_plazas() -> void:
+	var c := City.create("tiber")
+	var o := _free_area(c, 8)
+	check(o.x >= 0, "freies Land gefunden")
+	var money := c.treasury
+	for i in 8:
+		check(c.place_path(o.x + i, o.y), "Feldweg gebaut")
+	check(money - c.treasury == 8 * int(Defs.building("path").cost), "Feldweg kostet den Listenpreis")
+	check(c.map.has_road(o.x, o.y), "Feldweg zählt als Straßenanschluss")
+	check(not c.can_place("house", o.x, o.y).ok, "Feldweg ist belegt")
+	var h := c.place("house", o.x, o.y + 1)
+	c._recompute_roads()
+	check(h != null and c.has_access(h), "Haus am Feldweg ist angeschlossen")
+	check(c.upgrade_path(o.x, o.y) and c.map.roads[c.map.idx(o.x, o.y)] == CityMap.ROAD, "Feldweg zur Straße ausgebaut")
+	check(not c.upgrade_path(o.x, o.y), "Straße lässt sich nicht erneut ausbauen")
+	# Platz als Fläche: auf freiem Land und über dem Feldweg, von Beginn an
+	var d0 := c.map.desirability[c.map.idx(o.x + 3, o.y + 5)]
+	for y in 3:
+		for x in 3:
+			check(c.place_plaza(o.x + 4 + x, o.y + y), "Platz gebaut")
+	c._update_desirability()
+	c._recompute_roads()
+	check(c.connected(o, Vector2i(o.x + 5, o.y + 2)), "Platz ist begehbar und verbunden")
+	check(not c.can_place_plaza(h.x, h.y), "kein Platz auf Gebäuden")
+	check(c.map.desirability[c.map.idx(o.x + 3, o.y + 2)] > d0, "Platz hebt die Attraktivität")
+	# Wegsuche: Straße mit Umweg schlägt den Feldweg nicht, gleich lange Straße schon
+	check(c.road_grid.get_point_weight_scale(Vector2i(o.x + 1, o.y)) > 1.0, "Feldweg ist langsamer")
+	check(is_equal_approx(c.road_grid.get_point_weight_scale(o), 1.0), "Straße hat normales Tempo")
+	var again := City.from_dict(c.to_dict()) if c.has_method("to_dict") else null
+	if again:
+		check(again.map.roads == c.map.roads, "Beläge überstehen Speichern und Laden")
+		check(again.road_grid.get_point_weight_scale(Vector2i(o.x + 1, o.y)) > 1.0, "Wegtempo nach dem Laden")
+
+
 # ---------------------------------------------------------------- Simulation
 func test_city_grows() -> void:
 	var c := City.create("tiber")

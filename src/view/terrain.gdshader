@@ -1,6 +1,6 @@
 shader_type canvas_item;
 // Boden der Stadtkarte: Übergänge zwischen Geländetypen, animiertes Wasser, Straßen, Overlays.
-// map_data: R = Geländetyp, G = Fruchtbarkeit, B = Straßen-Flags (1 Straße, 2 Platz), A = Overlay (0 = keins)
+// map_data: R = Geländetyp, G = Fruchtbarkeit, B = Straßen-Flags (1 Straße, 2 Platz, 3 Feldweg), A = Overlay (0 = keins)
 
 uniform sampler2D map_data : filter_nearest, repeat_disable;
 uniform sampler2DArray ground : filter_linear_mipmap, repeat_enable;
@@ -46,6 +46,10 @@ bool is_water(float t) {
 	return t >= T_SHALLOW;
 }
 
+bool is_plaza(ivec2 c) {
+	return floor(fetch(c).b * 255.0 + 0.5) == 2.0;
+}
+
 float hash12(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
 	p3 += dot(p3, p3.yzx + 33.33);
@@ -58,7 +62,7 @@ vec2 hash22(vec2 p) {
 	return fract((p3.xx + p3.yz) * p3.zy);
 }
 
-// Kopfsteinpflaster (Voronoi) in Feldkoordinaten
+// Lehmfarbenes Steinpflaster (Voronoi) in Feldkoordinaten
 vec3 cobbles(vec2 p) {
 	vec2 sp = p * 5.0;
 	vec2 cell = floor(sp);
@@ -83,25 +87,34 @@ vec3 cobbles(vec2 p) {
 	}
 	float edge = sqrt(f2) - sqrt(f1);
 	float h = hash12(id);
-	vec3 stone = mix(vec3(0.40, 0.39, 0.37), vec3(0.58, 0.55, 0.50), h);
+	vec3 stone = mix(vec3(0.59, 0.45, 0.31), vec3(0.77, 0.64, 0.47), h);
 	stone *= 0.92 + 0.16 * hash12(id + 7.0);
 	// leichte Wölbung der Steine
 	stone *= 0.85 + 0.25 * smoothstep(0.0, 0.5, edge);
-	vec3 mortar = vec3(0.30, 0.27, 0.22);
+	vec3 mortar = vec3(0.49, 0.35, 0.23);
 	return mix(mortar, stone, smoothstep(0.03, 0.12, edge));
 }
 
-vec3 plaza_slabs(vec2 p) {
-	vec2 sp = p * 2.0;
+// Platz: Travertinplatten mit Einlagen auf jeder zweiten Feldecke im Inneren; border = Abstand zum Platzrand
+vec3 plaza_slabs(vec2 p, float border, float medal, float weather) {
+	vec2 sp = p * 3.0;
 	vec2 cell = floor(sp);
-	// versetzte Reihen
-	sp.x += mod(cell.y, 2.0) * 0.5;
-	cell = floor(sp);
 	vec2 fr = fract(sp);
 	float h = hash12(cell);
-	vec3 col = mix(vec3(0.80, 0.76, 0.68), vec3(0.90, 0.87, 0.80), h);
+	vec3 col = mix(vec3(0.74, 0.65, 0.51), vec3(0.87, 0.79, 0.65), h);
 	float seam = min(min(fr.x, 1.0 - fr.x), min(fr.y, 1.0 - fr.y));
-	col *= mix(0.72, 1.0, smoothstep(0.0, 0.05, seam));
+	// Einlage aus rotem Stein in hellem Rahmen (medal = Abstand zur Einlagenmitte)
+	col = mix(col, vec3(0.90, 0.85, 0.75), smoothstep(0.345, 0.335, medal));
+	col = mix(col, mix(vec3(0.62, 0.35, 0.25), vec3(0.70, 0.43, 0.31), h), smoothstep(0.255, 0.245, medal));
+	col = mix(col, vec3(0.88, 0.81, 0.68), smoothstep(0.105, 0.095, medal));
+	seam = mix(seam, 1.0, step(medal, 0.33));
+	seam = min(seam, min(abs(medal - 0.34), min(abs(medal - 0.25), abs(medal - 0.10))) * 3.0);
+	// umlaufendes Band am Platzrand
+	float band = smoothstep(0.17, 0.16, border) * smoothstep(0.05, 0.06, border);
+	col = mix(col, vec3(0.66, 0.42, 0.30) * (0.9 + 0.2 * h), band);
+	seam = min(seam, min(abs(border - 0.165), abs(border - 0.055)) * 3.0);
+	col *= mix(0.62, 1.0, smoothstep(0.0, 0.07, seam));
+	col *= 0.84 + 0.30 * weather;
 	return col;
 }
 
@@ -166,6 +179,9 @@ void fragment() {
 	float rock_w = smoothstep(0.35, 0.6, mb.r + n2 * 0.4 + (rock_s.a - 0.6) * 0.4);
 	col = mix(col, rock, rock_w);
 
+	// Feine Struktur für die Nahansicht
+	col *= 0.88 + 0.24 * texture(noise_tex, p * 0.83).g;
+
 	// Großflächige Helligkeitsvariation
 	col *= 0.9 + 0.2 * nz.a;
 
@@ -206,16 +222,55 @@ void fragment() {
 	bool inside = p.x >= 0.0 && p.y >= 0.0 && p.x < map_size && p.y < map_size;
 	if (inside && flags > 0.0) {
 		bool water_here = is_water(ttype(here));
-		if (flags >= 2.0 && !water_here) {
-			float edge = min(min(l.x, 1.0 - l.x), min(l.y, 1.0 - l.y));
-			vec3 slab = plaza_slabs(p);
-			col = mix(col * 0.75, slab, smoothstep(0.0, 0.04, edge + 0.02));
+		float e = floor(fetch(cell + ivec2(1, 0)).b * 255.0 + 0.5);
+		float w = floor(fetch(cell + ivec2(-1, 0)).b * 255.0 + 0.5);
+		float s = floor(fetch(cell + ivec2(0, 1)).b * 255.0 + 0.5);
+		float n = floor(fetch(cell + ivec2(0, -1)).b * 255.0 + 0.5);
+		if (flags == 2.0 && !water_here) {
+			float border = 1.0;
+			if (e != 2.0) border = min(border, 1.0 - l.x);
+			if (w != 2.0) border = min(border, l.x);
+			if (s != 2.0) border = min(border, 1.0 - l.y);
+			if (n != 2.0) border = min(border, l.y);
+			// einspringende Ecken
+			vec2 far = 1.0 - l;
+			if (!is_plaza(cell + ivec2(1, 1))) border = min(border, max(far.x, far.y));
+			if (!is_plaza(cell + ivec2(-1, 1))) border = min(border, max(l.x, far.y));
+			if (!is_plaza(cell + ivec2(1, -1))) border = min(border, max(far.x, l.y));
+			if (!is_plaza(cell + ivec2(-1, -1))) border = min(border, max(l.x, l.y));
+			// Einlagen nur, wo alle vier Felder um die Ecke zum Platz gehören
+			ivec2 k = ivec2(floor(p + 0.5));
+			float medal = 1.0;
+			if ((k.x + k.y) % 2 == 0 && is_plaza(k) && is_plaza(k - ivec2(1, 0)) && is_plaza(k - ivec2(0, 1)) && is_plaza(k - ivec2(1, 1))) {
+				vec2 q = abs(p - vec2(k));
+				medal = max(q.x, q.y);
+			}
+			vec3 slab = plaza_slabs(p, border, medal, nz_fine.a * 0.6 + nz.g * 0.4);
+			col = mix(col * 0.7, slab, smoothstep(0.0, 0.03, border));
+		} else if (flags == 3.0 && !water_here) {
+			// Feldweg: Karrenspuren entlang der Mittellinien zu den Nachbarfeldern
+			vec2 c = l - 0.5;
+			float line = (e + w + s + n > 0.0) ? 9.0 : length(c);
+			if (e > 0.0) line = min(line, length(vec2(c.x - clamp(c.x, 0.0, 0.5), c.y)));
+			if (w > 0.0) line = min(line, length(vec2(c.x - clamp(c.x, -0.5, 0.0), c.y)));
+			if (s > 0.0) line = min(line, length(vec2(c.x, c.y - clamp(c.y, 0.0, 0.5))));
+			if (n > 0.0) line = min(line, length(vec2(c.x, c.y - clamp(c.y, -0.5, 0.0))));
+			float wob = n1 * 0.10 + (texture(noise_tex, p * 1.3).g - 0.5) * 0.07;
+			float body = smoothstep(0.37, 0.25, line + wob);
+			float fine = texture(noise_tex, p * 1.9).r;
+			vec3 soil = mix(vec3(0.50, 0.38, 0.24), vec3(0.71, 0.56, 0.38), clamp(nz_fine.a * 0.6 + fine * 0.5, 0.0, 1.0));
+			float rut = smoothstep(0.065, 0.0, abs(line + wob * 0.6 - 0.135)) * (0.45 + 0.8 * nz_fine.b);
+			soil *= 1.0 - 0.27 * rut;
+			// Steinchen
+			vec2 pc = floor(p * 22.0);
+			float peb = step(0.94, hash12(pc)) * smoothstep(0.42, 0.25, length(fract(p * 22.0) - 0.5));
+			soil = mix(soil, vec3(0.74, 0.66, 0.54), peb * 0.7);
+			// Grasnarbe zwischen den Spuren
+			float tuft = smoothstep(0.075, 0.02, line) * smoothstep(0.42, 0.62, fine + n2 * 0.5);
+			vec3 way = mix(soil, col * 0.92, tuft * 0.85);
+			col = mix(col, way, body);
 		} else {
 			float m = water_here ? 0.16 : 0.2;
-			float e = floor(fetch(cell + ivec2(1, 0)).b * 255.0 + 0.5);
-			float w = floor(fetch(cell + ivec2(-1, 0)).b * 255.0 + 0.5);
-			float s = floor(fetch(cell + ivec2(0, 1)).b * 255.0 + 0.5);
-			float n = floor(fetch(cell + ivec2(0, -1)).b * 255.0 + 0.5);
 			float sd = box_sd(l, vec2(0.5), vec2(0.5 - m));
 			float hw = 0.5 - m;
 			if (e > 0.0) sd = min(sd, box_sd(l, vec2(0.75, 0.5), vec2(0.25 + 0.01, hw)));
@@ -238,6 +293,10 @@ void fragment() {
 				float rough = (nz_fine.a - 0.5) * 0.05;
 				float mask = smoothstep(0.015, -0.015, sd + rough);
 				vec3 road = cobbles(p);
+				// Lehm und Staub liegen zwischen und auf den Steinen
+				vec3 clay = mix(vec3(0.59, 0.45, 0.30), vec3(0.74, 0.60, 0.42), nz_fine.a);
+				road = mix(road, clay, 0.25 + 0.6 * smoothstep(0.5, 0.75, nz_fine.r * 0.6 + nz.g * 0.5));
+				road *= 0.9 + 0.2 * texture(noise_tex, p * 1.7).r;
 				// Randsteine
 				road = mix(road, road * 0.7 + vec3(0.04), smoothstep(-0.06, -0.02, sd) * 0.8);
 				// ausgetretener Erdrand

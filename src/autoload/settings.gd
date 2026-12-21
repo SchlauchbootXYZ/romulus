@@ -32,6 +32,7 @@ func _register_inputs() -> void:
 	_add("cancel", [KEY_ESCAPE])
 	_add("toggle_grid", [KEY_G])
 	_add("tool_road", [KEY_R])
+	_add("tool_path", [KEY_F])
 	_add("tool_demolish", [KEY_DELETE, KEY_BACKSPACE, KEY_X])
 	_add("world_map", [KEY_M])
 	_add("quicksave", [KEY_F5])

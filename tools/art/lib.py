@@ -3,22 +3,47 @@
 Koordinaten: Modelle werden in Spielkoordinaten (x, y, z) beschrieben – x und y sind Feldachsen
 (1 Einheit = 1 Feld), z zeigt nach oben. Spiel-x -> Blender-x, Spiel-y -> Blender -y.
 Die Kamera ist orthografisch (60°, 0, 45°) und erzeugt die 2:1-Isometrie des Spiels.
-Ein Feld ist im Bild 128 × 64 px groß (doppelte Auflösung des Spiels).
+Auflösung: set_resolution(4) rendert ein Feld mit 256 × 128 px (vierfache Größe im Spiel bei Zoom 1),
+Figuren und Symbole bleiben bei 2 (128 × 64 px). Der Faktor steht als „res“ im Manifest.
 """
 import math
 import os
 import json
+import random
 import bpy
 import bmesh
 import addon_utils
+import numpy as np
+from PIL import Image
 from mathutils import Vector, Matrix
+import materials as mt
+from materials import lin
 
-PPU = 64.0 / math.sqrt(2.0) * 2.0  # Pixel pro Blender-Einheit in der Bildebene (doppelte Auflösung)
-SAMPLES = 40
+RES = 2
+PPU = 64.0 / math.sqrt(2.0) * RES  # Pixel pro Blender-Einheit in der Bildebene
+SAMPLES = 32
+VARIANT = 0
 
 _mats = {}
 _initialized = False
 ASSET_COLLECTION = "asset"
+
+
+def set_resolution(res):
+    global RES, PPU
+    RES = res
+    PPU = 64.0 / math.sqrt(2.0) * res
+
+
+def set_variant(k):
+    """Variante eines Gebäudes: andere Farben (siehe variant) und andere Verwitterung."""
+    global VARIANT
+    VARIANT = k
+    mt.set_seed(k)
+
+
+def variant(options):
+    return options[VARIANT % len(options)]
 
 
 def g2b(x, y, z=0.0):
@@ -38,10 +63,13 @@ def init(samples=SAMPLES):
     scene.cycles.samples = samples
     scene.cycles.use_adaptive_sampling = True
     scene.cycles.use_denoising = True
+    scene.cycles.adaptive_threshold = 0.02
+    # Albedo und Normalen an den Entrauscher geben, sonst verwischt er feine Texturen
+    scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
     scene.cycles.max_bounces = 4
     scene.cycles.diffuse_bounces = 2
     scene.cycles.glossy_bounces = 2
-    scene.cycles.transparent_max_bounces = 4
+    scene.cycles.transparent_max_bounces = 8
     scene.render.film_transparent = True
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGBA"
@@ -98,11 +126,6 @@ def _node_mat(name):
     return m, m.node_tree.nodes, m.node_tree.links
 
 
-def lin(c):
-    """sRGB (wie in Bildbearbeitung gewählt) -> linear (Blender-intern)."""
-    return tuple(((x + 0.055) / 1.055) ** 2.4 if x > 0.04045 else x / 12.92 for x in c)
-
-
 def mat(name, color, rough=0.8, noise=0.12, scale=6.0, metallic=0.0, bump=0.15, emission=None, spec=0.3):
     """Grundmaterial: Farbe mit leichter Rausch-Variation und Relief."""
     key = (name, tuple(round(c, 3) for c in color), rough, noise, scale, metallic, bump, emission)
@@ -148,40 +171,6 @@ def mat(name, color, rough=0.8, noise=0.12, scale=6.0, metallic=0.0, bump=0.15, 
     return m
 
 
-def tiles_mat(color=(0.58, 0.24, 0.13)):
-    """Römische Dachziegel: Rillen entlang der Dachneigung."""
-    key = ("tiles", color)
-    if key in _mats:
-        return _mats[key]
-    color = lin(color)
-    m, nodes, links = _node_mat("roof_tiles")
-    bsdf = nodes["Principled BSDF"]
-    bsdf.inputs["Roughness"].default_value = 0.75
-    tc = nodes.new("ShaderNodeTexCoord")
-    wave = nodes.new("ShaderNodeTexWave")
-    wave.wave_type = "BANDS"
-    wave.bands_direction = "X"
-    wave.inputs["Scale"].default_value = 3.2
-    wave.inputs["Distortion"].default_value = 0.4
-    links.new(tc.outputs["UV"], wave.inputs["Vector"])
-    nz = nodes.new("ShaderNodeTexNoise")
-    nz.inputs["Scale"].default_value = 18
-    links.new(tc.outputs["Object"], nz.inputs["Vector"])
-    mix = nodes.new("ShaderNodeMix")
-    mix.data_type = "RGBA"
-    mix.inputs[0].default_value = 0.35
-    mix.inputs[6].default_value = (*color, 1.0)
-    mix.inputs[7].default_value = (color[0] * 0.75, color[1] * 0.7, color[2] * 0.7, 1.0)
-    links.new(nz.outputs["Fac"], mix.inputs[0])
-    links.new(mix.outputs[2], bsdf.inputs["Base Color"])
-    b = nodes.new("ShaderNodeBump")
-    b.inputs["Strength"].default_value = 0.6
-    links.new(wave.outputs["Fac"], b.inputs["Height"])
-    links.new(b.outputs["Normal"], bsdf.inputs["Normal"])
-    _mats[key] = m
-    return m
-
-
 def shadow_catcher_mat():
     if "catcher" in _mats:
         return _mats["catcher"]
@@ -192,55 +181,63 @@ def shadow_catcher_mat():
 
 # Häufige Materialien
 def M():
-    return {
-        "plaster": mat("plaster", (0.86, 0.80, 0.68), noise=0.08, scale=8),
-        "plaster_ochre": mat("plaster_ochre", (0.84, 0.62, 0.38), noise=0.08, scale=8),
-        "plaster_red": mat("plaster_red", (0.70, 0.36, 0.26), noise=0.08, scale=8),
-        "plaster_white": mat("plaster_white", (0.92, 0.90, 0.84), noise=0.06, scale=8),
-        "marble": mat("marble", (0.93, 0.91, 0.87), rough=0.35, noise=0.05, scale=3, spec=0.5),
-        "travertine": mat("travertine", (0.86, 0.80, 0.68), rough=0.7, noise=0.1, scale=10),
-        "stone": mat("stone", (0.62, 0.58, 0.52), noise=0.18, scale=12, bump=0.3),
-        "stone_dark": mat("stone_dark", (0.42, 0.40, 0.37), noise=0.2, scale=12, bump=0.3),
-        "brick": mat("brick", (0.64, 0.34, 0.22), noise=0.15, scale=20, bump=0.3),
-        "mud": mat("mud", (0.62, 0.48, 0.32), noise=0.15, scale=10, bump=0.25),
-        "wood": mat("wood", (0.42, 0.28, 0.16), noise=0.2, scale=14, bump=0.2),
-        "wood_light": mat("wood_light", (0.62, 0.46, 0.28), noise=0.2, scale=14, bump=0.2),
-        "wood_dark": mat("wood_dark", (0.26, 0.17, 0.10), noise=0.2, scale=14),
-        "straw": mat("straw", (0.78, 0.64, 0.34), noise=0.25, scale=30, bump=0.5),
-        "canvas": mat("canvas", (0.86, 0.80, 0.66), noise=0.08, scale=20),
-        "canvas_red": mat("canvas_red", (0.70, 0.20, 0.14), noise=0.08, scale=20),
-        "tiles": tiles_mat(),
-        "tiles_dark": tiles_mat((0.46, 0.20, 0.12)),
-        "bronze": mat("bronze", (0.55, 0.38, 0.18), rough=0.35, metallic=0.9, noise=0.2),
+    if "M" in _mats:
+        return _mats["M"]
+    cloths = {"canvas": (0.86, 0.80, 0.66), "canvas_red": (0.70, 0.20, 0.14), "cloth_blue": (0.18, 0.30, 0.55),
+              "cloth_green": (0.22, 0.45, 0.22), "cloth_yellow": (0.85, 0.66, 0.20), "cloth_purple": (0.42, 0.14, 0.38),
+              "cloth_white": (0.90, 0.88, 0.82)}
+    out = {
+        "plaster": mt.plaster((0.88, 0.80, 0.66)),
+        "plaster_ochre": mt.plaster((0.85, 0.62, 0.37), "plaster_ochre"),
+        "plaster_red": mt.plaster((0.72, 0.36, 0.26), "plaster_red"),
+        "plaster_white": mt.plaster((0.93, 0.89, 0.80), "plaster_white", damage=0.6),
+        "marble": mt.ashlar((0.93, 0.90, 0.84), "marble", 0.34, 0.17, vary=0.09, joint=0.004, veins=0.45, rough=0.4, spec=0.5, streaks=0.3),
+        "travertine": mt.ashlar((0.85, 0.76, 0.61), "travertine", 0.25, 0.125, vary=0.17, pits=0.55),
+        "stone": mt.ashlar((0.66, 0.60, 0.51), "stone", 0.17, 0.085, vary=0.32, joint=0.008, rough=0.9),
+        "stone_dark": mt.ashlar((0.46, 0.42, 0.37), "stone_dark", 0.15, 0.08, vary=0.34, joint=0.008, rough=0.9),
+        "brick": mt.brick(),
+        "mud": mt.mudbrick((0.68, 0.52, 0.34)),
+        "wood": mt.wood((0.46, 0.31, 0.18)),
+        "wood_light": mt.wood((0.66, 0.49, 0.30), "wood_light"),
+        "wood_dark": mt.wood((0.29, 0.19, 0.11), "wood_dark", plank=0.045),
+        "straw": mt.straw((0.80, 0.65, 0.36)),
+        "tiles": mt.roof_tiles((0.66, 0.35, 0.22)),
+        "tiles_dark": mt.roof_tiles((0.55, 0.27, 0.18)),
+        "bronze": mat("bronze", (0.55, 0.38, 0.18), rough=0.35, metallic=0.9, noise=0.35, scale=18),
         "gold": mat("gold", (0.85, 0.62, 0.22), rough=0.3, metallic=1.0, noise=0.1),
         "iron": mat("iron", (0.30, 0.30, 0.32), rough=0.5, metallic=0.8),
-        "water": mat("water", (0.18, 0.42, 0.50), rough=0.08, noise=0.05, bump=0.05, spec=0.8),
-        "foliage": mat("foliage", (0.33, 0.45, 0.20), noise=0.35, scale=9, bump=0.8),
-        "foliage_dark": mat("foliage_dark", (0.20, 0.32, 0.15), noise=0.35, scale=9, bump=0.8),
-        "foliage_olive": mat("foliage_olive", (0.50, 0.55, 0.40), noise=0.3, scale=9, bump=0.8),
-        "bark": mat("bark", (0.32, 0.24, 0.17), noise=0.3, scale=20, bump=0.6),
-        "soil": mat("soil", (0.40, 0.30, 0.20), noise=0.25, scale=16, bump=0.4),
-        "soil_dark": mat("soil_dark", (0.30, 0.22, 0.15), noise=0.25, scale=16, bump=0.4),
-        "dirt": mat("dirt", (0.58, 0.48, 0.34), noise=0.2, scale=12, bump=0.2),
-        "grass": mat("grass", (0.36, 0.44, 0.18), noise=0.3, scale=20, bump=0.4),
-        "cloth_blue": mat("cloth_blue", (0.18, 0.30, 0.55), noise=0.06, scale=20),
-        "cloth_green": mat("cloth_green", (0.22, 0.45, 0.22), noise=0.06, scale=20),
-        "cloth_yellow": mat("cloth_yellow", (0.85, 0.66, 0.20), noise=0.06, scale=20),
-        "cloth_purple": mat("cloth_purple", (0.42, 0.14, 0.38), noise=0.06, scale=20),
-        "cloth_white": mat("cloth_white", (0.90, 0.88, 0.82), noise=0.05, scale=20),
+        "water": mt.water((0.18, 0.42, 0.50)),
+        "foliage": mt.leaves((0.36, 0.47, 0.21)),
+        "foliage_dark": mt.leaves((0.22, 0.34, 0.16), "foliage_dark", 60.0),
+        "foliage_olive": mt.leaves((0.50, 0.55, 0.38), "foliage_olive", 60.0),
+        "bark": mt.rock((0.36, 0.27, 0.19), "bark", accent=(0.26, 0.19, 0.13)),
+        "soil": mt.earth((0.44, 0.32, 0.21), "soil", pebbles=0.35),
+        "soil_dark": mt.earth((0.34, 0.25, 0.16), "soil_dark", pebbles=0.3),
+        "dirt": mt.earth((0.65, 0.52, 0.35), "dirt", tufts=0.75, ragged=True),
+        "grass": mt.grass((0.40, 0.47, 0.20), ragged=True),
         "skin": mat("skin", (0.78, 0.56, 0.40), rough=0.6, noise=0.04),
         "hair": mat("hair", (0.18, 0.12, 0.08), noise=0.1),
-        "terracotta": mat("terracotta", (0.70, 0.36, 0.20), rough=0.7, noise=0.1, scale=10),
+        "terracotta": mt.terracotta((0.72, 0.38, 0.22)),
         "fire": mat("fire", (1.0, 0.5, 0.1), emission=((1.0, 0.45, 0.08), 6.0)),
         "black": mat("black", (0.05, 0.05, 0.05)),
-        "rock": mat("rock", (0.55, 0.52, 0.47), noise=0.35, scale=7, bump=1.5, rough=0.9),
-        "rock_ore": mat("rock_ore", (0.55, 0.36, 0.28), noise=0.4, scale=7, bump=1.5, rough=0.9),
-        "rock_marble": mat("rock_marble", (0.78, 0.76, 0.72), noise=0.12, scale=5, bump=0.8, rough=0.6),
+        "rock": mt.rock((0.58, 0.54, 0.47)),
+        "rock_ore": mt.rock((0.52, 0.38, 0.30), "rock_ore", accent=(0.62, 0.28, 0.16)),
+        "rock_marble": mt.rock((0.82, 0.79, 0.73), "rock_marble", accent=(0.92, 0.90, 0.86), cracks=0.22),
     }
+    for name, color in cloths.items():
+        out[name] = mt.cloth(color, name)
+        STRIPED[name] = mt.cloth(color, name + "_striped", stripes=True)
+    _mats["M"] = out
+    return out
+
+
+STRIPED = {}
 
 
 # ------------------------------------------------------------------ Geometrie
 def mesh(name, verts, faces, material, smooth=False, bevel=0.0, recalc=True):
+    if name == "awning":
+        material = STRIPED.get(material.name, material)
     me = bpy.data.meshes.new(name)
     me.from_pydata([g2b(*v) for v in verts], [], faces)
     me.update()
@@ -261,35 +258,208 @@ def mesh(name, verts, faces, material, smooth=False, bevel=0.0, recalc=True):
         mod.width = bevel
         mod.segments = 2
         mod.limit_method = "ANGLE"
-    # Box-UV aus Objektkoordinaten genügt für unsere Materialien
     _link(ob)
     _project_uv(me)
+    if material is not None and material.name.startswith("roof_tiles"):
+        _tile_roof(verts, faces, material)
     return ob
 
 
+def _face_frame(n):
+    """Waagerechte Achse und Falllinie einer Fläche mit Normale n (Blender-Koordinaten)."""
+    if n.z < 0:
+        n = -n
+    t = Vector((0, 0, 1)).cross(n)
+    if t.length < 0.05:
+        return Vector((1, 0, 0)), Vector((0, 1, 0))
+    t.normalize()
+    return t, n.cross(t)
+
+
 def _project_uv(me):
+    """u läuft waagerecht, v an Wänden senkrecht und auf Dächern die Falllinie hinauf (in Feldern)."""
     if not me.uv_layers:
         me.uv_layers.new()
     uv = me.uv_layers.active.data
     for poly in me.polygons:
-        n = poly.normal
+        t, s = _face_frame(poly.normal)
         for li in poly.loop_indices:
             v = me.vertices[me.loops[li].vertex_index].co
-            if abs(n.z) > 0.7:
-                uv[li].uv = (v.x, v.y)
-            elif abs(n.x) > abs(n.y):
-                uv[li].uv = (v.y, v.z)
-            else:
-                uv[li].uv = (v.x, v.z)
+            uv[li].uv = (v.dot(t), v.dot(s))
+
+
+# ------------------------------------------------------------------ Dachziegel als Geometrie
+TILE_W = 0.074
+TILE_L = 0.115
+
+
+def _raw_mesh(name, verts, faces, tones, material, smooth=True):
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    at = me.attributes.new("tv", "FLOAT", "POINT")
+    at.data.foreach_set("value", tones)
+    me.materials.append(material)
+    me.polygons.foreach_set("use_smooth", [smooth] * len(me.polygons))
+    me.update()
+    return _link(bpy.data.objects.new(name, me))
+
+
+def _tile_roof(verts, faces, material):
+    """Deckt alle Dachflächen mit Leisten- und Hohlziegeln, Grate erhalten Firstziegel."""
+    pts = [Vector(g2b(*v)) for v in verts]
+    rng = random.Random(len(verts) * 7 + int(abs(pts[0].x * 100 + pts[0].z * 37)) + VARIANT * 101)
+    edges = {}
+    for f in faces:
+        poly = [pts[i] for i in f]
+        n = (poly[1] - poly[0]).cross(poly[2] - poly[0])
+        if n.length < 1e-6:
+            continue
+        n.normalize()
+        if n.z < 0:
+            n = -n
+        if n.z < 0.2 or n.z > 0.999:
+            continue
+        _tile_face(poly, n, material, rng)
+        for k in range(len(f)):
+            edges.setdefault(tuple(sorted((f[k], f[(k + 1) % len(f)]))), []).append(n)
+    for (a, b), ns in edges.items():
+        if len(ns) == 2:
+            _ridge(pts[a], pts[b], material, rng)
+
+
+def _tile_face(poly, n, material, rng):
+    t, s = _face_frame(n)
+    o = poly[0]
+    p2 = [((p - o).dot(t), (p - o).dot(s)) for p in poly]
+    amin, amax = min(p[0] for p in p2), max(p[0] for p in p2)
+    bmin = min(p[1] for p in p2)
+    count = max(1, round((amax - amin) / TILE_W))
+    w = (amax - amin) / count
+
+    def span(a):
+        hits = []
+        for i in range(len(p2)):
+            (a0, b0), (a1, b1) = p2[i], p2[(i + 1) % len(p2)]
+            if (a0 <= a <= a1 or a1 <= a <= a0) and abs(a1 - a0) > 1e-9:
+                hits.append(b0 + (b1 - b0) * (a - a0) / (a1 - a0))
+        return (min(hits), max(hits)) if hits else None
+
+    verts, faces, tones = [], [], []
+
+    def add(profile_lo, profile_hi, b0, b1, tone):
+        base = len(verts)
+        m = len(profile_lo)
+        for prof, b in ((profile_lo, b0), (profile_hi, b1)):
+            for (a, z) in prof:
+                verts.append(o + t * a + s * b + n * z)
+                tones.append(tone)
+        for i in range(m - 1):
+            faces.append((base + i, base + i + 1, base + m + i + 1, base + m + i))
+        faces.append(tuple(range(base + m - 1, base - 1, -1)))
+
+    def rows(ac):
+        sp = span(ac)
+        if sp is None:
+            return
+        j = int((sp[0] - bmin) / TILE_L)
+        while bmin + j * TILE_L < sp[1] - 0.004:
+            b0 = max(sp[0], bmin + j * TILE_L)
+            b1 = min(sp[1], bmin + (j + 1.12) * TILE_L)
+            if b1 - b0 > 0.012:
+                yield b0, b1
+            j += 1
+
+    arc = [math.pi * k / 6 for k in range(7)]
+    for i in range(count):
+        # Leistenziegel (flach), leicht unregelmäßig verlegt
+        ac = amin + (i + 0.5) * w
+        for b0, b1 in rows(ac):
+            z = 0.014 + rng.uniform(-0.002, 0.003)
+            lo = [(ac - w / 2, 0.0), (ac - w / 2, z), (ac + w / 2, z), (ac + w / 2, 0.0)]
+            hi = [(ac - w / 2, 0.0), (ac - w / 2, 0.003), (ac + w / 2, 0.003), (ac + w / 2, 0.0)]
+            add(lo, hi, b0, b1, rng.random())
+    for i in range(count + 1):
+        # Hohlziegel über den Stößen
+        ac = min(max(amin + i * w, amin + 0.012), amax - 0.012)
+        for b0, b1 in rows(ac):
+            c = ac + rng.uniform(-0.002, 0.002)
+            r0, r1 = 0.0225, 0.017
+            lo = [(c - math.cos(x) * r0, 0.012 + math.sin(x) * r0) for x in arc]
+            hi = [(c - math.cos(x) * r1, 0.004 + math.sin(x) * r1) for x in arc]
+            add(lo, hi, b0, b1, rng.random())
+    if verts:
+        _raw_mesh("tiles", verts, faces, tones, material, smooth=False)
+
+
+def _ridge(a, b, material, rng):
+    """Firstziegel als überlappende Halbrohre entlang einer Kante."""
+    d = b - a
+    length = d.length
+    if length < 0.03:
+        return
+    d.normalize()
+    side = d.cross(Vector((0, 0, 1))).normalized()
+    up = side.cross(d)
+    count = max(1, round(length / 0.12))
+    verts, faces, tones = [], [], []
+    for i in range(count):
+        p0 = a + d * (length * i / count)
+        p1 = a + d * min(length, length * (i + 1.12) / count)
+        tone = rng.random()
+        base = len(verts)
+        for p, r in ((p0, 0.036), (p1, 0.029)):
+            for k in range(8):
+                x = math.pi * k / 7
+                verts.append(p + side * math.cos(x) * r + up * (0.008 + math.sin(x) * r))
+                tones.append(tone)
+        for k in range(7):
+            faces.append((base + k, base + k + 1, base + 9 + k, base + 8 + k))
+        faces.append(tuple(range(base, base + 8)))
+        faces.append(tuple(range(base + 15, base + 7, -1)))
+    _raw_mesh("ridge", verts, faces, tones, material, smooth=False)
+
+
+_box_count = 0
 
 
 def box(x0, y0, z0, x1, y1, z1, material, bevel=0.015, name="box"):
+    # winzig unterschiedliche Größen: deckungsgleiche Flächen zweier Quader würden schwarz gerendert
+    global _box_count
+    _box_count += 1
+    e = 0.0002 + 0.00013 * (_box_count % 7)
+    x0 -= e; y0 -= e; x1 += e; y1 += e; z1 += e
     v = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0),
          (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
     # Spiel-y wird gespiegelt -> Flächenreihenfolge so wählen, dass Normalen nach außen zeigen
     f = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
     f = [tuple(reversed(face)) for face in f]
     return mesh(name, v, f, material, bevel=bevel)
+
+
+def stalks(x0, y0, x1, y1, count, h, material, rng, ear=0.0, width=0.006):
+    """Dichtes Feld aus einzelnen, leicht geneigten Halmen, wahlweise mit Ähren."""
+    verts, faces, tones = [], [], []
+    for _ in range(count):
+        x, y = rng.uniform(x0, x1), rng.uniform(y0, y1)
+        a = rng.uniform(0, math.pi)
+        hh = h * rng.uniform(0.78, 1.12)
+        dx, dy = math.cos(a) * width / 2, math.sin(a) * width / 2
+        lx, ly = rng.uniform(-0.12, 0.22) * hh, rng.uniform(-0.15, 0.15) * hh
+        tone = rng.random()
+        b = len(verts)
+        verts += [g2b(x - dx, y - dy, 0), g2b(x + dx, y + dy, 0), g2b(x + lx + dx * 0.6, y + ly + dy * 0.6, hh),
+                  g2b(x + lx - dx * 0.6, y + ly - dy * 0.6, hh)]
+        faces.append((b, b + 1, b + 2, b + 3))
+        tones += [tone * 0.7] * 4
+        if ear > 0:
+            ex, ey = x + lx, y + ly
+            e = width * 1.5
+            b = len(verts)
+            verts += [g2b(ex - dx * 0.4, ey - dy * 0.4, hh - ear * 0.2), g2b(ex + e * math.cos(a), ey + e * math.sin(a), hh + ear * 0.35),
+                      g2b(ex + lx * 0.25, ey + ly * 0.25, hh + ear), g2b(ex - e * math.cos(a), ey - e * math.sin(a), hh + ear * 0.35)]
+            faces.append((b, b + 1, b + 2, b + 3))
+            tones += [0.55 + tone * 0.45] * 4
+    return _raw_mesh("stalks", verts, faces, tones, material, smooth=False)
 
 
 def cylinder(cx, cy, z0, z1, r, material, seg=12, r_top=None, name="cyl", smooth=True, cap=True):
@@ -356,6 +526,14 @@ def blob(cx, cy, cz, r, material, rz=None, disp=0.25, subdiv=3, tex_scale=0.35, 
     me = bpy.data.meshes.new(name)
     bm = bmesh.new()
     bmesh.ops.create_icosphere(bm, subdivisions=subdiv, radius=1.0)
+    uvl = bm.loops.layers.uv.new("uv")
+    for f in bm.faces:
+        ref = math.atan2(f.calc_center_median().y, f.calc_center_median().x)
+        for lp in f.loops:
+            c = lp.vert.co
+            a = math.atan2(c.y, c.x)
+            a += math.tau * round((ref - a) / math.tau)
+            lp[uvl].uv = (a * r, math.asin(max(-1.0, min(1.0, c.z))) * rz)
     for v in bm.verts:
         v.co.x *= r
         v.co.y *= ry
@@ -444,38 +622,111 @@ def prism(points, z0, z1, material, name="prism", bevel=0.0):
 
 
 def ground_plane(x0, y0, x1, y1, material, z=0.002, name="ground"):
-    v = [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)]
-    return mesh(name, v, [(3, 2, 1, 0)], material)
+    """Bodenfläche. Der Punktwert „edge“ (Abstand zum Rand) lässt Erde und Gras unregelmäßig auslaufen."""
+    inset = min(0.25, (x1 - x0) * 0.49, (y1 - y0) * 0.49)
+    v = [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z),
+         (x0 + inset, y0 + inset, z), (x1 - inset, y0 + inset, z), (x1 - inset, y1 - inset, z), (x0 + inset, y1 - inset, z)]
+    ob = mesh(name, v, [(7, 6, 5, 4), (4, 5, 1, 0), (5, 6, 2, 1), (6, 7, 3, 2), (7, 4, 0, 3)], material, recalc=False)
+    at = ob.data.attributes.new("edge", "FLOAT", "POINT")
+    at.data.foreach_set("value", [0.0] * 4 + [inset] * 4)
+    return ob
+
+
+def column(cx, cy, z0, h, r, material, name="col"):
+    """Kannelierte Säule mit Schwellung, Basis und Kapitell."""
+    seg = 32
+    zb, zt = z0 + 0.045, z0 + h - 0.05
+    levels = [(0.0, 1.0), (0.35, 1.02), (0.7, 0.95), (1.0, 0.86)]
+    verts, faces = [], []
+    for (t, f) in levels:
+        for i in range(seg):
+            a = 2 * math.pi * i / seg
+            rr = r * f * (0.88 if i % 2 else 1.0)
+            verts.append((cx + math.cos(a) * rr, cy + math.sin(a) * rr, zb + (zt - zb) * t))
+    for l in range(len(levels) - 1):
+        for i in range(seg):
+            j = (i + 1) % seg
+            faces.append((l * seg + i, l * seg + j, (l + 1) * seg + j, (l + 1) * seg + i))
+    mesh(name, verts, faces, material)
+    q = r * 1.35
+    box(cx - q, cy - q, z0, cx + q, cy + q, z0 + 0.02, material, bevel=0.003)
+    cylinder(cx, cy, z0 + 0.02, z0 + 0.046, r * 1.25, material, seg=20, r_top=r * 1.05)
+    cylinder(cx, cy, zt, z0 + h - 0.012, r * 0.88, material, seg=20, r_top=r * 1.3)
+    box(cx - q, cy - q, z0 + h - 0.018, cx + q, cy + q, z0 + h + 0.03, material, bevel=0.003)
 
 
 def columns_row(xa, ya, xb, yb, count, z0, h, r, material, name="col"):
     for i in range(count):
         t = i / max(count - 1, 1)
-        cx = xa + (xb - xa) * t
-        cy = ya + (yb - ya) * t
-        cylinder(cx, cy, z0, z0 + h, r, material, seg=10, name=name)
-        box(cx - r * 1.3, cy - r * 1.3, z0 + h - 0.03, cx + r * 1.3, cy + r * 1.3, z0 + h + 0.03, material, bevel=0.005)
-        box(cx - r * 1.3, cy - r * 1.3, z0, cx + r * 1.3, cy + r * 1.3, z0 + 0.04, material, bevel=0.005)
+        column(xa + (xb - xa) * t, ya + (yb - ya) * t, z0, h, r, material, name)
 
 
 def steps(x0, y0, x1, y1, z0, count, step_h, step_d, side, material):
     """Treppe vor einer Kante. side: '+x', '-x', '+y', '-y' (Richtung zum Betrachter = +x/+y)."""
     for i in range(count):
-        z = z0 + step_h * (i + 1)
+        zb = z0 + step_h * i
         d = step_d * (count - i)
         if side == "+y":
-            box(x0, y1, z0, x1, y1 + d, z, material, bevel=0.004)
+            box(x0, y1, zb, x1, y1 + d, zb + step_h, material, bevel=0.004)
         elif side == "+x":
-            box(x1, y0, z0, x1 + d, y1, z, material, bevel=0.004)
+            box(x1, y0, zb, x1 + d, y1, zb + step_h, material, bevel=0.004)
+
+
+def wall_box(x, y, u0, u1, d0, d1, z0, z1, face, material, bevel=0.0):
+    """Quader an einer Wand: u entlang der Wand, d nach außen (relativ zu x, y)."""
+    if face == "+y":
+        return box(x + u0, y + d0, z0, x + u1, y + d1, z1, material, bevel=bevel)
+    return box(x + d0, y + u0, z0, x + d1, y + u1, z1, material, bevel=bevel)
 
 
 def window(x, y, z, w, h, face, material):
-    """Dunkles Fenster auf einer Wand. face '+x' oder '+y' (sichtbare Seiten)."""
-    e = 0.012
-    if face == "+y":
-        box(x - w / 2, y - 0.01, z, x + w / 2, y + e, z + h, material, bevel=0.0)
-    else:
-        box(x - 0.01, y - w / 2, z, x + e, y + w / 2, z + h, material, bevel=0.0)
+    """Fenster mit Laibung, Sprossen, Sims, Sturz und (meist) offenen Läden."""
+    m = M()
+    wall_box(x, y, -w / 2, w / 2, -0.02, 0.004, z, z + h, face, m["black"])
+    f = 0.012
+    for (u0, u1, z0, z1) in [(-w / 2 - f, -w / 2, z, z + h), (w / 2, w / 2 + f, z, z + h), (-0.004, 0.004, z, z + h),
+                             (-w / 2, w / 2, z + h * 0.52, z + h * 0.52 + 0.008)]:
+        wall_box(x, y, u0, u1, -0.005, 0.012, z0, z1, face, m["wood_light"])
+    wall_box(x, y, -w / 2 - 0.025, w / 2 + 0.025, -0.005, 0.03, z - 0.018, z, face, m["travertine"], bevel=0.003)
+    wall_box(x, y, -w / 2 - 0.02, w / 2 + 0.02, -0.005, 0.018, z + h, z + h + 0.02, face, m["wood"], bevel=0.002)
+    pick = int(x * 31 + y * 57 + z * 71) % 4
+    if pick < 3 and w >= 0.08:
+        s = w * 0.5
+        shutter = m["wood"] if VARIANT % 2 else m["wood_dark"]
+        wall_box(x, y, -w / 2 - f - s, -w / 2 - f, 0.002, 0.014, z, z + h, face, shutter, bevel=0.002)
+        wall_box(x, y, w / 2 + f, w / 2 + f + s, 0.002, 0.014, z, z + h, face, shutter, bevel=0.002)
+
+
+def door(x, y, w, h, face, z=0.0):
+    """Zweiflüglige Brettertür mit Gewände, Sturz, Beschlägen und Schwelle."""
+    m = M()
+    wall_box(x, y, -w / 2, w / 2, -0.01, 0.010, z, z + h, face, m["wood_dark"])
+    for k in range(4):
+        u = -w / 2 + w * (k + 0.5) / 4
+        wall_box(x, y, u - w * 0.105, u + w * 0.105, 0.0, 0.017, z + 0.005, z + h - 0.004, face, m["wood"], bevel=0.002)
+    for zz in (0.22, 0.75):
+        wall_box(x, y, -w / 2, w / 2, 0.0, 0.021, z + h * zz, z + h * zz + 0.012, face, m["iron"])
+    for u in (-w / 2 - 0.022, w / 2):
+        wall_box(x, y, u, u + 0.022, -0.005, 0.026, z, z + h, face, m["travertine"], bevel=0.003)
+    wall_box(x, y, -w / 2 - 0.035, w / 2 + 0.035, -0.005, 0.032, z + h, z + h + 0.03, face, m["travertine"], bevel=0.003)
+    wall_box(x, y, -w / 2 - 0.02, w / 2 + 0.02, 0.0, 0.07, z, z + 0.018, face, m["stone"], bevel=0.004)
+
+
+def walls(x0, y0, x1, y1, h, material, plinth="stone", z0=0.0, rafters=True):
+    """Baukörper mit Sockel, Balkenköpfen unter der Traufe und Traufbrett."""
+    m = M()
+    box(x0, y0, z0, x1, y1, h, material)
+    if plinth:
+        box(x0 - 0.012, y0 - 0.012, z0, x1 + 0.012, y1 + 0.012, z0 + 0.075, m[plinth], bevel=0.004)
+    if rafters:
+        n = max(2, int((x1 - x0) / 0.11))
+        for i in range(n):
+            u = x0 + (x1 - x0) * (i + 0.5) / n
+            box(u - 0.011, y1 - 0.02, h - 0.035, u + 0.011, y1 + 0.055, h - 0.008, m["wood_dark"], bevel=0)
+        n = max(2, int((y1 - y0) / 0.11))
+        for i in range(n):
+            u = y0 + (y1 - y0) * (i + 0.5) / n
+            box(x1 - 0.02, u - 0.011, h - 0.035, x1 + 0.055, u + 0.011, h - 0.008, m["wood_dark"], bevel=0)
 
 
 def rotate_all(angle_deg, cx, cy):
@@ -496,7 +747,15 @@ def _cam_basis():
     return right, up, fwd
 
 
-def render(out_path, footprint, shadow=True, margin=6, extra_bounds=None, catcher_pad=1.2):
+def _soften_shadow(path, strength=0.68):
+    """Hellt den Schlagschatten auf, damit er Nachbargebäude und Straßen nicht verschluckt."""
+    px = np.array(Image.open(path).convert("RGBA"))
+    shadow = (px[..., :3].max(axis=2) < 14) & (px[..., 3] < 252)
+    px[..., 3][shadow] = (px[..., 3][shadow] * strength).astype(np.uint8)
+    Image.fromarray(px, "RGBA").save(path)
+
+
+def render(out_path, footprint, shadow=True, margin=6, extra_bounds=None, catcher_pad=2.5):
     """Rendert die aktuelle Szene. footprint = (w, h) in Feldern.
     Gibt den Anker zurück: Pixelposition der oberen Ecke der Grundfläche (Spielfeld 0,0)."""
     scene = bpy.context.scene
@@ -519,8 +778,11 @@ def render(out_path, footprint, shadow=True, margin=6, extra_bounds=None, catche
     for (gx, gy) in [(0, 0), (w, 0), (w, h), (0, h)]:
         pts.append(Vector(g2b(gx, gy, 0)))
     if shadow:
-        for (gx, gy) in [(w + 0.8, h * 0.5), (w * 0.5, h + 0.8), (w + 0.6, h + 0.6)]:
-            pts.append(Vector(g2b(gx, gy, 0)))
+        # Schattenwurf jeder Ecke auf den Boden, damit kein Schatten am Bildrand abgeschnitten wird
+        sun = bpy.data.objects["sun"].rotation_euler.to_matrix() @ Vector((0, 0, -1))
+        for p in list(pts):
+            if p.z > 0.0:
+                pts.append(p + sun * (p.z / -sun.z) * 1.08)
     if extra_bounds:
         for p in extra_bounds:
             pts.append(Vector(g2b(*p)))
@@ -543,6 +805,8 @@ def render(out_path, footprint, shadow=True, margin=6, extra_bounds=None, catche
     cam.location = center - fwd * 50.0
     scene.render.filepath = out_path
     bpy.ops.render.render(write_still=True)
+    if shadow:
+        _soften_shadow(out_path)
     # Anker berechnen: Ursprung (0,0,0) in Pixel
     o = Vector((0, 0, 0))
     px = (o.dot(right) - cx) * PPU + res_x / 2
@@ -561,7 +825,7 @@ class Manifest:
                 self.data = json.load(f)
 
     def add(self, key, file, anchor, size, footprint, **extra):
-        e = {"file": file, "anchor": anchor, "size": size, "footprint": footprint}
+        e = {"file": file, "anchor": anchor, "size": size, "footprint": footprint, "res": RES}
         e.update(extra)
         self.data[key] = e
 
