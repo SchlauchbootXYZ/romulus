@@ -11,15 +11,18 @@ const NAMES := {
 }
 
 
+## Bodenwerte: nur die Attraktivität wird auf dem Boden gezeigt, sonst die Grundflächen
 static func compute(city: City, kind: String) -> PackedByteArray:
 	var n := city.map.size
 	var out := PackedByteArray()
 	out.resize(n * n)
 	if kind == "desirability":
 		for i in n * n:
-			if city.map.is_water(i % n, i / n):
+			var d := city.map.desirability[i]
+			if city.map.is_water(i % n, i / n) or city.map.roads[i] != 0 or absf(d) < 0.75:
 				continue
-			out[i] = clampi(128 + int(city.map.desirability[i] * 6.0), 1, 255)
+			# weiche Sättigung: schon kleine Werte sind klar als gut/schlecht erkennbar
+			out[i] = clampi(128 + int(127.0 * tanh(d / 4.0)), 1, 255)
 		return out
 	for b: Building in city.buildings.values():
 		var v := _value(b, kind)
@@ -29,6 +32,26 @@ static func compute(city: City, kind: String) -> PackedByteArray:
 			for tx in range(b.x, b.x + b.size):
 				out[ty * n + tx] = v
 	return out
+
+
+## Einfärbung der Gebäude: id -> Farbe (rot schlecht … grün gut)
+static func tints(city: City, kind: String) -> Dictionary:
+	var out := {}
+	if kind == "desirability":
+		return out
+	for b: Building in city.buildings.values():
+		var v := _value(b, kind)
+		if v <= 0:
+			continue
+		out[b.id] = ramp(v / 255.0)
+	return out
+
+
+static func ramp(t: float) -> Color:
+	var bad := Color(1.15, 0.42, 0.36)
+	var mid := Color(1.15, 1.0, 0.45)
+	var good := Color(0.62, 1.15, 0.6)
+	return bad.lerp(mid, t * 2.0) if t < 0.5 else mid.lerp(good, (t - 0.5) * 2.0)
 
 
 static func _value(b: Building, kind: String) -> int:

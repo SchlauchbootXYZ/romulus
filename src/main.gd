@@ -49,6 +49,14 @@ func _start_scripted() -> void:
 			c.treasury += 20000
 			for p in c.trade.routes.keys().slice(0, 4):
 				c.trade.open_route(p)
+	if Game.args.has("fire"):
+		var n := 0
+		for b: Building in c.buildings.values():
+			if b.kind in ["house", "workshop"] and b.level != 0:
+				c.start_fire(b)
+				n += 1
+				if n >= int(Game.arg("fire")):
+					break
 	start_city(c)
 	var gs: GameScreen = current
 	if Game.args.has("camera"):
@@ -73,6 +81,8 @@ func _start_scripted() -> void:
 		if b:
 			gs.view.select(b)
 			gs.hud.info.show_building(b)
+			if not Game.args.has("camera"):
+				gs.view.camera.center_on_tile(Vector2(b.x, b.y) + Vector2(b.size, b.size) * 0.5)
 	if Game.args.has("advisor"):
 		gs.hud.advisors.open(Game.arg("advisor"))
 	if Game.args.has("world"):

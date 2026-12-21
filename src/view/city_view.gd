@@ -2,6 +2,7 @@ class_name CityView
 extends Node2D
 ## Detailansicht der Stadt: Boden, Markierungen, Objekte, Bauvorschau, Werkzeuge und Kamera.
 
+signal overlay_changed(kind: String)
 signal building_clicked(b: Building)
 signal hover_changed(tile: Vector2i)
 signal tool_changed(tool: String)
@@ -280,7 +281,7 @@ func _apply() -> void:
 				if e.ok and city.place(e.type, e.x, e.y):
 					built += 1
 	if built > 0:
-		Audio.play("demolish" if tool == "demolish" else "build")
+		Audio.play({"demolish": "demolish", "road": "road", "plaza": "road"}.get(tool, "build"))
 	_update_preview()
 
 
@@ -363,10 +364,16 @@ func _outline(t: Vector2, s: int, c: Color, w: float) -> void:
 func set_overlay(kind: String) -> void:
 	overlay = kind
 	refresh_overlay()
+	overlay_changed.emit(kind)
 
 
 func refresh_overlay() -> void:
 	if overlay == "":
 		terrain.set_overlay(PackedByteArray())
-	else:
+		objects.set_tints({}, false)
+	elif overlay == "desirability":
 		terrain.set_overlay(Overlays.compute(city, overlay))
+		objects.set_tints({}, true)
+	else:
+		terrain.set_overlay(PackedByteArray())
+		objects.set_tints(Overlays.tints(city, overlay), true)

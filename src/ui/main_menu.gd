@@ -14,6 +14,7 @@ var _maps: Dictionary = {}
 
 
 func _ready() -> void:
+	Audio.start_music()
 	_build_background()
 	var layer := CanvasLayer.new()
 	layer.layer = 5

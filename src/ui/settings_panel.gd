@@ -40,7 +40,8 @@ func _slider(g: GridContainer, caption: String, value: float, lo: float, hi: flo
 	l.custom_minimum_size.x = 50
 	s.value_changed.connect(func(v):
 		l.text = "%d %%" % roundi(v * 100)
-		cb.call(v))
+		cb.call(v)
+		Audio.apply_volumes())
 	# Übernehmen erst beim Loslassen, damit die Oberfläche beim Ziehen nicht springt
 	s.drag_ended.connect(func(_c):
 		Settings.apply()

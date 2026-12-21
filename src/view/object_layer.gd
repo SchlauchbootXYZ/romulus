@@ -10,6 +10,8 @@ const FIRE_TINT := Color(0.55, 0.42, 0.36)
 var city: City
 var tick_frac := 0.0
 var highlight_id := 0
+var tints: Dictionary = {}          ## id -> Color (Overlay)
+var dim_others := false
 
 var _buildings: Dictionary = {}    ## id -> Array[Sprite2D]
 var _statics: Dictionary = {}      ## Feldindex -> Sprite2D
@@ -69,7 +71,7 @@ func _add_building(b: Building) -> void:
 		push_warning("Sprite fehlt: " + key)
 		return
 	var sprites := make_strips(tex, Sprites.anchor(key), Vector2i(b.x, b.y), b.size)
-	var tint := FIRE_TINT if b.burning > 0 else Color.WHITE
+	var tint := _base_modulate(b)
 	for s: Sprite2D in sprites:
 		s.modulate = tint
 		add_child(s)
@@ -114,10 +116,35 @@ static func make_strips(tex: Texture2D, anchor: Vector2, tile: Vector2i, s: int)
 	return out
 
 
+func _base_modulate(b: Building) -> Color:
+	if b.burning > 0:
+		return FIRE_TINT
+	if tints.has(b.id):
+		return tints[b.id]
+	if dim_others:
+		return Color(0.55, 0.55, 0.58)
+	return Color.WHITE
+
+
+## Färbt Gebäude für ein Overlay ein (leeres Dictionary = normale Darstellung)
+func set_tints(t: Dictionary, dim: bool) -> void:
+	tints = t
+	dim_others = dim
+	for id in _buildings:
+		var b: Building = city.buildings.get(id)
+		if b == null:
+			continue
+		var m := _base_modulate(b)
+		if id == highlight_id:
+			m = Color(1.25, 1.2, 1.05)
+		for s: Sprite2D in _buildings[id]:
+			s.modulate = m
+
+
 func set_highlight(id: int) -> void:
 	if highlight_id != 0 and _buildings.has(highlight_id):
 		var hb: Building = city.buildings.get(highlight_id)
-		var tint := FIRE_TINT if hb and hb.burning > 0 else Color.WHITE
+		var tint := _base_modulate(hb) if hb else Color.WHITE
 		for s: Sprite2D in _buildings[highlight_id]:
 			s.modulate = tint
 	highlight_id = id

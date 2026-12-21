@@ -51,6 +51,8 @@ func add(text: String, kind: String, tile: Vector2i) -> void:
 		Audio.play("alarm")
 	elif kind in ["rank", "blessing"]:
 		Audio.play("fanfare")
+	elif kind == "trade":
+		Audio.play("coins", -3.0)
 	var tw := p.create_tween()
 	p.modulate.a = 0.0
 	tw.tween_property(p, "modulate:a", 1.0, 0.25)

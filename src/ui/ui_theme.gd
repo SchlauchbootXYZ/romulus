@@ -186,6 +186,7 @@ static func button(text: String, cb: Callable, variation := "") -> Button:
 	b.text = text
 	if variation != "":
 		b.theme_type_variation = variation
+	b.pressed.connect(func(): Audio.play("click", -6.0))
 	b.pressed.connect(cb)
 	b.focus_mode = Control.FOCUS_NONE
 	return b

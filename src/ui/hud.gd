@@ -280,6 +280,8 @@ func _build_side_panel() -> void:
 	_overlay_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_overlay_btn.item_selected.connect(func(i): view.set_overlay("" if i == 0 else Overlays.KINDS[i - 1]))
 	tools.add_child(_overlay_btn)
+	view.overlay_changed.connect(func(kind: String):
+		_overlay_btn.select(Overlays.KINDS.find(kind) + 1))
 	v.add_child(tools)
 	var nav := UITheme.hbox(4)
 	var adv := UITheme.button("Berater", func(): advisors.open("overview"))

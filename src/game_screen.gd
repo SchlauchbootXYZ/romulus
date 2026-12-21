@@ -19,9 +19,15 @@ func setup(c: City) -> void:
 	hud = Hud.new()
 	add_child(hud)
 	hud.setup(self)
+	Audio.start_music()
+	Audio.set_ambience(true)
 	c.month_passed.connect(func():
 		if Settings.autosave and c.month_index() % 12 == 0:
 			Game.save_game("Autosave"))
+
+
+func _exit_tree() -> void:
+	Audio.set_ambience(false)
 
 
 func _process(delta: float) -> void:
