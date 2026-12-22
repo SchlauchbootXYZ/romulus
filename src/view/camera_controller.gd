@@ -31,6 +31,14 @@ func center_on_tile(t: Vector2) -> void:
 	moved.emit()
 
 
+## Springt zu einer Bildschirmposition (Pixel, Zoom 1).
+func look_at_point(p: Vector2) -> void:
+	position = p
+	_anchored = false
+	_clamp()
+	moved.emit()
+
+
 func _process(delta: float) -> void:
 	var dir := Vector2.ZERO
 	if locked:

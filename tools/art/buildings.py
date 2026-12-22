@@ -1237,7 +1237,7 @@ VARIED = {"garden": garden, "flowerbed": flowerbed, "hedge": hedge_tile, "plant_
 
 
 def render_all(out_dir, manifest, only=None):
-    """Gebäude in vier Ausrichtungen (key, key_r1 … key_r3), Felder zusätzlich gespiegelt (key_m)."""
+    """Gebäude und Felder in vier Ausrichtungen (key, key_r1 … key_r3)."""
     lib.set_resolution(3)
     lib.set_variant(0)
     M = lib.M()
@@ -1246,15 +1246,7 @@ def render_all(out_dir, manifest, only=None):
             continue
         lib.clear()
         fn(random.Random(len(key) * 17 + ord(key[0])), M)
-        if key.startswith("farm_"):
-            # Die Hofstelle bleibt hinten, sonst verdeckt sie das Feld: nur Reihenrichtung und Seite wechseln
-            for suffix in ("", "_m"):
-                k = key + suffix
-                anchor, sz = lib.render(out_dir + k + ".webp", (size, size))
-                manifest.add(k, k + ".webp", anchor, sz, [size, size])
-                lib.mirror_all()
-        else:
-            lib.render_turned(out_dir, manifest, key, size)
+        lib.render_turned(out_dir, manifest, key, size)
     for key, fn in VARIED.items():
         for var in range(2):
             k = "%s_%d" % (key, var)

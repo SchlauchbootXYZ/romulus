@@ -148,16 +148,14 @@ static func has_scene(b: Building) -> bool:
 	return SCENES.has(b.type) or FARM_WORK.has(b.type) or PILES.has(b.type) or SMOKE.has(b.type)
 
 
-## Ort im Gebäude (Beschreibung für Wasserseite px) in die wirkliche Ausrichtung drehen
+## Ort im Gebäude (Beschreibung für Ausrichtung 0 oder Wasserseite px) in Blickfelder drehen
 static func turn(p: Vector2, b: Building) -> Vector2:
 	var c := Vector2(b.size, b.size) * 0.5
 	return c + turn_dir(p - c, b)
 
 
 static func turn_dir(v: Vector2, b: Building) -> Vector2:
-	if FARM_WORK.has(b.type):
-		return Vector2(v.y, v.x) if b.rot % 2 == 1 else v   # Felder werden gespiegelt
-	match ["px", "ny", "nx", "py"].find(b.side) if b.side != "" else b.rot:
+	match b.shown_turn(Defs.view_turn) if Building.turns(b.type) > 1 or b.side != "" else 0:
 		1: return Vector2(v.y, -v.x)
 		2: return -v
 		3: return Vector2(-v.y, v.x)

@@ -2,7 +2,7 @@ class_name Hud
 extends CanvasLayer
 ## Oberfläche im Spiel: Kopfleiste, Baumenü, Minikarte, Infofenster, Meldungen.
 
-const LOCKED_INK := Color(0.56, 0.52, 0.46)
+const LOCKED_INK := Color(0.46, 0.40, 0.32)
 const SURFACES := ["road", "path", "plaza"]
 const SPEED_LABELS := ["Pause", "1×", "2×", "4×", "8×"]
 const BAR_HEIGHT := 62.0
@@ -235,6 +235,17 @@ func _build_side_panel() -> void:
 	minimap.custom_minimum_size = Vector2(256, 128)
 	frame.add_child(minimap)
 	minimap.setup(city, view)
+	# In den freien Ecken der Übersichtskarte: Ansicht drehen
+	for step: int in [-1, 1]:
+		var b := UITheme.icon_button("rotate_left" if step < 0 else "rotate", "Stadtansicht drehen (Bild %s)" % ("auf" if step < 0 else "ab"),
+				func(): view.turn_view(step))
+		b.custom_minimum_size = Vector2(36, 34)
+		b.set_anchors_preset(Control.PRESET_TOP_LEFT if step < 0 else Control.PRESET_TOP_RIGHT)
+		b.expand_icon = true
+		b.offset_left = 0 if step < 0 else -36
+		b.offset_right = 36 if step < 0 else 0
+		b.offset_bottom = 34
+		minimap.add_child(b)
 	# Bauarten; die letzte Kachel ist der Abriss
 	var grid := GridContainer.new()
 	grid.columns = 6
@@ -268,7 +279,7 @@ func _build_side_panel() -> void:
 	# Funktionen
 	var tools := UITheme.hbox(4)
 	v.add_child(tools)
-	_rotate_btn = UITheme.icon_button("rotate", "Gebäude drehen (E oder Q). Ohne Drehen wendet es sich zur Straße.", func(): view.rotate_tool(1), "Drehen")
+	_rotate_btn = UITheme.icon_button("rotate", "Gebäude drehen (E oder Q). Ist keines gewählt, dreht sich die Stadtansicht.", func(): view.rotate_tool(1), "Drehen")
 	_overlay_btn = UITheme.icon_button("overlay", "Karte nach Attraktivität, Versorgung oder Gefahren einfärben (Tab)", _open_overlay_menu, "Ansicht")
 	_overlay_btn.toggle_mode = true
 	var adv := UITheme.icon_button("advisors", "Übersicht über Arbeit, Finanzen, Versorgung und Götter", func(): advisors.open("overview"), "Berater")
@@ -473,7 +484,6 @@ func _thumb_key(id: String) -> String:
 
 func _on_tool_changed(t: String) -> void:
 	_demolish_btn.set_pressed_no_signal(t == "demolish")
-	_rotate_btn.disabled = t != "" and Building.turns(t) <= 1
 	for b in _build_list.get_children():
 		if b is Button:
 			b.set_pressed_no_signal(b.get_meta("tool", "") == t)
@@ -531,6 +541,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		view.rotate_tool(1)
 	elif event.is_action_pressed("rotate_left"):
 		view.rotate_tool(-1)
+	elif event.is_action_pressed("view_right"):
+		view.turn_view(1)
+	elif event.is_action_pressed("view_left"):
+		view.turn_view(-1)
 	elif event.is_action_pressed("tool_demolish"):
 		view.set_tool("demolish" if view.tool != "demolish" else "")
 	elif event.is_action_pressed("world_map"):

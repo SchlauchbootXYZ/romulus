@@ -19,7 +19,7 @@ func _ready() -> void:
 	_check(g, "Am Bildschirmrand scrollen", Settings.edge_scroll, func(on): Settings.edge_scroll = on)
 	_check(g, "Raster anzeigen (G)", Settings.show_grid, func(on): Settings.show_grid = on)
 	_check(g, "Jährlich automatisch speichern", Settings.autosave, func(on): Settings.autosave = on)
-	var keys := UITheme.label("Steuerung: WASD/Pfeile oder rechte Maustaste ziehen – Kamera · Mausrad – Zoom · Leertaste – Pause · +/− – Tempo · R – Straße · F – Feldweg · E/Q – Drehen · Entf – Abriss · Tab – Overlay · M – Weltkarte · F5/F9 – Schnellspeichern/-laden · Esc – Abbrechen/Menü", "Small")
+	var keys := UITheme.label("Steuerung: WASD/Pfeile oder rechte Maustaste ziehen – Kamera · Mausrad – Zoom · Leertaste – Pause · +/− – Tempo · R – Straße · F – Feldweg · E/Q – Gebäude oder Ansicht drehen · Bild auf/ab – Ansicht drehen · Entf – Abriss · Tab – Overlay · M – Weltkarte · F5/F9 – Schnellspeichern/-laden · Esc – Abbrechen/Menü", "Small")
 	keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	keys.custom_minimum_size.x = 520
 	add_child(keys)

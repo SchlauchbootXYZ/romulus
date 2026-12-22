@@ -63,6 +63,8 @@ func _start_scripted() -> void:
 					break
 	start_city(c)
 	var gs: GameScreen = current
+	if Game.args.has("collapse"):
+		c.remove_building(_find_building(c, Game.arg("collapse")), true)
 	if Game.args.has("camera"):
 		var p := Game.arg("camera").split(",")
 		gs.view.camera.center_on_tile(Vector2(float(p[0]), float(p[1])))
@@ -70,6 +72,8 @@ func _start_scripted() -> void:
 		var z := float(Game.arg("zoom"))
 		gs.view.camera.zoom = Vector2(z, z)
 		gs.view.camera.target_zoom = z
+	if Game.args.has("turn"):
+		gs.view.turn_view(int(Game.arg("turn")))
 	if Game.args.has("overlay"):
 		gs.view.set_overlay(Game.arg("overlay"))
 	for key in ["select", "focus"]:
@@ -87,6 +91,8 @@ func _start_scripted() -> void:
 		gs.hud.advisors.open(Game.arg("advisor"))
 	if Game.args.has("world"):
 		gs.hud.world.open()
+		if Game.args.has("world_zoom"):
+			gs.hud.world._set_view(float(Game.arg("world_zoom")), Vector2(0.52, 0.42))
 	if Game.args.has("menu"):
 		gs.hud.menu.open()
 		match Game.arg("menu"):

@@ -3,6 +3,8 @@ extends RefCounted
 ## Ein Gebäude auf der Karte. Alle Gebäudearten teilen sich diese Klasse; die Art (kind) aus den
 ## Spieldaten bestimmt, welche Felder genutzt werden.
 
+const SIDES := ["px", "ny", "nx", "py"]   ## Wasserseite von Ufergebäuden, in der Reihenfolge der Ausrichtungen
+
 var id: int = 0
 var type: String = ""
 var def: Dictionary = {}
@@ -44,6 +46,8 @@ var problem: String = ""          ## was gerade fehlt und zum Abstieg führt
 
 ## Ruine: footprint bleibt belegt, bis sie geräumt wird
 var ruin_of: String = ""
+## Ruine: was hier stand (type, x, y, size, rot, rot_fixed, variant, side, accept), damit es wieder aufgebaut werden kann
+var site: Dictionary = {}
 
 
 func setup(p_id: int, p_type: String, px: int, py: int) -> void:
@@ -139,33 +143,36 @@ func farm_stage() -> int:
 	return s
 
 
-## Sprite-Schlüssel für die Darstellung
-func sprite_key() -> String:
+## Ansicht, die nach view Vierteldrehungen der Stadt zu sehen ist: 0..3
+func shown_turn(view := 0) -> int:
+	return ((SIDES.find(side) if side != "" else rot) + view) % 4
+
+
+## Sprite-Schlüssel für die Darstellung; view = Vierteldrehungen der Stadtansicht
+func sprite_key(view := 0) -> String:
 	if kind == "ruin":
 		return "ruin_%d" % (1 + (x + y) % 2)
 	if is_house():
 		var ht := "pleb" if house_type() == "pleb" else "villa"
 		if level == 0:
 			return "house_%s_0_0" % ht
-		return "house_%s_%d_%d%s" % [ht, level, variant % int(Defs.HOUSE_SKINS[ht]), _turn_suffix()]
+		return "house_%s_%d_%d%s" % [ht, level, variant % int(Defs.HOUSE_SKINS[ht]), turn_suffix(shown_turn(view))]
 	if kind == "farm" and type.begins_with("farm_"):
-		return "%s_%d%s" % [type, farm_stage(), "_m" if rot % 2 == 1 else ""]
+		return "%s_%d%s" % [type, farm_stage(), turn_suffix(shown_turn(view))]
 	if type in Defs.VARIED_SPRITES:
 		return "%s_%d" % [type, variant % 2]
 	if side != "":
-		return "%s_%s" % [type, side]
-	return type + _turn_suffix()
+		return "%s_%s" % [type, SIDES[shown_turn(view)]]
+	return type + turn_suffix(shown_turn(view))
 
 
-func _turn_suffix() -> String:
-	return "_r%d" % rot if rot > 0 else ""
+static func turn_suffix(r: int) -> String:
+	return "_r%d" % r if r > 0 else ""
 
 
 ## Zahl der unterscheidbaren Ausrichtungen (1 = nicht drehbar)
 static func turns(p_type: String) -> int:
 	var d := Defs.building(p_type)
-	if p_type.begins_with("farm_"):
-		return 2
 	if d.is_empty() or p_type in Defs.VARIED_SPRITES or d.get("requires", "") == "shore" or d.kind in ["road", "path", "plaza"]:
 		return 1
 	return 4
@@ -179,7 +186,7 @@ func to_dict() -> Dictionary:
 		"spawn_timer": spawn_timer, "fert": fertility_factor, "accept": accept,
 		"level": level, "pop": pop, "services": services, "food": food, "goods": goods,
 		"tax_timer": tax_timer, "evolve": evolve_timer, "devolve": devolve_timer,
-		"pending_pop": pending_pop, "ruin_of": ruin_of, "walkers": walker_ids,
+		"pending_pop": pending_pop, "ruin_of": ruin_of, "site": site, "walkers": walker_ids,
 	}
 
 
@@ -214,6 +221,7 @@ static func from_dict(d: Dictionary) -> Building:
 	b.devolve_timer = int(d.devolve)
 	b.pending_pop = int(d.pending_pop)
 	b.ruin_of = d.ruin_of
+	b.site = d.get("site", {})
 	b.walker_ids = []
 	for w in d.walkers:
 		b.walker_ids.append(int(w))

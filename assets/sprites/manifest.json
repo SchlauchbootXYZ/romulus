@@ -449,7 +449,7 @@
  },
  "farm_olives_0": {
   "anchor": [
-   298.54,
+   298.57,
    89.79
   ],
   "file": "farm_olives_0.webp",
@@ -463,12 +463,12 @@
    386
   ]
  },
- "farm_olives_0_m": {
+ "farm_olives_0_r1": {
   "anchor": [
-   298.46,
-   89.79
+   298.52,
+   19.51
   ],
-  "file": "farm_olives_0_m.webp",
+  "file": "farm_olives_0_r1.webp",
   "footprint": [
    3,
    3
@@ -476,12 +476,44 @@
   "res": 3,
   "size": [
    604,
-   386
+   316
+  ]
+ },
+ "farm_olives_0_r2": {
+  "anchor": [
+   298.5,
+   19.09
+  ],
+  "file": "farm_olives_0_r2.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   604,
+   316
+  ]
+ },
+ "farm_olives_0_r3": {
+  "anchor": [
+   298.39,
+   19.57
+  ],
+  "file": "farm_olives_0_r3.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   654,
+   316
   ]
  },
  "farm_olives_1": {
   "anchor": [
-   298.52,
+   298.55,
    89.71
   ],
   "file": "farm_olives_1.webp",
@@ -495,12 +527,12 @@
    386
   ]
  },
- "farm_olives_1_m": {
+ "farm_olives_1_r1": {
   "anchor": [
-   298.57,
-   89.71
+   298.5,
+   19.53
   ],
-  "file": "farm_olives_1_m.webp",
+  "file": "farm_olives_1_r1.webp",
   "footprint": [
    3,
    3
@@ -508,12 +540,44 @@
   "res": 3,
   "size": [
    604,
-   386
+   316
+  ]
+ },
+ "farm_olives_1_r2": {
+  "anchor": [
+   298.48,
+   19.1
+  ],
+  "file": "farm_olives_1_r2.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   604,
+   316
+  ]
+ },
+ "farm_olives_1_r3": {
+  "anchor": [
+   298.42,
+   19.58
+  ],
+  "file": "farm_olives_1_r3.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   654,
+   316
   ]
  },
  "farm_olives_2": {
   "anchor": [
-   298.5,
+   298.54,
    89.71
   ],
   "file": "farm_olives_2.webp",
@@ -527,12 +591,12 @@
    386
   ]
  },
- "farm_olives_2_m": {
+ "farm_olives_2_r1": {
   "anchor": [
-   298.55,
-   89.71
+   298.48,
+   19.54
   ],
-  "file": "farm_olives_2_m.webp",
+  "file": "farm_olives_2_r1.webp",
   "footprint": [
    3,
    3
@@ -540,12 +604,44 @@
   "res": 3,
   "size": [
    604,
-   386
+   316
+  ]
+ },
+ "farm_olives_2_r2": {
+  "anchor": [
+   298.46,
+   19.11
+  ],
+  "file": "farm_olives_2_r2.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   604,
+   316
+  ]
+ },
+ "farm_olives_2_r3": {
+  "anchor": [
+   298.42,
+   19.6
+  ],
+  "file": "farm_olives_2_r3.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   654,
+   316
   ]
  },
  "farm_olives_3": {
   "anchor": [
-   298.48,
+   298.52,
    89.71
   ],
   "file": "farm_olives_3.webp",
@@ -559,12 +655,12 @@
    386
   ]
  },
- "farm_olives_3_m": {
+ "farm_olives_3_r1": {
   "anchor": [
-   298.54,
-   89.71
+   298.46,
+   39.26
   ],
-  "file": "farm_olives_3_m.webp",
+  "file": "farm_olives_3_r1.webp",
   "footprint": [
    3,
    3
@@ -572,12 +668,44 @@
   "res": 3,
   "size": [
    604,
-   386
+   336
+  ]
+ },
+ "farm_olives_3_r2": {
+  "anchor": [
+   298.57,
+   30.88
+  ],
+  "file": "farm_olives_3_r2.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   604,
+   328
+  ]
+ },
+ "farm_olives_3_r3": {
+  "anchor": [
+   298.42,
+   37.79
+  ],
+  "file": "farm_olives_3_r3.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   654,
+   334
   ]
  },
  "farm_olives_4": {
   "anchor": [
-   298.46,
+   298.5,
    89.71
   ],
   "file": "farm_olives_4.webp",
@@ -591,12 +719,12 @@
    386
   ]
  },
- "farm_olives_4_m": {
+ "farm_olives_4_r1": {
   "anchor": [
-   298.52,
-   89.71
+   298.48,
+   54.01
   ],
-  "file": "farm_olives_4_m.webp",
+  "file": "farm_olives_4_r1.webp",
   "footprint": [
    3,
    3
@@ -604,12 +732,44 @@
   "res": 3,
   "size": [
    604,
-   386
+   350
+  ]
+ },
+ "farm_olives_4_r2": {
+  "anchor": [
+   298.55,
+   46.62
+  ],
+  "file": "farm_olives_4_r2.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   604,
+   344
+  ]
+ },
+ "farm_olives_4_r3": {
+  "anchor": [
+   298.42,
+   53.33
+  ],
+  "file": "farm_olives_4_r3.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   654,
+   350
   ]
  },
  "farm_olives_5": {
   "anchor": [
-   298.57,
+   298.48,
    89.79
   ],
   "file": "farm_olives_5.webp",
@@ -623,12 +783,12 @@
    386
   ]
  },
- "farm_olives_5_m": {
+ "farm_olives_5_r1": {
   "anchor": [
-   298.5,
-   89.79
+   298.46,
+   41.44
   ],
-  "file": "farm_olives_5_m.webp",
+  "file": "farm_olives_5_r1.webp",
   "footprint": [
    3,
    3
@@ -636,12 +796,44 @@
   "res": 3,
   "size": [
    604,
-   386
+   338
+  ]
+ },
+ "farm_olives_5_r2": {
+  "anchor": [
+   298.54,
+   50.68
+  ],
+  "file": "farm_olives_5_r2.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   604,
+   348
+  ]
+ },
+ "farm_olives_5_r3": {
+  "anchor": [
+   298.39,
+   51.63
+  ],
+  "file": "farm_olives_5_r3.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   654,
+   348
   ]
  },
  "farm_vegetables_0": {
   "anchor": [
-   298.55,
+   298.58,
    89.79
   ],
   "file": "farm_vegetables_0.webp",
@@ -655,12 +847,12 @@
    386
   ]
  },
- "farm_vegetables_0_m": {
+ "farm_vegetables_0_r1": {
   "anchor": [
-   298.46,
-   89.79
+   298.52,
+   19.44
   ],
-  "file": "farm_vegetables_0_m.webp",
+  "file": "farm_vegetables_0_r1.webp",
   "footprint": [
    3,
    3
@@ -668,12 +860,44 @@
   "res": 3,
   "size": [
    604,
-   386
+   316
+  ]
+ },
+ "farm_vegetables_0_r2": {
+  "anchor": [
+   298.5,
+   19.09
+  ],
+  "file": "farm_vegetables_0_r2.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   604,
+   316
+  ]
+ },
+ "farm_vegetables_0_r3": {
+  "anchor": [
+   298.39,
+   19.57
+  ],
+  "file": "farm_vegetables_0_r3.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   654,
+   316
   ]
  },
  "farm_vegetables_1": {
   "anchor": [
-   298.53,
+   298.56,
    89.67
   ],
   "file": "farm_vegetables_1.webp",
@@ -687,12 +911,12 @@
    386
   ]
  },
- "farm_vegetables_1_m": {
+ "farm_vegetables_1_r1": {
   "anchor": [
-   298.66,
-   89.67
+   298.5,
+   19.46
   ],
-  "file": "farm_vegetables_1_m.webp",
+  "file": "farm_vegetables_1_r1.webp",
   "footprint": [
    3,
    3
@@ -700,12 +924,44 @@
   "res": 3,
   "size": [
    604,
-   386
+   316
+  ]
+ },
+ "farm_vegetables_1_r2": {
+  "anchor": [
+   298.57,
+   19.1
+  ],
+  "file": "farm_vegetables_1_r2.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   604,
+   316
+  ]
+ },
+ "farm_vegetables_1_r3": {
+  "anchor": [
+   298.49,
+   19.47
+  ],
+  "file": "farm_vegetables_1_r3.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   654,
+   316
   ]
  },
  "farm_vegetables_2": {
   "anchor": [
-   298.51,
+   298.54,
    89.67
   ],
   "file": "farm_vegetables_2.webp",
@@ -719,12 +975,12 @@
    386
   ]
  },
- "farm_vegetables_2_m": {
+ "farm_vegetables_2_r1": {
   "anchor": [
-   298.64,
-   89.67
+   298.48,
+   19.47
   ],
-  "file": "farm_vegetables_2_m.webp",
+  "file": "farm_vegetables_2_r1.webp",
   "footprint": [
    3,
    3
@@ -732,12 +988,44 @@
   "res": 3,
   "size": [
    604,
-   386
+   316
+  ]
+ },
+ "farm_vegetables_2_r2": {
+  "anchor": [
+   298.55,
+   19.11
+  ],
+  "file": "farm_vegetables_2_r2.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   604,
+   316
+  ]
+ },
+ "farm_vegetables_2_r3": {
+  "anchor": [
+   298.49,
+   19.49
+  ],
+  "file": "farm_vegetables_2_r3.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   654,
+   316
   ]
  },
  "farm_vegetables_3": {
   "anchor": [
-   298.49,
+   298.53,
    89.67
   ],
   "file": "farm_vegetables_3.webp",
@@ -751,12 +1039,12 @@
    386
   ]
  },
- "farm_vegetables_3_m": {
+ "farm_vegetables_3_r1": {
   "anchor": [
-   298.62,
-   89.67
+   298.46,
+   19.48
   ],
-  "file": "farm_vegetables_3_m.webp",
+  "file": "farm_vegetables_3_r1.webp",
   "footprint": [
    3,
    3
@@ -764,12 +1052,44 @@
   "res": 3,
   "size": [
    604,
-   386
+   316
+  ]
+ },
+ "farm_vegetables_3_r2": {
+  "anchor": [
+   298.66,
+   19.13
+  ],
+  "file": "farm_vegetables_3_r2.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   604,
+   316
+  ]
+ },
+ "farm_vegetables_3_r3": {
+  "anchor": [
+   298.49,
+   19.41
+  ],
+  "file": "farm_vegetables_3_r3.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   654,
+   316
   ]
  },
  "farm_vegetables_4": {
   "anchor": [
-   298.47,
+   298.51,
    89.67
   ],
   "file": "farm_vegetables_4.webp",
@@ -783,12 +1103,12 @@
    386
   ]
  },
- "farm_vegetables_4_m": {
+ "farm_vegetables_4_r1": {
   "anchor": [
-   298.6,
-   89.67
+   298.48,
+   19.5
   ],
-  "file": "farm_vegetables_4_m.webp",
+  "file": "farm_vegetables_4_r1.webp",
   "footprint": [
    3,
    3
@@ -796,12 +1116,44 @@
   "res": 3,
   "size": [
    604,
-   386
+   316
+  ]
+ },
+ "farm_vegetables_4_r2": {
+  "anchor": [
+   298.64,
+   19.11
+  ],
+  "file": "farm_vegetables_4_r2.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   604,
+   316
+  ]
+ },
+ "farm_vegetables_4_r3": {
+  "anchor": [
+   298.49,
+   19.42
+  ],
+  "file": "farm_vegetables_4_r3.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   654,
+   316
   ]
  },
  "farm_vegetables_5": {
   "anchor": [
-   298.6,
+   298.51,
    89.52
   ],
   "file": "farm_vegetables_5.webp",
@@ -815,12 +1167,12 @@
    386
   ]
  },
- "farm_vegetables_5_m": {
+ "farm_vegetables_5_r1": {
   "anchor": [
-   298.5,
-   89.52
+   298.46,
+   19.5
   ],
-  "file": "farm_vegetables_5_m.webp",
+  "file": "farm_vegetables_5_r1.webp",
   "footprint": [
    3,
    3
@@ -828,12 +1180,44 @@
   "res": 3,
   "size": [
    604,
-   386
+   316
+  ]
+ },
+ "farm_vegetables_5_r2": {
+  "anchor": [
+   298.54,
+   19.13
+  ],
+  "file": "farm_vegetables_5_r2.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   604,
+   316
+  ]
+ },
+ "farm_vegetables_5_r3": {
+  "anchor": [
+   298.81,
+   19.54
+  ],
+  "file": "farm_vegetables_5_r3.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   654,
+   316
   ]
  },
  "farm_vines_0": {
   "anchor": [
-   298.52,
+   298.55,
    89.67
   ],
   "file": "farm_vines_0.webp",
@@ -847,12 +1231,12 @@
    386
   ]
  },
- "farm_vines_0_m": {
+ "farm_vines_0_r1": {
   "anchor": [
-   298.57,
-   89.67
+   298.5,
+   31.89
   ],
-  "file": "farm_vines_0_m.webp",
+  "file": "farm_vines_0_r1.webp",
   "footprint": [
    3,
    3
@@ -860,12 +1244,44 @@
   "res": 3,
   "size": [
    604,
-   386
+   328
+  ]
+ },
+ "farm_vines_0_r2": {
+  "anchor": [
+   298.48,
+   24.53
+  ],
+  "file": "farm_vines_0_r2.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   604,
+   322
+  ]
+ },
+ "farm_vines_0_r3": {
+  "anchor": [
+   298.49,
+   24.04
+  ],
+  "file": "farm_vines_0_r3.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   654,
+   320
   ]
  },
  "farm_vines_1": {
   "anchor": [
-   298.46,
+   298.5,
    89.67
   ],
   "file": "farm_vines_1.webp",
@@ -879,12 +1295,12 @@
    386
   ]
  },
- "farm_vines_1_m": {
+ "farm_vines_1_r1": {
   "anchor": [
-   298.52,
-   89.67
+   298.48,
+   31.93
   ],
-  "file": "farm_vines_1_m.webp",
+  "file": "farm_vines_1_r1.webp",
   "footprint": [
    3,
    3
@@ -892,12 +1308,44 @@
   "res": 3,
   "size": [
    604,
-   386
+   328
+  ]
+ },
+ "farm_vines_1_r2": {
+  "anchor": [
+   298.55,
+   24.57
+  ],
+  "file": "farm_vines_1_r2.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   604,
+   322
+  ]
+ },
+ "farm_vines_1_r3": {
+  "anchor": [
+   298.49,
+   23.99
+  ],
+  "file": "farm_vines_1_r3.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   654,
+   320
   ]
  },
  "farm_vines_2": {
   "anchor": [
-   298.54,
+   298.57,
    89.67
   ],
   "file": "farm_vines_2.webp",
@@ -911,12 +1359,12 @@
    386
   ]
  },
- "farm_vines_2_m": {
+ "farm_vines_2_r1": {
   "anchor": [
-   298.46,
-   89.67
+   298.52,
+   31.88
   ],
-  "file": "farm_vines_2_m.webp",
+  "file": "farm_vines_2_r1.webp",
   "footprint": [
    3,
    3
@@ -924,7 +1372,39 @@
   "res": 3,
   "size": [
    604,
-   386
+   328
+  ]
+ },
+ "farm_vines_2_r2": {
+  "anchor": [
+   298.5,
+   24.51
+  ],
+  "file": "farm_vines_2_r2.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   604,
+   322
+  ]
+ },
+ "farm_vines_2_r3": {
+  "anchor": [
+   298.49,
+   24.03
+  ],
+  "file": "farm_vines_2_r3.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   654,
+   320
   ]
  },
  "farm_vines_3": {
@@ -943,12 +1423,12 @@
    386
   ]
  },
- "farm_vines_3_m": {
+ "farm_vines_3_r1": {
   "anchor": [
-   298.54,
-   89.67
+   298.46,
+   35.76
   ],
-  "file": "farm_vines_3_m.webp",
+  "file": "farm_vines_3_r1.webp",
   "footprint": [
    3,
    3
@@ -956,7 +1436,39 @@
   "res": 3,
   "size": [
    604,
-   386
+   332
+  ]
+ },
+ "farm_vines_3_r2": {
+  "anchor": [
+   298.57,
+   28.29
+  ],
+  "file": "farm_vines_3_r2.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   604,
+   326
+  ]
+ },
+ "farm_vines_3_r3": {
+  "anchor": [
+   298.49,
+   25.49
+  ],
+  "file": "farm_vines_3_r3.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   654,
+   322
   ]
  },
  "farm_vines_4": {
@@ -975,12 +1487,12 @@
    386
   ]
  },
- "farm_vines_4_m": {
+ "farm_vines_4_r1": {
   "anchor": [
-   298.48,
-   89.67
+   298.54,
+   37.23
   ],
-  "file": "farm_vines_4_m.webp",
+  "file": "farm_vines_4_r1.webp",
   "footprint": [
    3,
    3
@@ -988,7 +1500,39 @@
   "res": 3,
   "size": [
    604,
-   386
+   334
+  ]
+ },
+ "farm_vines_4_r2": {
+  "anchor": [
+   298.52,
+   28.75
+  ],
+  "file": "farm_vines_4_r2.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   604,
+   326
+  ]
+ },
+ "farm_vines_4_r3": {
+  "anchor": [
+   298.49,
+   25.97
+  ],
+  "file": "farm_vines_4_r3.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   654,
+   322
   ]
  },
  "farm_vines_5": {
@@ -1007,12 +1551,12 @@
    386
   ]
  },
- "farm_vines_5_m": {
+ "farm_vines_5_r1": {
   "anchor": [
-   298.55,
-   89.67
+   298.48,
+   35.3
   ],
-  "file": "farm_vines_5_m.webp",
+  "file": "farm_vines_5_r1.webp",
   "footprint": [
    3,
    3
@@ -1020,12 +1564,44 @@
   "res": 3,
   "size": [
    604,
-   386
+   332
+  ]
+ },
+ "farm_vines_5_r2": {
+  "anchor": [
+   298.46,
+   26.84
+  ],
+  "file": "farm_vines_5_r2.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   604,
+   324
+  ]
+ },
+ "farm_vines_5_r3": {
+  "anchor": [
+   298.49,
+   24.05
+  ],
+  "file": "farm_vines_5_r3.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   654,
+   320
   ]
  },
  "farm_wheat_0": {
   "anchor": [
-   298.52,
+   298.57,
    89.79
   ],
   "file": "farm_wheat_0.webp",
@@ -1039,12 +1615,12 @@
    386
   ]
  },
- "farm_wheat_0_m": {
+ "farm_wheat_0_r1": {
   "anchor": [
-   298.57,
-   89.79
+   298.52,
+   19.51
   ],
-  "file": "farm_wheat_0_m.webp",
+  "file": "farm_wheat_0_r1.webp",
   "footprint": [
    3,
    3
@@ -1052,12 +1628,44 @@
   "res": 3,
   "size": [
    604,
-   386
+   316
+  ]
+ },
+ "farm_wheat_0_r2": {
+  "anchor": [
+   298.5,
+   19.09
+  ],
+  "file": "farm_wheat_0_r2.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   604,
+   316
+  ]
+ },
+ "farm_wheat_0_r3": {
+  "anchor": [
+   298.39,
+   19.57
+  ],
+  "file": "farm_wheat_0_r3.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   654,
+   316
   ]
  },
  "farm_wheat_1": {
   "anchor": [
-   298.5,
+   298.55,
    89.79
   ],
   "file": "farm_wheat_1.webp",
@@ -1071,12 +1679,12 @@
    386
   ]
  },
- "farm_wheat_1_m": {
+ "farm_wheat_1_r1": {
   "anchor": [
-   298.55,
-   89.79
+   298.5,
+   19.53
   ],
-  "file": "farm_wheat_1_m.webp",
+  "file": "farm_wheat_1_r1.webp",
   "footprint": [
    3,
    3
@@ -1084,12 +1692,44 @@
   "res": 3,
   "size": [
    604,
-   386
+   316
+  ]
+ },
+ "farm_wheat_1_r2": {
+  "anchor": [
+   298.48,
+   19.1
+  ],
+  "file": "farm_wheat_1_r2.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   604,
+   316
+  ]
+ },
+ "farm_wheat_1_r3": {
+  "anchor": [
+   298.39,
+   19.58
+  ],
+  "file": "farm_wheat_1_r3.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   654,
+   316
   ]
  },
  "farm_wheat_2": {
   "anchor": [
-   298.48,
+   298.54,
    89.73
   ],
   "file": "farm_wheat_2.webp",
@@ -1103,12 +1743,12 @@
    386
   ]
  },
- "farm_wheat_2_m": {
+ "farm_wheat_2_r1": {
   "anchor": [
-   299.09,
-   89.73
+   298.48,
+   19.54
   ],
-  "file": "farm_wheat_2_m.webp",
+  "file": "farm_wheat_2_r1.webp",
   "footprint": [
    3,
    3
@@ -1116,7 +1756,39 @@
   "res": 3,
   "size": [
    604,
-   386
+   316
+  ]
+ },
+ "farm_wheat_2_r2": {
+  "anchor": [
+   299.01,
+   19.11
+  ],
+  "file": "farm_wheat_2_r2.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   604,
+   316
+  ]
+ },
+ "farm_wheat_2_r3": {
+  "anchor": [
+   298.39,
+   19.26
+  ],
+  "file": "farm_wheat_2_r3.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   654,
+   316
   ]
  },
  "farm_wheat_3": {
@@ -1135,12 +1807,28 @@
    386
   ]
  },
- "farm_wheat_3_m": {
+ "farm_wheat_3_r1": {
+  "anchor": [
+   298.24,
+   31.28
+  ],
+  "file": "farm_wheat_3_r1.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   606,
+   328
+  ]
+ },
+ "farm_wheat_3_r2": {
   "anchor": [
    298.28,
-   89.79
+   30.69
   ],
-  "file": "farm_wheat_3_m.webp",
+  "file": "farm_wheat_3_r2.webp",
   "footprint": [
    3,
    3
@@ -1148,7 +1836,23 @@
   "res": 3,
   "size": [
    604,
-   386
+   328
+  ]
+ },
+ "farm_wheat_3_r3": {
+  "anchor": [
+   298.39,
+   29.64
+  ],
+  "file": "farm_wheat_3_r3.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   654,
+   326
   ]
  },
  "farm_wheat_4": {
@@ -1167,12 +1871,28 @@
    386
   ]
  },
- "farm_wheat_4_m": {
+ "farm_wheat_4_r1": {
+  "anchor": [
+   298.02,
+   33.93
+  ],
+  "file": "farm_wheat_4_r1.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   608,
+   330
+  ]
+ },
+ "farm_wheat_4_r2": {
   "anchor": [
    298.75,
-   89.79
+   34.3
   ],
-  "file": "farm_wheat_4_m.webp",
+  "file": "farm_wheat_4_r2.webp",
   "footprint": [
    3,
    3
@@ -1180,7 +1900,23 @@
   "res": 3,
   "size": [
    606,
-   386
+   332
+  ]
+ },
+ "farm_wheat_4_r3": {
+  "anchor": [
+   298.39,
+   32.84
+  ],
+  "file": "farm_wheat_4_r3.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   654,
+   330
   ]
  },
  "farm_wheat_5": {
@@ -1199,12 +1935,12 @@
    386
   ]
  },
- "farm_wheat_5_m": {
+ "farm_wheat_5_r1": {
   "anchor": [
-   298.48,
-   89.79
+   298.46,
+   33.93
   ],
-  "file": "farm_wheat_5_m.webp",
+  "file": "farm_wheat_5_r1.webp",
   "footprint": [
    3,
    3
@@ -1212,7 +1948,39 @@
   "res": 3,
   "size": [
    604,
-   386
+   330
+  ]
+ },
+ "farm_wheat_5_r2": {
+  "anchor": [
+   298.54,
+   19.13
+  ],
+  "file": "farm_wheat_5_r2.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   604,
+   316
+  ]
+ },
+ "farm_wheat_5_r3": {
+  "anchor": [
+   298.39,
+   19.54
+  ],
+  "file": "farm_wheat_5_r3.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   654,
+   316
   ]
  },
  "fishing_wharf_nx": {

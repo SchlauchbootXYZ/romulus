@@ -7,7 +7,7 @@ var values: Array = []
 
 func _draw() -> void:
 	var r := Rect2(Vector2(40, 6), size - Vector2(48, 24))
-	draw_rect(r, Color(1.0, 0.98, 0.92))
+	draw_rect(r, Color(0.92, 0.86, 0.75))
 	var font := UITheme.body_font
 	var top := 100.0
 	for v in values:

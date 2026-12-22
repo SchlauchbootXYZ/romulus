@@ -1,6 +1,10 @@
 class_name WorldMap
 extends Control
-## Weltkarte des Mittelmeers: Handelsstädte, Routen, Angebote.
+## Weltkarte des Mittelmeers: Handelsstädte, Routen, Angebote. Mausrad zoomt, Ziehen verschiebt.
+## Die Schrift zeichnet das Spiel selbst, damit sie in jeder Vergrößerung scharf bleibt.
+
+const ZOOM_MAX := 5.0
+const AREA := Rect2(20, 84, 464, 104)      ## Abstand der Karte: links, oben, rechts, unten
 
 const HOME_COLOR := Color(0.75, 0.12, 0.1)
 
@@ -14,6 +18,12 @@ var _panel_body: VBoxContainer
 var _selected := ""
 var _hover := ""
 var _time := 0.0
+var _zoom := 1.0                 ## 1 = ganze Karte sichtbar
+var _center := Vector2(0.5, 0.5) ## Kartenpunkt in der Bildmitte (0..1)
+var _press := Vector2.INF
+var _panning := false
+var _plate := UITheme._box(Color(0.95, 0.89, 0.75, 0.95), Color(0.30, 0.18, 0.09, 0.9), 1, 4, 0.0)
+var _plate_dim := UITheme._box(Color(0.90, 0.83, 0.68, 0.80), Color(0.30, 0.18, 0.09, 0.5), 1, 4, 0.0)
 
 
 func setup(h: Hud) -> void:
@@ -23,17 +33,36 @@ func setup(h: Hud) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_proj = JSON.parse_string(FileAccess.get_file_as_string("res://assets/ui/world_map.json"))
-	_tex = load("res://assets/ui/world_map.jpg")
 	var bg := ColorRect.new()
 	bg.color = Color(0.20, 0.12, 0.08)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
+	var frame := Panel.new()
+	_place(frame, 10.0)
+	frame.add_theme_stylebox_override("panel", UITheme.frame_box())
+	add_child(frame)
 	_canvas = Control.new()
-	_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_place(_canvas, 0.0)
+	_canvas.clip_contents = true
 	_canvas.draw.connect(_draw_map)
 	_canvas.gui_input.connect(_on_canvas_input)
 	_canvas.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_canvas)
+	var tools := UITheme.hbox(6)
+	tools.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	tools.offset_left = AREA.position.x - 8
+	tools.offset_top = -72
+	tools.offset_bottom = -26
+	add_child(tools)
+	for t: Array in [["zoom_in", "Vergrößern", 1.4], ["zoom_out", "Verkleinern", 1.0 / 1.4]]:
+		var b := UITheme.icon_button(t[0], t[1], func(): zoom_by(t[2], _canvas.size * 0.5))
+		b.custom_minimum_size = Vector2(46, 46)
+		tools.add_child(b)
+	tools.add_child(UITheme.button("Ganze Karte", func(): _set_view(1.0, Vector2(0.5, 0.5))))
+	tools.add_child(UITheme.button("Meine Stadt", func(): _set_view(2.6, _map_uv(Defs.maps[city.map_id].world_pos))))
+	var hint := UITheme.label("Mausrad zoomt, Ziehen verschiebt die Karte", "Small")
+	hint.add_theme_color_override("font_color", UITheme.CREAM_DIM)
+	tools.add_child(hint)
 	# Kopf
 	var head := PanelContainer.new()
 	head.theme = UITheme.get_dark_theme()
@@ -68,6 +97,9 @@ func setup(h: Hud) -> void:
 
 func open() -> void:
 	visible = true
+	if _tex == null:
+		_tex = load("res://assets/ui/world_map.jpg")
+		_set_view.call_deferred(1.35, _map_uv(Defs.maps[city.map_id].world_pos))
 	if _selected == "":
 		for p in city.trade.routes:
 			_selected = p
@@ -86,20 +118,53 @@ func _process(delta: float) -> void:
 
 
 # ---------------------------------------------------------------- Projektion
+static func _place(c: Control, grow: float) -> void:
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	c.offset_left = AREA.position.x - grow
+	c.offset_top = AREA.position.y - grow
+	c.offset_right = -AREA.size.x + grow
+	c.offset_bottom = -AREA.size.y + grow
+
+
+## Lage der ganzen Karte auf der Zeichenfläche; ragt vergrößert über sie hinaus
 func _map_rect() -> Rect2:
-	var area := Rect2(Vector2(14, 78), _canvas.size - Vector2(14 + 444, 78 + 14))
-	var w: float = _proj.width
-	var h: float = _proj.height
-	var s := minf(area.size.x / w, area.size.y / h)
-	var size := Vector2(w, h) * s
-	return Rect2(area.position + (area.size - size) * 0.5, size)
+	var full := Vector2(_proj.width, _proj.height)
+	var size := full * minf(_canvas.size.x / full.x, _canvas.size.y / full.y) * _zoom
+	var pos := _canvas.size * 0.5 - _center * size
+	for i in 2:
+		if size[i] <= _canvas.size[i]:
+			pos[i] = (_canvas.size[i] - size[i]) * 0.5
+		else:
+			pos[i] = clampf(pos[i], _canvas.size[i] - size[i], 0.0)
+	return Rect2(pos, size)
+
+
+func _set_view(zoom: float, center: Vector2) -> void:
+	_zoom = clampf(zoom, 1.0, ZOOM_MAX)
+	_center = center
+	# auf den wirklich sichtbaren Mittelpunkt zurückführen, sonst hakt das Ziehen am Rand
+	var r := _map_rect()
+	_center = (_canvas.size * 0.5 - r.position) / r.size
+
+
+## Vergrößert um einen Punkt der Zeichenfläche, der dabei stehen bleibt.
+func zoom_by(factor: float, at: Vector2) -> void:
+	var r := _map_rect()
+	var uv := (at - r.position) / r.size
+	var z := clampf(_zoom * factor, 1.0, ZOOM_MAX)
+	var size := r.size * z / _zoom
+	_set_view(z, (_canvas.size * 0.5 - at) / size + uv)
+
+
+## Länge und Breite -> Kartenpunkt 0..1
+func _map_uv(lonlat: Array) -> Vector2:
+	return Vector2((float(lonlat[0]) - float(_proj.lon0)) * float(_proj.kx) / float(_proj.width),
+			(float(_proj.lat1) - float(lonlat[1])) * float(_proj.ky) / float(_proj.height))
 
 
 func _to_screen(lonlat: Array) -> Vector2:
 	var r := _map_rect()
-	var x: float = (float(lonlat[0]) - float(_proj.lon0)) * float(_proj.kx)
-	var y: float = (float(_proj.lat1) - float(lonlat[1])) * float(_proj.ky)
-	return r.position + Vector2(x, y) * (r.size.x / float(_proj.width))
+	return r.position + _map_uv(lonlat) * r.size
 
 
 func _home() -> Vector2:
@@ -109,18 +174,15 @@ func _home() -> Vector2:
 # ---------------------------------------------------------------- Zeichnen
 func _draw_map() -> void:
 	var r := _map_rect()
-	_canvas.draw_rect(r.grow(9), UITheme.BRONZE)
-	_canvas.draw_rect(r.grow(7), UITheme.GOLD)
-	_canvas.draw_rect(r.grow(3), UITheme.RED)
 	_canvas.draw_texture_rect(_tex, r, false)
+	_draw_regions(r.size.x / 2400.0)
 	var home := _home()
-	var font := UITheme.title_font
 	# Routen
 	for p: String in city.trade.routes:
 		var route: Dictionary = city.trade.routes[p]
 		var dst := _to_screen(Defs.trade_cities[p].pos)
 		var sea: bool = route.kind == "sea"
-		var col := Color(0.15, 0.25, 0.3, 0.55) if sea else Color(0.35, 0.22, 0.1, 0.55)
+		var col := Color(0.95, 0.95, 0.85, 0.65) if sea else Color(0.32, 0.17, 0.08, 0.75)
 		if route.open:
 			col = Color(0.95, 0.78, 0.3, 0.95)
 		if p == _selected or p == _hover:
@@ -133,36 +195,88 @@ func _draw_map() -> void:
 			var t := fmod(_time * 0.12 + float(p.hash() % 100) / 100.0, 1.0)
 			var i := int(t * (pts.size() - 1))
 			_canvas.draw_circle(pts[i], 4.0, Color(1, 0.95, 0.75))
-	# Städte
-	for p: String in Defs.trade_cities:
+	# Städte: Handelspartner zuerst, sie bekommen die besten Plätze für ihre Schilder
+	var taken: Array[Rect2] = []
+	var star_box := Rect2(home - Vector2(14, 14), Vector2(28, 28))
+	taken.append(star_box)
+	var ids := Defs.trade_cities.keys()
+	ids.sort_custom(func(a, b): return int(a == _selected) * 2 + int(city.trade.routes.has(a)) > int(b == _selected) * 2 + int(city.trade.routes.has(b)))
+	for p: String in ids:
+		var at := _to_screen(Defs.trade_cities[p].pos)
+		taken.append(Rect2(at - Vector2(8, 8), Vector2(16, 16)))
+	_label(Defs.maps[city.map_id].name, home, 16.0, 20, taken, HOME_COLOR, true, true)
+	for p: String in ids:
 		var info: Dictionary = Defs.trade_cities[p]
 		var pos := _to_screen(info.pos)
 		var partner := city.trade.routes.has(p)
 		var is_open: bool = partner and city.trade.routes[p].open
-		var rad := 7.0 if partner else 4.5
-		if p == _selected:
-			_canvas.draw_circle(pos, rad + 6.0, Color(1, 0.9, 0.5, 0.35))
-		_canvas.draw_circle(pos, rad + 1.5, Color(0.2, 0.12, 0.06))
-		_canvas.draw_circle(pos, rad, Color(0.95, 0.78, 0.3) if is_open else (Color(0.85, 0.8, 0.7) if partner else Color(0.55, 0.5, 0.45)))
-		var size := 17 if partner else 13
-		var tw := font.get_string_size(info.name, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-		var tp := pos + Vector2(-tw * 0.5, -rad - 6)
-		_canvas.draw_string_outline(font, tp, info.name, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 4, Color(0.95, 0.88, 0.72, 0.85))
-		_canvas.draw_string(font, tp, info.name, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0.2, 0.12, 0.06) if partner else Color(0.35, 0.28, 0.2))
+		var rad := 8.0 if partner else 5.5
+		if p == _selected or p == _hover:
+			_canvas.draw_circle(pos, rad + 7.0, Color(1, 0.9, 0.5, 0.45), true, -1.0, true)
+		_canvas.draw_circle(pos, rad + 2.0, Color(0.16, 0.09, 0.04), true, -1.0, true)
+		_canvas.draw_circle(pos, rad, Color(0.98, 0.80, 0.30) if is_open else (Color(0.96, 0.91, 0.80) if partner else Color(0.66, 0.60, 0.52)), true, -1.0, true)
+		_label(info.name, pos, rad + 4.0, 19 if partner else 16, taken, UITheme.ACCENT if p == _selected else UITheme.INK, partner or _zoom > 1.8, partner)
 	# eigene Kolonie
 	var star := PackedVector2Array()
 	for i in 10:
 		var a := -PI / 2 + i * PI / 5
-		var rr := 13.0 if i % 2 == 0 else 5.5
+		var rr := 15.0 if i % 2 == 0 else 6.5
 		star.append(home + Vector2(cos(a), sin(a)) * rr)
 	_canvas.draw_colored_polygon(star, HOME_COLOR)
 	star.append(star[0])
-	_canvas.draw_polyline(star, Color(1, 0.9, 0.6), 1.5, true)
-	var name: String = Defs.maps[city.map_id].name
-	var nw := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-	var np := home + Vector2(-nw - 18, 6)
-	_canvas.draw_string_outline(font, np, name, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color(0.95, 0.88, 0.72, 0.9))
-	_canvas.draw_string(font, np, name, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, HOME_COLOR)
+	_canvas.draw_polyline(star, Color(1, 0.9, 0.6), 2.0, true)
+
+
+## Ortsschild neben einem Punkt. Sucht einen freien Platz; ist keiner da, entfällt es, außer must ist gesetzt.
+func _label(text: String, at: Vector2, gap: float, size: int, taken: Array[Rect2], ink: Color, must: bool, strong: bool) -> void:
+	var font := UITheme.bold_font
+	size = roundi(size * lerpf(1.0, 1.25, (_zoom - 1.0) / (ZOOM_MAX - 1.0)))
+	var ts := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size)
+	var box := ts + Vector2(14, 2)
+	var best := Rect2()
+	var found := false
+	for o: Vector2 in [Vector2(-0.5, -1), Vector2(-0.5, 1), Vector2(1, -0.5), Vector2(-1, -0.5), Vector2(0.6, -1), Vector2(-1.6, -1), Vector2(0.6, 1), Vector2(-1.6, 1)]:
+		var p := at
+		if o.y == -0.5:
+			p += Vector2(gap if o.x > 0 else -gap - box.x, -box.y * 0.5)
+		else:
+			p += Vector2(-box.x * 0.5 if o.x == -0.5 else (2.0 if o.x > 0 else -box.x - 2.0), gap if o.y > 0 else -gap - box.y)
+		var r := Rect2(p, box)
+		if not found and best.size == Vector2.ZERO:
+			best = r
+		if taken.all(func(t: Rect2): return not t.intersects(r)):
+			best = r
+			found = true
+			break
+	if not found and not must:
+		return
+	taken.append(best)
+	_canvas.draw_style_box(_plate if strong else _plate_dim, best)
+	_canvas.draw_string(font, best.position + Vector2(7, 1 + font.get_ascent(size)), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, ink)
+
+
+## Länder- und Meeresnamen, gesperrt gesetzt und mit der Karte vergrößert
+func _draw_regions(scale: float) -> void:
+	var font := UITheme.title_font
+	for l: Array in _proj.labels:
+		var size := maxi(16, roundi(float(l[3]) * scale * 1.05))
+		var gap := float(l[5]) * scale
+		var sea: bool = l[4] == "sea"
+		var width := -gap
+		for ch: String in l[0]:
+			width += font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + gap
+		_canvas.draw_set_transform(_to_screen([l[1], l[2]]), deg_to_rad(float(l[6])))
+		var ink := Color(0.92, 0.97, 0.95, 0.92) if sea else Color(1.0, 0.96, 0.84, 0.96)
+		var halo := Color(0.04, 0.14, 0.20, 0.75) if sea else Color(0.20, 0.11, 0.04, 0.85)
+		for pass_ in 2:
+			var x := -width * 0.5
+			for ch: String in l[0]:
+				if pass_ == 0:
+					_canvas.draw_string_outline(font, Vector2(x, size * 0.35), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, maxi(3, size / 6), halo)
+				else:
+					_canvas.draw_string(font, Vector2(x, size * 0.35), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, ink)
+				x += font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + gap
+	_canvas.draw_set_transform(Vector2.ZERO)
 
 
 func _curve(a: Vector2, b: Vector2, bend: float) -> PackedVector2Array:
@@ -197,16 +311,35 @@ func _city_at(p: Vector2) -> String:
 
 func _on_canvas_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion:
+		if _press != Vector2.INF and (_panning or e.position.distance_to(_press) > 5.0):
+			_panning = true
+			_canvas.mouse_default_cursor_shape = Control.CURSOR_DRAG
+			_set_view(_zoom, _center - e.relative / _map_rect().size)
+			return
 		var h := _city_at(e.position)
 		if h != _hover:
 			_hover = h
 			_canvas.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if h != "" else Control.CURSOR_ARROW
-	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-		var c := _city_at(e.position)
-		if c != "":
-			_selected = c
-			_fill_panel()
-			Audio.play("click")
+	elif e is InputEventMouseButton:
+		if e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed:
+			zoom_by(1.18, e.position)
+		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed:
+			zoom_by(1.0 / 1.18, e.position)
+		elif e.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
+			if e.pressed:
+				_press = e.position
+				return
+			var clicked: bool = not _panning and e.button_index == MOUSE_BUTTON_LEFT
+			_press = Vector2.INF
+			_panning = false
+			_canvas.mouse_default_cursor_shape = Control.CURSOR_ARROW
+			var c := _city_at(e.position) if clicked else ""
+			if c != "":
+				_selected = c
+				_fill_panel()
+				Audio.play("click")
+	elif e is InputEventMagnifyGesture:
+		zoom_by(e.factor, e.position)
 
 
 # ---------------------------------------------------------------- Stadtinfo

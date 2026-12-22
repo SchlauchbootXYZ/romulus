@@ -142,6 +142,10 @@ Jedes Gebäude sammelt Brandrisiko und Verfall pro Monat. Bei 100 brennt es bzw.
 zur Ruine. Vigiles und Baumeister setzen die Werte beim Vorbeigehen zurück. Feuer greift auf
 Nachbarn über, Vigiles in der Nähe eilen zum Löschen.
 
+Jedes Trümmerfeld merkt sich, was dort stand. „Wieder aufbauen“ im Infofenster räumt alle Trümmer des Gebäudes und
+stellt es an alter Stelle mit gleicher Richtung und Bauform wieder her. Es kostet den normalen Baupreis und folgt den
+normalen Bauregeln. Häuser beginnen wieder als Bauplatz.
+
 ## Attraktivität
 
 Jedes Gebäude wirkt mit Wert und Reichweite auf die Umgebung (linear abfallend). Gärten, Statuen,
@@ -177,8 +181,13 @@ kein Handel, Import oder Export (mit Mindestvorrat).
 
 * Isometrie 2:1, Feld 64 × 32 px bei Zoom 1; Sprites vorgerendert (Blender/Cycles), Gebäude und
   Natur in drei- bis vierfacher, Figuren in vierfacher Auflösung („res“ im Manifest). Gebäude als WebP.
-* Gebäude gibt es in vier Richtungen (Farmen und einige Kleinbauten in zwei). Ohne Zutun wenden sie sich
+* Gebäude gibt es in vier Richtungen (einige Kleinbauten in zwei). Ohne Zutun wenden sie sich
   zur Straße; E und Q drehen vor dem Bauen oder das ausgewählte Gebäude. Die Richtung ist rein optisch.
+* Die ganze Ansicht dreht sich in Viertelschritten (`Defs.view_turn`). Die Simulation kennt nur Kartenkoordinaten;
+  `Defs.to_view` und `from_view` rechnen um, Gebäude zeigen dann das Bild der passenden Seite (`Building.shown_turn`).
+* Reichweite: Beim ausgewählten Gebäude färbt der Boden-Shader das Einzugsgebiet (`City.reach_of`). Blau zeigt die
+  Felder, die Walker auf dem Rundgang höchstens erreichen, Grün und Rot die Wirkung auf die Attraktivität.
+* Menschen sind mit 78 % ihrer Bildgröße gezeichnet (`PEOPLE_SCALE`), damit sie zu Türen und Stockwerken passen.
 * Wohnhäuser: sechs Bauformen je Stufe, vier je Villa, jeweils in allen Richtungen (`tools/art/houses.py`).
 * Der Straßenbelag reicht bis an die Gebäude, Ecken sind gerundet, Ränder ausgefranst. Um Häuser ist die Erde
   festgetreten, am Wegrand stehen Büsche, Blumen, Krüge und Kisten.
@@ -186,7 +195,12 @@ kein Handel, Import oder Export (mit Mindestvorrat).
   arbeiten vor der Werkstatt, Vorräte liegen als Stapel, Karren zeigen ihre Ware. Rein optisch, ohne Einfluss auf die Simulation.
 * Materialien (`tools/art/materials.py`) sind prozedural: abgeplatzter Putz über Ziegeln, Quader mit Fugen,
   geäderter Marmor, Bretter, Stroh, Schmutz in Ecken und am Boden. Dachziegel sind einzelne Geometrie.
-* Boden per Shader: weiche Übergänge, animiertes Wasser, lehmfarbenes Straßenpflaster, Feldwege mit Karrenspuren, Plätze mit Randband.
+* Boden: neun kachelbare Schichten von 2048 × 1024 px (Gras, Wiese, Waldboden, trockenes Gras, Sand, Fels, Erde, Flussbett,
+  Pflaster), in Blender aus echten Halmen, Steinen und Blättern gerendert (`tools/art/ground.py`). Der Shader mischt sie nach
+  Höhe, sodass Halme zwischen den Steinen stehen, und bricht die Wiederholung auf. Dazu kommen animiertes Wasser,
+  Feldwege mit Karrenspuren und Plätze mit Randband.
+* Weltkarte: 6000 × 2856 px aus Natural Earth und echten Höhendaten (`tools/art/world_map.py`). Namen zeichnet das Spiel
+  selbst, damit sie in jeder Zoomstufe scharf bleiben.
 * Oberfläche: Tafeln aus Marmor mit Bronzeleiste, Kopfleiste in pompejanischem Rot, Mäanderbänder; Texturen und
   SVG-Symbole erzeugt `tools/art/ui.py`, das Aussehen bündelt `src/ui/ui_theme.gd`.
 * Baumenü: Was der Stadtrang noch nicht erlaubt, erscheint ausgegraut mit dem nötigen Rang.

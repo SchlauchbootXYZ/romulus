@@ -288,7 +288,7 @@ func rotate_building(b: Building, step := 1) -> void:
 
 ## Wendet ein nicht von Hand gedrehtes Gebäude zur Straße, solange es noch nicht an einer steht.
 func _face_road(b: Building) -> void:
-	if b.rot_fixed or b.kind == "decoration" or _front_has_road(b.x, b.y, b.size, b.rot):
+	if b.rot_fixed or b.kind == "decoration" or b.type.begins_with("farm_") or _front_has_road(b.x, b.y, b.size, b.rot):
 		return
 	var r := auto_rot(b.type, b.x, b.y)
 	if r != b.rot:
@@ -301,7 +301,7 @@ func _face_road(b: Building) -> void:
 ## bei denen die Vorderseite sichtbar bleibt.
 func auto_rot(type: String, x: int, y: int) -> int:
 	var def := Defs.building(type)
-	if Building.turns(type) < 4 or def.kind == "decoration":
+	if Building.turns(type) < 4 or def.kind == "decoration" or type.begins_with("farm_"):
 		return 0
 	var even := (x + y) % 2 == 0
 	var options := [0, 1] if even else [1, 0]
@@ -347,6 +347,8 @@ func remove_building(b: Building, make_ruin := false) -> void:
 	_labor_dirty = true
 	building_removed.emit(b)
 	if make_ruin:
+		var site := {"type": b.type, "x": b.x, "y": b.y, "size": b.size, "rot": b.rot, "rot_fixed": b.rot_fixed,
+				"variant": b.variant, "side": b.side, "accept": b.accept.duplicate()}
 		for ty in range(b.y, b.y + b.size):
 			for tx in range(b.x, b.x + b.size):
 				if map.is_water(tx, ty):
@@ -354,10 +356,87 @@ func remove_building(b: Building, make_ruin := false) -> void:
 				var r := Building.new()
 				r.setup(next_id, "ruin", tx, ty)
 				r.ruin_of = b.type
+				r.site = site.duplicate(true)
 				next_id += 1
 				map.occupant[map.idx(tx, ty)] = r.id
 				buildings[r.id] = r
 				building_added.emit(r)
+
+
+## Grundstück, zu dem eine Ruine gehört. Ältere Spielstände kennen es nicht, dort wird es aus den
+## umliegenden Trümmern erschlossen.
+func ruin_site(r: Building) -> Dictionary:
+	if r.kind != "ruin" or not Defs.buildings.has(r.ruin_of):
+		return {}
+	if not r.site.is_empty():
+		return r.site
+	var s := int(Defs.building(r.ruin_of).size)
+	for oy in range(r.y - s + 1, r.y + 1):
+		for ox in range(r.x - s + 1, r.x + 1):
+			var whole := true
+			for ty in range(oy, oy + s):
+				for tx in range(ox, ox + s):
+					var o := building_at(tx, ty) if map.in_bounds(tx, ty) else null
+					if o == null or o.kind != "ruin" or o.ruin_of != r.ruin_of or not o.site.is_empty():
+						whole = false
+			if whole:
+				return {"type": r.ruin_of, "x": ox, "y": oy, "size": s}
+	return {}
+
+
+## Alle Trümmerfelder, die zum selben Gebäude gehören wie r
+func ruin_parts(r: Building) -> Array:
+	var site := ruin_site(r)
+	if site.is_empty():
+		return [r]
+	var out := []
+	for ty in range(int(site.y), int(site.y) + int(site.size)):
+		for tx in range(int(site.x), int(site.x) + int(site.size)):
+			var o := building_at(tx, ty) if map.in_bounds(tx, ty) else null
+			if o and o.kind == "ruin" and (o == r or _same_site(ruin_site(o), site)):
+				out.append(o)
+	return out
+
+
+func _same_site(a: Dictionary, b: Dictionary) -> bool:
+	return not a.is_empty() and a.type == b.type and int(a.x) == int(b.x) and int(a.y) == int(b.y)
+
+
+## Lässt sich das eingestürzte Gebäude an alter Stelle wieder aufbauen? Es gelten die normalen Bauregeln.
+func can_rebuild(r: Building) -> Dictionary:
+	var site := ruin_site(r)
+	if site.is_empty():
+		return {"ok": false, "reason": "Von dem Gebäude ist nichts mehr zu erkennen"}
+	var parts := ruin_parts(r)
+	for p: Building in parts:
+		map.occupant[map.idx(p.x, p.y)] = 0
+	var check := can_place(site.type, int(site.x), int(site.y))
+	for p: Building in parts:
+		map.occupant[map.idx(p.x, p.y)] = p.id
+	return check
+
+
+## Räumt die Trümmer und stellt das Gebäude so wieder her, wie es vorher stand.
+func rebuild_ruin(r: Building) -> Building:
+	if not can_rebuild(r).ok:
+		return null
+	var site := ruin_site(r)
+	clear_ruin(r)
+	var b := place(site.type, int(site.x), int(site.y))
+	if b and site.has("rot"):
+		b.rot = int(site.rot)
+		b.rot_fixed = bool(site.rot_fixed)
+		b.variant = int(site.variant)
+		b.side = site.side
+		if not (site.accept as Dictionary).is_empty():
+			b.accept = site.accept
+		building_updated.emit(b)
+	return b
+
+
+func clear_ruin(r: Building) -> void:
+	for p: Building in ruin_parts(r):
+		remove_building(p)
 
 
 ## Straße bauen. Auf Wasser entsteht eine Brücke.
@@ -985,6 +1064,62 @@ func apply_service(service: String, t: Vector2i, w: Walker) -> void:
 				_:
 					if b.is_house():
 						b.services[service] = Defs.SERVICE_DURATION
+
+
+## Einzugsgebiet eines Gebäudes. kind: "service" (Felder, die seine Leute auf dem Rundgang erreichen können),
+## "good" oder "bad" (Wirkung auf die Attraktivität) oder "" (keine Reichweite).
+## field: Stärke je Feld, 0 = außerhalb, 255 = volle Wirkung; bei Diensten 255 = begangene Straße.
+func reach_of(b: Building) -> Dictionary:
+	var n := map.size
+	var field := PackedByteArray()
+	if b.def.get("service", "") != "" or b.kind == "market":
+		if not has_access(b):
+			return {"kind": "", "field": field}
+		field.resize(n * n)
+		var open: Array[Vector2i] = [b.access]
+		field[map.idx(b.access.x, b.access.y)] = 255
+		for step_ in Defs.ROAM_DISTANCE:
+			var next: Array[Vector2i] = []
+			for t in open:
+				for d: Vector2i in Walker.DIRS:
+					var q := t + d
+					if map.in_bounds(q.x, q.y) and map.has_road(q.x, q.y) and field[map.idx(q.x, q.y)] == 0:
+						field[map.idx(q.x, q.y)] = 255
+						next.append(q)
+			open = next
+		var r := Defs.SERVICE_RADIUS
+		for i in n * n:
+			if field[i] != 255:
+				continue
+			for ty in range(maxi(0, i / n - r), mini(n, i / n + r + 1)):
+				for tx in range(maxi(0, i % n - r), mini(n, i % n + r + 1)):
+					if field[ty * n + tx] == 0:
+						field[ty * n + tx] = 130
+		return {"kind": "service", "field": field}
+	var d: Array = b.def.get("desirability", [0, 0])
+	var value := int(d[0])
+	var reach := int(d[1])
+	if b.is_house() or value == 0 or reach <= 0:
+		return {"kind": "", "field": field}
+	field.resize(n * n)
+	for ty in range(maxi(0, b.y - reach), mini(n, b.y + b.size + reach)):
+		for tx in range(maxi(0, b.x - reach), mini(n, b.x + b.size + reach)):
+			var dist := maxi(maxi(maxi(b.x - tx, tx - (b.x + b.size - 1)), maxi(b.y - ty, ty - (b.y + b.size - 1))), 0)
+			field[ty * n + tx] = int(255.0 * float(reach - dist + 1) / float(reach + 1))
+	return {"kind": "good" if value > 0 else "bad", "field": field}
+
+
+## Gebäude, denen der Dienst von b in seinem Einzugsgebiet nützt
+func buildings_in_reach(b: Building, field: PackedByteArray) -> Array:
+	var all: bool = b.def.get("service", "") in ["fire", "repair"]
+	return buildings.values().filter(func(o: Building) -> bool:
+		if o == b or o.kind in ["decoration", "ruin"] or not (all or o.is_house()):
+			return false
+		for ty in range(o.y, o.y + o.size):
+			for tx in range(o.x, o.x + o.size):
+				if field[map.idx(tx, ty)] != 0:
+					return true
+		return false)
 
 
 # ================================================================ Monatsende

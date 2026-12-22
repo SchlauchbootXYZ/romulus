@@ -22,8 +22,11 @@ freies Spiel ohne Kampagne, für Linux (macOS folgt später).
   56 Gebäude und Anlagen, 15 Waren.
 - **Sechs Gottheiten** (Jupiter, Ceres, Neptun, Venus, Merkur, Vulcanus) mit Gunst, Segen, Zorn
   und Festen.
-- **Risiken**: Brände mit Funkenflug und baufällige Gebäude, die einstürzen.
-- **Weltkarte** des Mittelmeers mit 13 Handelsstädten von Gades bis Antiochia. Karawanen kommen
+- **Risiken**: Brände mit Funkenflug und baufällige Gebäude, die einstürzen. Eine Ruine lässt sich anklicken und
+  mit einem Knopfdruck wieder aufbauen.
+- **Drehbare Ansicht**: Die ganze Stadt lässt sich in vier Richtungen betrachten.
+- **Reichweite auf einen Blick**: Ein Klick auf ein Gebäude färbt sein Einzugsgebiet auf der Karte ein.
+- **Zoombare Weltkarte** des Mittelmeers mit 13 Handelsstädten von Gades bis Antiochia. Karawanen kommen
   über die Via, Schiffe legen an deinem Hafen an.
 - **Berater** für Arbeit, Finanzen, Bevölkerung, Versorgung, Götter und Handel. **Overlays** für
   Attraktivität, Wasser, Nahrung, Religion, Gesundheit, Bildung, Unterhaltung, Steuern,
@@ -78,10 +81,11 @@ Spielstände und Einstellungen liegen unter `~/.local/share/godot/app_userdata/R
 | Leertaste / P | Pause |
 | + / − | Tempo (×1 bis ×8) |
 | R / F | Straße / Feldweg bauen |
-| E / Q | Gebäude vor dem Bauen oder ausgewähltes Gebäude drehen |
+| Bild ab / Bild auf | Ansicht der Stadt drehen (auch über die Knöpfe an der Übersichtskarte) |
+| E / Q | Gebäude vor dem Bauen oder ausgewähltes Gebäude drehen, sonst die Ansicht |
 | Entf / X | Abriss |
 | Tab | nächstes Overlay |
-| M | Weltkarte |
+| M | Weltkarte (Mausrad zoomt, Ziehen verschiebt) |
 | G | Raster ein/aus |
 | F5 / F9 | Schnellspeichern / Schnellladen |
 | Esc | Fenster schließen, sonst Spielmenü |
@@ -97,7 +101,8 @@ Spielstände und Einstellungen liegen unter `~/.local/share/godot/app_userdata/R
 6. Überschüsse über die **Weltkarte** verkaufen und fehlende Waren einführen.
 
 Die Berater (Schaltfläche rechts unten oder die Werte in der oberen Leiste) zeigen jederzeit, woran es fehlt. Ein Klick auf
-ein Haus verrät, was es für die nächste Stufe braucht.
+ein Haus verrät, was es für die nächste Stufe braucht. Ein Klick auf einen Brunnen, Tempel oder Markt zeigt in Blau,
+welche Straßen und Häuser er versorgt.
 
 ## Entwicklung
 
@@ -122,7 +127,7 @@ die Vorlagen für Linux statt des gesamten Archivs (1,3 GB); mit `--macos` kommt
 | `src/ui` | Menüs, HUD, Infofenster, Berater, Weltkarte |
 | `src/autoload` | Spieldaten, Einstellungen, Sprites, Audio, Spielzustand |
 | `data` | Spielwerte als JSON (Gebäude, Waren, Häuser, Ränge, Götter, Handel, Karten) |
-| `tools/art` | Blender- und Python-Pipeline für Gebäude, Figuren, Natur, Oberfläche (`ui.py`), Symbole und Weltkarte |
+| `tools/art` | Blender- und Python-Pipeline für Gebäude, Figuren, Natur, Boden (`ground.py`), Oberfläche (`ui.py`), Symbole und Weltkarte |
 | `tools/audio` | Synthese der Musik und Klangeffekte |
 | `tests` | Simulationstests (Wachstum, Speichern/Laden, Feuer, Handel, Götter …) |
 | `docs/DESIGN.md` | Design-Dokument mit allen Regeln und Werten |
@@ -138,7 +143,9 @@ tools/shot.sh bild.png --scene=game --map=tiber --demo=4 --rich --months=18 --fo
 - Schriften: [Cinzel](https://github.com/NDISCOVER/Cinzel-Font) und
   [Alegreya Sans](https://github.com/huertatipografica/Alegreya-Sans), SIL Open Font License
   (siehe `assets/fonts`).
-- Küstenlinien und Flüsse der Weltkarte: [Natural Earth](https://www.naturalearthdata.com/),
+- Küstenlinien und Flüsse der Weltkarte: [Natural Earth](https://www.naturalearthdata.com/) (1:10 Mio.),
   gemeinfrei.
+- Höhendaten der Weltkarte: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen/Tilezen) mit Daten aus
+  SRTM und GMTED2010 (U.S. Geological Survey) sowie ETOPO1 (NOAA).
 - Alle übrigen Grafiken, die Musik und die Klänge sind mit den Werkzeugen in diesem Repository
   eigens erzeugt.

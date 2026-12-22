@@ -213,6 +213,45 @@ func test_fire_creates_ruins() -> void:
 		check(c.demolish(x, y) >= 0 and c.building_at(x, y) == null, "Ruine räumbar")
 
 
+func test_rebuild_ruin() -> void:
+	var c := City.create("tiber")
+	DemoBuilder.build(c, 2)
+	c.treasury = 5000
+	var b: Building = c.buildings_of_kind("house")[0]
+	c.rotate_building(b)
+	var was := [b.type, b.x, b.y, b.rot, b.variant]
+	c.remove_building(b, true)
+	var last := Vector2i(b.x + b.size - 1, b.y + b.size - 1)
+	# Speichern und Laden darf das Grundstück nicht vergessen
+	c = City.from_dict(JSON.parse_string(JSON.stringify(c.to_dict())))
+	var r := c.building_at(last.x, last.y)
+	check(r.kind == "ruin" and c.ruin_parts(r).size() == b.size * b.size, "Ruine kennt ihr ganzes Grundstück")
+	c.treasury = 0
+	check(not c.can_rebuild(r).ok and c.rebuild_ruin(r) == null and c.building_at(b.x, b.y).kind == "ruin", "Ohne Geld kein Wiederaufbau")
+	c.treasury = 5000
+	var n := c.rebuild_ruin(r)
+	check(n != null and [n.type, n.x, n.y, n.rot, n.variant] == was, "Gebäude steht wieder wie zuvor")
+	check(c.treasury == 5000 - int(b.def.cost), "Wiederaufbau kostet den Baupreis")
+	check(c.buildings.values().all(func(o): return o.kind != "ruin"), "Trümmer sind geräumt")
+	# Älterer Spielstand ohne gemerktes Grundstück
+	c.remove_building(n, true)
+	for o: Building in c.buildings_of_kind("ruin"):
+		o.site = {}
+	n = c.rebuild_ruin(c.building_at(last.x, last.y))
+	check(n != null and n.x == was[1] and n.y == was[2], "Ruine aus altem Spielstand aufgebaut")
+	# Uferbauten behalten ihre Wasserseite
+	for w: Building in c.buildings.values():
+		if w.side != "":
+			var side := w.side
+			var at := Vector2i(w.x, w.y)
+			c.remove_building(w, true)
+			for p: Building in c.buildings_of_kind("ruin"):
+				n = c.rebuild_ruin(p)
+				break
+			check(n != null and Vector2i(n.x, n.y) == at and n.side == side, "Uferbau wieder aufgebaut")
+			break
+
+
 func test_trade_route() -> void:
 	var c := City.create("tiber")
 	DemoBuilder.build(c, 3)
@@ -278,6 +317,37 @@ func test_parks() -> void:
 	c._update_desirability()
 	check(c.map.desirability[c.map.idx(spot.x + 1, spot.y + 1)] > before, "Bäume verschönern die Umgebung")
 	check(c.demolish(spot.x, spot.y) >= 0 and c.building_at(spot.x, spot.y) == null, "Baum wieder entfernt")
+
+
+func test_reach() -> void:
+	var c := City.create("tiber")
+	c.treasury = 50000
+	var spot := _free_spot(c, 7)
+	for i in 7:
+		c.place_road(spot.x + i, spot.y + 1)
+	var well := c.place("well", spot.x, spot.y, true)
+	var house := c.place("house", spot.x + 4, spot.y + 2, true)
+	c._recompute_roads()
+	var r := c.reach_of(well)
+	check(r.kind == "service" and r.field[c.map.idx(spot.x + 3, spot.y + 1)] == 255, "Einzugsgebiet folgt der Straße")
+	check(r.field[c.map.idx(spot.x + 3, spot.y + 3)] > 0 and r.field[c.map.idx(spot.x + 3, spot.y + 4)] == 0, "Zwei Felder neben der Straße gehören dazu")
+	check(house in c.buildings_in_reach(well, r.field), "Haus im Einzugsgebiet erkannt")
+	check(c.reach_of(house).kind == "", "Wohnhäuser haben keine Reichweite")
+	var oak := c.place("plant_oak", spot.x + 1, spot.y + 5, true)
+	check(c.reach_of(oak).kind == "good", "Baum verschönert seine Umgebung")
+
+
+func test_view_turn() -> void:
+	Defs.view_size = 128.0
+	for k in 4:
+		Defs.view_turn = k
+		var t := Vector2(13.25, 90.5)
+		check(Defs.from_view(Defs.to_view(t)).is_equal_approx(t), "Ansicht %d umkehrbar" % k)
+		check(Defs.screen_to_tile(Defs.tile_to_screen(t)).is_equal_approx(t), "Mausposition in Ansicht %d" % k)
+		# Vorderseite des Gebäudes und gezeigtes Bild müssen zusammenpassen
+		var front := Defs.to_view(Vector2(Defs.FRONTS[0])) - Defs.to_view(Vector2.ZERO)
+		check(Vector2i(front.round()) == Defs.FRONTS[k], "Gebäudeseite in Ansicht %d" % k)
+	Defs.view_turn = 0
 
 
 ## Jedes Gebäude hat in jeder Richtung ein Bild.
