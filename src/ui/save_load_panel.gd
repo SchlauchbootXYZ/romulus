@@ -26,7 +26,7 @@ func _ready() -> void:
 		_list.add_item("%s   ·   %s, %s, %s Einwohner   ·   gespeichert %s" % [s.name, s.map, s.date, UITheme.money(int(s.population)), str(s.saved).replace("T", " ").substr(0, 16)])
 	if _saves.is_empty():
 		_list.add_item("Noch keine Spielstände vorhanden.")
-		_list.set_item_disabled(0, true)
+		_list.set_item_selectable(0, false)
 	var h := UITheme.hbox(8)
 	add_child(h)
 	if saving:

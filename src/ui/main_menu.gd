@@ -20,7 +20,7 @@ func _ready() -> void:
 	layer.layer = 5
 	add_child(layer)
 	var ui := Control.new()
-	ui.theme = UITheme.get_theme()
+	ui.theme = UITheme.get_dark_theme()
 	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(ui)
 	var rescale := func():
@@ -96,7 +96,7 @@ func _process(delta: float) -> void:
 func _gradient_tex() -> Texture2D:
 	var g := Gradient.new()
 	g.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
-	g.colors = PackedColorArray([Color(0.06, 0.04, 0.03, 0.92), Color(0.06, 0.04, 0.03, 0.75), Color(0.06, 0.04, 0.03, 0.0)])
+	g.colors = PackedColorArray([Color(0.17, 0.05, 0.04, 0.94), Color(0.15, 0.05, 0.04, 0.72), Color(0.12, 0.05, 0.04, 0.0)])
 	var t := GradientTexture2D.new()
 	t.gradient = g
 	t.fill_from = Vector2(0, 0)
@@ -116,15 +116,20 @@ func _clear() -> void:
 func _title_page() -> void:
 	_clear()
 	var title := UITheme.label("ROMULUS", "Title", 86)
+	title.add_theme_color_override("font_color", UITheme.GOLD_LIGHT)
 	title.add_theme_color_override("font_outline_color", Color(0.1, 0.05, 0.02))
 	title.add_theme_constant_override("outline_size", 10)
 	_content.add_child(title)
 	var sub := UITheme.label("Gründe eine Stadt am Rande des Imperiums", "", 24)
 	sub.add_theme_font_override("font", UITheme.italic_font)
-	sub.add_theme_color_override("font_color", UITheme.INK)
+	sub.add_theme_color_override("font_color", UITheme.CREAM)
 	_content.add_child(sub)
+	var band := UITheme.meander(false, 20)
+	band.custom_minimum_size.x = 480
+	band.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_content.add_child(band)
 	var sp := Control.new()
-	sp.custom_minimum_size.y = 40
+	sp.custom_minimum_size.y = 24
 	_content.add_child(sp)
 	var items := [["Neue Stadt gründen", _maps_page], ["Spiel laden", _load_page],
 			["Einstellungen", _settings_page], ["Beenden", func(): get_tree().quit()]]
@@ -141,6 +146,7 @@ func _title_page() -> void:
 func _boxed(page: Control) -> void:
 	_clear()
 	var p := PanelContainer.new()
+	p.theme = UITheme.get_theme()
 	p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	p.add_child(page)
 	_content.add_child(p)
@@ -178,16 +184,18 @@ func _maps_page() -> void:
 func _map_card(id: String) -> Control:
 	var def: Dictionary = Defs.maps[id]
 	var b := Button.new()
+	b.theme = UITheme.get_theme()
+	b.theme_type_variation = "Card"
 	b.toggle_mode = true
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(330, 410)
+	b.custom_minimum_size = Vector2(345, 450)
 	b.pressed.connect(_select_map.bind(id))
 	var v := UITheme.vbox(8)
 	v.set_anchors_preset(Control.PRESET_FULL_RECT)
-	v.offset_left = 14
-	v.offset_top = 12
-	v.offset_right = -14
-	v.offset_bottom = -12
+	v.offset_left = 24
+	v.offset_top = 24
+	v.offset_right = -24
+	v.offset_bottom = -20
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(v)
 	var prev := MapPreview.new()

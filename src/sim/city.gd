@@ -235,7 +235,8 @@ func _shore_side(x: int, y: int, s: int) -> String:
 	return ""
 
 
-func place(type: String, x: int, y: int, free := false) -> Building:
+## rot: Ausrichtung 0..3 oder -1 für „zur Straße hin“
+func place(type: String, x: int, y: int, free := false, rot := -1) -> Building:
 	var check := can_place(type, x, y, free)
 	if not check.ok:
 		return null
@@ -243,7 +244,12 @@ func place(type: String, x: int, y: int, free := false) -> Building:
 	b.setup(next_id, type, x, y)
 	next_id += 1
 	b.side = check.get("side", "")
-	b.variant = rng.randi_range(0, 1)
+	b.variant = rng.randi_range(0, 11)
+	if b.is_house():
+		_vary_from_neighbours(b)
+	if rot >= 0:
+		b.rot = rot % Building.turns(type)
+		b.rot_fixed = true
 	if b.def.get("requires", "") == "fertile":
 		b.fertility_factor = clampf(_avg_fertility(x, y, b.size) / 170.0, 0.45, 1.25)
 	_occupy(b)
@@ -255,6 +261,69 @@ func place(type: String, x: int, y: int, free := false) -> Building:
 	_labor_dirty = true
 	building_added.emit(b)
 	return b
+
+
+## Nebeneinander stehende Häuser sollen nicht denselben Grundriss haben.
+func _vary_from_neighbours(b: Building) -> void:
+	var skins: int = Defs.HOUSE_SKINS["pleb" if b.house_type() == "pleb" else "villa"]
+	var used := {}
+	for ty in range(b.y - 2, b.y + b.size + 2):
+		for tx in range(b.x - 2, b.x + b.size + 2):
+			var o := building_at(tx, ty) if map.in_bounds(tx, ty) else null
+			if o and o.type == b.type:
+				used[o.variant % skins] = true
+	if used.size() < skins:
+		while used.has(b.variant % skins):
+			b.variant += 1
+
+
+func rotate_building(b: Building, step := 1) -> void:
+	var n := Building.turns(b.type)
+	if n <= 1:
+		return
+	b.rot = posmod(b.rot + step, n)
+	b.rot_fixed = true
+	building_updated.emit(b)
+
+
+## Wendet ein nicht von Hand gedrehtes Gebäude zur Straße, solange es noch nicht an einer steht.
+func _face_road(b: Building) -> void:
+	if b.rot_fixed or b.kind == "decoration" or _front_has_road(b.x, b.y, b.size, b.rot):
+		return
+	var r := auto_rot(b.type, b.x, b.y)
+	if r != b.rot:
+		b.rot = r
+		if buildings.has(b.id):
+			building_updated.emit(b)
+
+
+## Ausrichtung zur Straße. Wohnhäuser nutzen alle vier Seiten, andere Gebäude nur die beiden,
+## bei denen die Vorderseite sichtbar bleibt.
+func auto_rot(type: String, x: int, y: int) -> int:
+	var def := Defs.building(type)
+	if Building.turns(type) < 4 or def.kind == "decoration":
+		return 0
+	var even := (x + y) % 2 == 0
+	var options := [0, 1] if even else [1, 0]
+	if def.kind == "house":
+		options += [2, 3] if even else [3, 2]
+	for r: int in options:
+		if _front_has_road(x, y, int(def.size), r):
+			return r
+	return 0
+
+
+func _front_has_road(x: int, y: int, size: int, r: int) -> bool:
+	var f: Vector2i = Defs.FRONTS[r]
+	for i in size:
+		var t := Vector2i(x, y)
+		if f.x != 0:
+			t += Vector2i(size if f.x > 0 else -1, i)
+		else:
+			t += Vector2i(i, size if f.y > 0 else -1)
+		if map.has_road(t.x, t.y):
+			return true
+	return false
 
 
 func _occupy(b: Building) -> void:
@@ -461,6 +530,7 @@ func _update_access(b: Building) -> void:
 		if best.x >= 0:
 			break
 	b.access = best
+	_face_road(b)
 
 
 func has_access(b: Building) -> bool:
@@ -536,7 +606,7 @@ func _produce(b: Building) -> void:
 			walker_ai.request_input(b)
 			if b.progress <= 0.0:
 				return
-	var before := int(b.progress / 20.0)
+	var before := b.farm_stage()
 	b.progress += 10.0 * 100.0 / float(b.def.cycle) * b.efficiency() * _production_bonus(b)
 	if b.progress >= 100.0:
 		b.progress = 0.0
@@ -545,7 +615,7 @@ func _produce(b: Building) -> void:
 			b.stock[input] = maxi(0, int(b.stock.get(input, 0)) - int(b.def.batch))
 		b.stock[good] = int(b.stock.get(good, 0)) + int(b.def.batch)
 		walker_ai.dispatch_cart(b)
-	if b.type.begins_with("farm_") and int(b.progress / 20.0) != before:
+	if b.type.begins_with("farm_") and b.farm_stage() != before:
 		building_updated.emit(b)
 	elif b.progress == 0.0:
 		building_updated.emit(b)

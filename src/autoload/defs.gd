@@ -5,6 +5,7 @@ const TILE_W := 64.0
 const TILE_H := 32.0
 const HALF_W := 32.0
 const HALF_H := 16.0
+const TILE_Z := 39.2                  # Bildhöhe eines Feldes senkrecht nach oben
 
 const TICKS_PER_SECOND := 10.0
 const TICKS_PER_MONTH := 240
@@ -27,12 +28,23 @@ const LABOR_NAMES := {
 }
 
 const BUILD_CATEGORIES := ["housing", "roads", "food", "industry", "storage", "water_health",
-		"religion", "culture", "admin", "decoration"]
+		"religion", "culture", "admin", "parks", "decoration"]
 const BUILD_CATEGORY_NAMES := {
 	"housing": "Wohnen", "roads": "Wege & Plätze", "food": "Nahrung", "industry": "Industrie",
 	"storage": "Lager & Handel", "water_health": "Wasser & Gesundheit", "religion": "Religion",
-	"culture": "Bildung & Kultur", "admin": "Verwaltung & Schutz", "decoration": "Schmuck",
+	"culture": "Bildung & Kultur", "admin": "Verwaltung & Schutz", "parks": "Gärten & Parks",
+	"decoration": "Denkmäler",
 }
+
+## Grünanlagen, die in zwei Spielarten gezeichnet werden (Sprite-Schlüssel mit Endung _0 und _1)
+const VARIED_SPRITES := ["garden", "flowerbed", "hedge", "plant_oak", "plant_pine", "plant_cypress",
+		"plant_olive", "plant_almond", "plant_palm"]
+## Grundrisse je Ausbaustufe (Sprite house_<Art>_<Stufe>_<Grundriss>)
+const HOUSE_SKINS := {"pleb": 6, "villa": 4}
+## Ausrichtung eines Gebäudes 0..3: Richtung, in die seine Vorderseite zeigt
+const FRONTS := [Vector2i(0, 1), Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0)]
+## Ab diesem Fortschritt (0..100) zeigt ein Feld die nächste Wuchsstufe; die letzte ist die Ernte.
+const FARM_STAGES := [8.0, 26.0, 46.0, 66.0, 84.0]
 
 const SERVICE_NAMES := {
 	"water": "Wasser", "religion": "Religion", "health": "Medicus", "baths": "Thermen",

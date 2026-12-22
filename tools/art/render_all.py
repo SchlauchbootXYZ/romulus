@@ -3,7 +3,7 @@
 
 Aufruf (mit Blender als Python-Modul, `pip install bpy`):
     python tools/art/render_all.py              # alles
-    python tools/art/render_all.py tree_        # nur Schlüssel mit diesem Präfix
+    python tools/art/render_all.py tree_ farm_  # nur Schlüssel mit diesen Präfixen
 """
 import os
 import sys
@@ -17,7 +17,7 @@ OUT = os.path.normpath(os.path.join(HERE, "..", "..", "assets", "sprites")) + "/
 
 
 def main():
-    only = sys.argv[1] if len(sys.argv) > 1 else None
+    only = tuple(sys.argv[1:]) or None
     os.makedirs(OUT, exist_ok=True)
     lib.init()
     manifest = lib.Manifest(OUT + "manifest.json")

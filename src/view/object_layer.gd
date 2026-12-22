@@ -17,8 +17,11 @@ var _buildings: Dictionary = {}    ## id -> Array[Sprite2D]
 var _statics: Dictionary = {}      ## Feldindex -> Sprite2D
 var _walkers: Dictionary = {}      ## id -> Sprite2D
 var _fires: Dictionary = {}        ## id -> Node2D
+var _work: Dictionary = {}         ## id -> {sig, nodes, actors} (Arbeiter, Stapel, Rauch)
+var _work_timer := 0.0
 var _fire_tex: Texture2D
 var _smoke_tex: Texture2D
+var _smoke_tex_light: Texture2D
 
 
 func setup(c: City) -> void:
@@ -26,6 +29,7 @@ func setup(c: City) -> void:
 	y_sort_enabled = true
 	_fire_tex = _make_soft_dot(Color(1.0, 0.75, 0.3))
 	_smoke_tex = _make_soft_dot(Color(0.35, 0.33, 0.32))
+	_smoke_tex_light = _make_soft_dot(Color.WHITE)
 	var n := city.map.size
 	for i in n * n:
 		_refresh_static(i % n, i / n)
@@ -40,13 +44,20 @@ func setup(c: City) -> void:
 # ================================================================ Gebäude
 func _on_added(b: Building) -> void:
 	_add_building(b)
-	for ty in range(b.y, b.y + b.size):
-		for tx in range(b.x, b.x + b.size):
-			_refresh_static(tx, ty)
+	_refresh_around(b.rect())
 
 
 func _on_removed(b: Building) -> void:
 	_remove_building(b.id)
+	_refresh_around(b.rect())
+
+
+func _refresh_around(r: Rect2i) -> void:
+	r = r.grow(1)
+	for ty in range(r.position.y, r.end.y):
+		for tx in range(r.position.x, r.end.x):
+			if city.map.in_bounds(tx, ty):
+				_refresh_static(tx, ty)
 
 
 func _on_updated(b: Building) -> void:
@@ -59,6 +70,7 @@ func _remove_building(id: int) -> void:
 	for s: Node in _buildings.get(id, []):
 		s.queue_free()
 	_buildings.erase(id)
+	_clear_work(id)
 	if _fires.has(id):
 		_fires[id].queue_free()
 		_fires.erase(id)
@@ -123,6 +135,12 @@ func _base_modulate(b: Building) -> Color:
 		return tints[b.id]
 	if dim_others:
 		return Color(0.55, 0.55, 0.58)
+	if b.is_house():
+		# Kein Haus gleicht genau dem anderen: leicht andere Helligkeit und Wärme
+		var h := hash(Vector2i(b.x, b.y))
+		var light := 0.93 + float(h % 100) * 0.0011
+		var warm := float((h / 100) % 100) * 0.0006
+		return Color(light + warm, light + warm * 0.3, light - warm)
 	return Color.WHITE
 
 
@@ -139,6 +157,8 @@ func set_tints(t: Dictionary, dim: bool) -> void:
 			m = Color(1.25, 1.2, 1.05)
 		for s: Sprite2D in _buildings[id]:
 			s.modulate = m
+		_clear_work(id)
+	_work_timer = 0.0
 
 
 func set_highlight(id: int) -> void:
@@ -229,12 +249,191 @@ static func _make_soft_dot(c: Color) -> Texture2D:
 	return ImageTexture.create_from_image(img)
 
 
+# ================================================================ Arbeit
+func _clear_work(id: int) -> void:
+	if _work.has(id):
+		for n: Node in _work[id].nodes:
+			n.queue_free()
+		_work.erase(id)
+
+
+func _refresh_work() -> void:
+	for b: Building in city.buildings.values():
+		if not WorkScenes.has_scene(b) or not _buildings.has(b.id):
+			continue
+		var sig := WorkScenes.signature(b, city)
+		if _work.has(b.id) and _work[b.id].sig == sig:
+			continue
+		_clear_work(b.id)
+		_work[b.id] = _build_work(b, sig)
+
+
+func _build_work(b: Building, sig: int) -> Dictionary:
+	var nodes := []
+	var acts := []
+	var tint := _base_modulate(b)
+	if b.burning > 0:
+		return {"sig": sig, "nodes": nodes, "actors": acts}
+	for pile: Array in WorkScenes.piles(b):
+		var sp := _sheet_sprite("pile_" + pile[0])
+		if sp:
+			sp.modulate = tint
+			_put_on(b, sp, WorkScenes.turn(pile[1], b), 0.0)
+			nodes.append(sp)
+	if WorkScenes.is_working(b, city):
+		var n := 0
+		for a: Dictionary in WorkScenes.actors(b):
+			var sp := _sheet_sprite("worker_" + a.k)
+			if sp:
+				sp.modulate = tint
+				nodes.append(sp)
+				var act := {"sprite": sp, "def": a, "key": "worker_" + a.k, "phase": fmod(b.id * 0.37 + n * 0.29, 1.0), "tint": tint, "frame": -1}
+				if a.has("sparks"):
+					act["sparks"] = _sparks()
+					nodes.append(act.sparks)
+				acts.append(act)
+			n += 1
+		if WorkScenes.SMOKE.has(b.type):
+			var s: Array = WorkScenes.SMOKE[b.type]
+			var p := _smoke(1.0 * s[2], Color(0.42, 0.40, 0.39))
+			_put_on(b, p, WorkScenes.turn(s[0], b), s[1])
+			nodes.append(p)
+		if WorkScenes.STEAM.has(b.type):
+			var s: Array = WorkScenes.STEAM[b.type]
+			var p := _smoke(0.7, Color(0.95, 0.96, 0.97))
+			var source: CPUParticles2D = p.get_child(0)
+			source.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+			source.emission_rect_extents = Vector2(20, 10)
+			_put_on(b, p, WorkScenes.turn(s[0], b), s[1])
+			nodes.append(p)
+	return {"sig": sig, "nodes": nodes, "actors": acts}
+
+
+func _sheet_sprite(key: String) -> Sprite2D:
+	var tex := Sprites.texture(key)
+	if tex == null:
+		return null
+	var sp := Sprite2D.new()
+	sp.texture = tex
+	sp.centered = false
+	sp.scale = Vector2.ONE * Sprites.scale_of(key)
+	sp.offset = -Sprites.anchor(key)
+	sp.region_enabled = Sprites.entry(key).has("frame")
+	add_child(sp)
+	return sp
+
+
+## Setzt einen Knoten an einen Ort im Gebäude und sortiert ihn vor dessen Bildstreifen ein.
+func _put_on(b: Building, node: Node2D, p: Vector2, z: float) -> void:
+	var at := Defs.tile_to_screen(Vector2(b.x, b.y) + p) - Vector2(0.0, z * Defs.TILE_Z)
+	var top := Defs.tile_to_screen(Vector2(b.x, b.y))
+	# Vor jeden Bildstreifen, den der Knoten (etwa 20 px breit) berührt
+	var closest := floorf(maxf(0.0, absf(at.x - top.x) - 10.0) / STRIP) * STRIP
+	var sort_y := top.y + b.size * STRIP - closest * 0.5 + 0.2 + (p.x + p.y) * 0.1
+	if node is Sprite2D and b.kind == "workshop" and p.x + p.y < b.size * 0.75:
+		sort_y = top.y   # Platz hinter dem Haus: verdeckt
+	if node.get_parent() == null:
+		add_child(node)
+	node.position = Vector2(at.x, sort_y)
+	if node is Sprite2D:
+		var key_offset: float = node.get_meta("oy", node.offset.y)
+		node.set_meta("oy", key_offset)
+		node.offset.y = key_offset + (at.y - sort_y) / node.scale.y
+	else:
+		# Teilchen: Knoten bleibt an der Sortierposition, die Quelle rückt nach oben
+		for c in node.get_children():
+			c.position.y = at.y - sort_y
+
+
+func _animate_work() -> void:
+	var t := (city.tick + tick_frac) / Defs.TICKS_PER_SECOND
+	for id in _work:
+		var acts: Array = _work[id].actors
+		if acts.is_empty():
+			continue
+		var b: Building = city.buildings.get(id)
+		if b == null:
+			continue
+		for a: Dictionary in acts:
+			_animate_actor(b, a, t)
+
+
+func _animate_actor(b: Building, a: Dictionary, t: float) -> void:
+	var sp: Sprite2D = a.sprite
+	var pose := WorkScenes.pose(a.def, t, a.phase)
+	var e := Sprites.entry(a.key)
+	var fw: float = e.frame[0]
+	var fh: float = e.frame[1]
+	var frame := int(fposmod(pose.cycle, 1.0) * int(e.frames)) % int(e.frames)
+	var moved: bool = not a.def.has("at")
+	if frame == a.frame and not moved:
+		return
+	var v := WorkScenes.turn_dir(pose.dir, b)
+	var dir := (0 if v.x > 0 else 2) if absf(v.x) >= absf(v.y) else (1 if v.y > 0 else 3)
+	sp.flip_h = dir == 1 or dir == 2
+	sp.region_rect = Rect2(frame * fw, (0 if dir < 2 else 1) * fh, fw, fh)
+	sp.offset.x = -(fw - Sprites.anchor(a.key).x) if sp.flip_h else -Sprites.anchor(a.key).x
+	var p := WorkScenes.turn(pose.p, b)
+	var z: float = a.def.get("z", 0.0)
+	_put_on(b, sp, p, z)
+	sp.modulate = Color(a.tint, pose.alpha)
+	if a.has("sparks") and frame == 6 and a.frame != 6:
+		var ahead := v.normalized() * 0.27
+		_put_on(b, a.sparks, p + ahead, 0.23)
+		(a.sparks.get_child(0) as CPUParticles2D).restart()
+	a.frame = frame
+
+
+func _smoke(amount: float, c: Color) -> Node2D:
+	var root := Node2D.new()
+	var s := CPUParticles2D.new()
+	s.texture = _smoke_tex_light
+	s.amount = 12
+	s.lifetime = 4.0
+	s.preprocess = 4.0
+	s.direction = Vector2(0.25, -1)
+	s.spread = 9.0
+	s.gravity = Vector2(3, -3)
+	s.initial_velocity_min = 7.0
+	s.initial_velocity_max = 12.0
+	s.scale_amount_min = 0.22 * amount
+	s.scale_amount_max = 0.45 * amount
+	var curve := Curve.new()
+	curve.add_point(Vector2(0, 0.35))
+	curve.add_point(Vector2(1, 1.0))
+	s.scale_amount_curve = curve
+	s.color_ramp = _ramp([Color(c, 0.0), Color(c, 0.42 * amount), Color(c, 0.22 * amount), Color(c, 0.0)])
+	root.add_child(s)
+	return root
+
+
+func _sparks() -> Node2D:
+	var root := Node2D.new()
+	var s := CPUParticles2D.new()
+	s.texture = _fire_tex
+	s.one_shot = true
+	s.emitting = false
+	s.explosiveness = 0.95
+	s.amount = 12
+	s.lifetime = 0.45
+	s.direction = Vector2(0, -1)
+	s.spread = 75.0
+	s.gravity = Vector2(0, 90)
+	s.initial_velocity_min = 18.0
+	s.initial_velocity_max = 42.0
+	s.scale_amount_min = 0.04
+	s.scale_amount_max = 0.09
+	s.color_ramp = _ramp([Color(1.0, 0.95, 0.7, 1.0), Color(1.0, 0.6, 0.15, 0.9), Color(0.9, 0.2, 0.05, 0.0)])
+	var mat := CanvasItemMaterial.new()
+	mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	s.material = mat
+	root.add_child(s)
+	return root
+
+
 # ================================================================ Bäume und Felsen
 func _on_tiles_changed(rect: Rect2i) -> void:
-	for ty in range(rect.position.y, rect.end.y):
-		for tx in range(rect.position.x, rect.end.x):
-			if city.map.in_bounds(tx, ty):
-				_refresh_static(tx, ty)
+	_refresh_around(rect)
 
 
 func _refresh_static(x: int, y: int) -> void:
@@ -252,6 +451,10 @@ func _refresh_static(x: int, y: int) -> void:
 					key = "rock_ore_%d" % (1 + _hash(x, y) % 4)
 				CityMap.Terrain.MARBLE:
 					key = "rock_marble_%d" % (1 + _hash(x, y) % 4)
+				CityMap.Terrain.SHALLOW, CityMap.Terrain.DEEP:
+					pass
+				_:
+					key = _wayside_key(x, y)
 	var old: Sprite2D = _statics.get(i)
 	if key == "":
 		if old:
@@ -272,6 +475,13 @@ func _refresh_static(x: int, y: int) -> void:
 	sp.texture = tex
 	sp.centered = false
 	sp.scale = Vector2(sc, sc)
+	if key.begins_with("prop_"):
+		sp.position = Defs.tile_to_screen(Vector2(x, y) + _wayside_spot(x, y))
+		sp.offset = -a
+		sp.flip_h = false
+		add_child(sp)
+		_statics[i] = sp
+		return
 	# kleine Zufallsverschiebung, damit Wälder nicht wie ein Raster wirken
 	var jitter := Vector2(float(_hash(x * 7, y) % 9) - 4.0, float(_hash(x, y * 5) % 5) - 2.0)
 	sp.position = Vector2(top.x, top.y + STRIP) + jitter
@@ -280,22 +490,67 @@ func _refresh_static(x: int, y: int) -> void:
 	_statics[i] = sp
 
 
+## Büsche, Steine und Hausrat auf freien Feldern neben Straßen und Häusern; reine Zierde.
+func _wayside_key(x: int, y: int) -> String:
+	var h := _hash(x * 3 + 1, y * 7 + 5)
+	var near_house := false
+	var near_way := false
+	for d: Vector2i in Walker.DIRS:
+		var t := Vector2i(x, y) + d
+		if not city.map.in_bounds(t.x, t.y):
+			continue
+		near_way = near_way or city.map.has_road(t.x, t.y)
+		var b := city.building_at(t.x, t.y)
+		near_house = near_house or (b != null and b.kind not in ["decoration", "ruin"])
+	if near_house and h % 100 < 34:
+		return ["prop_barrels_0", "prop_amphorae_0", "prop_woodpile_0", "prop_crates_0", "prop_bush_1"][h / 100 % 5]
+	if (near_way or near_house) and h % 100 < 72:
+		return ["prop_tuft_0", "prop_tuft_1", "prop_bush_0", "prop_stones_0", "prop_flowers_0", "prop_tuft_2", "prop_bush_2", "prop_flowers_1", "prop_stones_1"][h / 100 % 9]
+	if h % 100 < 7:
+		return ["prop_tuft_0", "prop_tuft_1", "prop_stones_0", "prop_flowers_1", "prop_tuft_2"][h / 100 % 5]
+	return ""
+
+
+## Ort im Feld, zur Straße oder zum Haus hin gerückt
+func _wayside_spot(x: int, y: int) -> Vector2:
+	var h := _hash(x * 11, y * 13)
+	var p := Vector2(0.5, 0.5) + Vector2(h % 41 - 20, h / 41 % 41 - 20) * 0.008
+	for d: Vector2i in Walker.DIRS:
+		if city.map.in_bounds(x + d.x, y + d.y) and (city.map.has_road(x + d.x, y + d.y) or city.map.occupant[city.map.idx(x + d.x, y + d.y)] != 0):
+			return p + Vector2(d) * 0.18
+	return p
+
+
 static func _hash(x: int, y: int) -> int:
 	var h := (x * 73856093) ^ (y * 19349663)
 	return absi(h)
 
 
 # ================================================================ Walker
-func _process(_delta: float) -> void:
+## Karren zeigen, was sie geladen haben.
+static func _walker_key(w: Walker) -> String:
+	if w.type == "cart":
+		for g: String in w.cargo:
+			if int(w.cargo[g]) > 0 and Sprites.has("walker_cart_" + g):
+				return "walker_cart_" + g
+	return "walker_" + w.type
+
+
+func _process(delta: float) -> void:
 	if city == null:
 		return
+	_work_timer -= delta
+	if _work_timer <= 0.0:
+		_work_timer = 0.4
+		_refresh_work()
+	_animate_work()
 	for id in _walkers.keys():
 		if not city.walkers.has(id):
 			_walkers[id].queue_free()
 			_walkers.erase(id)
 	for w: Walker in city.walkers.values():
 		var sp: Sprite2D = _walkers.get(w.id)
-		var key := "walker_" + w.type
+		var key := _walker_key(w)
 		if sp == null:
 			var tex := Sprites.texture(key)
 			if tex == null:

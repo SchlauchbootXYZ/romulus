@@ -23,11 +23,13 @@ var _mask_b_tex: ImageTexture
 
 const MASK_SCALE := 4
 var _overlay_dirty := false
+var _lots := PackedByteArray()     ## 4 = bebaut, 5 = Grünanlage (für den Boden unter und um Gebäude)
 
 
 func setup(m: CityMap) -> void:
 	city_map = m
 	var n := m.size
+	_lots.resize(n * n)
 	data_image = Image.create(n, n, false, Image.FORMAT_RGBA8)
 	for y in n:
 		for x in n:
@@ -74,7 +76,7 @@ func setup(m: CityMap) -> void:
 func _write_pixel(x: int, y: int) -> void:
 	var i := city_map.idx(x, y)
 	var a := data_image.get_pixel(x, y).a8 if data_image else 0
-	data_image.set_pixel(x, y, Color8(city_map.terrain[i], city_map.fertility[i], city_map.roads[i], a))
+	data_image.set_pixel(x, y, Color8(city_map.terrain[i], city_map.fertility[i], city_map.roads[i] if city_map.roads[i] != 0 else _lots[i], a))
 
 
 ## Baut die weich interpolierten Gewichtsfelder für die Geländeübergänge neu auf.
@@ -131,6 +133,14 @@ static func _blur(src: PackedByteArray, n: int) -> PackedByteArray:
 				v += src[(y0 + x0) * 4 + c] + src[(y0 + x2) * 4 + c] + src[(y2 + x0) * 4 + c] + src[(y2 + x2) * 4 + c]
 				out[(y1 + x) * 4 + c] = v / 16
 	return out
+
+
+## Merkt sich die Grundfläche eines Gebäudes; kind 0 gibt sie wieder frei.
+func set_lot(rect: Rect2i, kind: int) -> void:
+	for y in range(rect.position.y, rect.end.y):
+		for x in range(rect.position.x, rect.end.x):
+			_lots[city_map.idx(x, y)] = kind
+	refresh_tiles(rect)
 
 
 ## Nach Änderungen an Gelände oder Straßen aufrufen

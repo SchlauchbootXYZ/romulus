@@ -329,6 +329,27 @@ def leaves(color, name="foliage", size=48.0):
     return g.finish(base, g.math("SUBTRACT", 1.0, d), 0.022, rough=0.8, grime=0.6, ground=0.0)
 
 
+def leaf_cards(color, name):
+    """Einzelne Blätter aus lib.scatter_leaves; „tv“ ist der Ton je Blatt, innen dunkler als außen."""
+    g = Graph(name)
+    c = lin(color)
+    tv = g.attr("tv")
+    base = g.mix(g.rng(tv, 0.0, 0.6), tuple(x * 0.34 for x in c), c)
+    base = g.mix(g.rng(tv, 0.6, 1.0, 0.0, 0.8), base, tuple(min(1.0, x * 1.75 + 0.02) for x in c))
+    base = g.mix(g.rng(g.noise(g.pos, 5.0), 0.52, 0.78, 0.0, 0.35), base, lin((0.62, 0.60, 0.27)))
+    m = g.finish(base, None, rough=0.62, spec=0.25, grime=0.35, ground=0.0)
+    # Licht scheint durch die Blätter
+    tr = g.nodes.new("ShaderNodeBsdfTranslucent")
+    g.links.new(g.bsdf.inputs["Base Color"].links[0].from_socket, tr.inputs["Color"])
+    mix = g.nodes.new("ShaderNodeMixShader")
+    mix.inputs[0].default_value = 0.28
+    out = g.nodes["Material Output"]
+    g.links.new(g.bsdf.outputs[0], mix.inputs[1])
+    g.links.new(tr.outputs[0], mix.inputs[2])
+    g.links.new(mix.outputs[0], out.inputs["Surface"])
+    return m
+
+
 def grass(color, ragged=False):
     g = Graph("grass")
     c = lin(color)

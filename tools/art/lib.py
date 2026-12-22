@@ -21,7 +21,7 @@ from materials import lin
 
 RES = 2
 PPU = 64.0 / math.sqrt(2.0) * RES  # Pixel pro Blender-Einheit in der Bildebene
-SAMPLES = 32
+SAMPLES = 20
 VARIANT = 0
 
 _mats = {}
@@ -195,7 +195,12 @@ def M():
         "travertine": mt.ashlar((0.85, 0.76, 0.61), "travertine", 0.25, 0.125, vary=0.17, pits=0.55),
         "stone": mt.ashlar((0.66, 0.60, 0.51), "stone", 0.17, 0.085, vary=0.32, joint=0.008, rough=0.9),
         "stone_dark": mt.ashlar((0.46, 0.42, 0.37), "stone_dark", 0.15, 0.08, vary=0.34, joint=0.008, rough=0.9),
+        "plaster_rose": mt.plaster((0.86, 0.60, 0.48), "plaster_rose"),
+        "plaster_yellow": mt.plaster((0.90, 0.74, 0.44), "plaster_yellow"),
+        "plaster_grey": mt.plaster((0.76, 0.71, 0.62), "plaster_grey"),
         "brick": mt.brick(),
+        "tiles_light": mt.roof_tiles((0.76, 0.46, 0.29)),
+        "tiles_brown": mt.roof_tiles((0.50, 0.32, 0.22)),
         "mud": mt.mudbrick((0.68, 0.52, 0.34)),
         "wood": mt.wood((0.46, 0.31, 0.18)),
         "wood_light": mt.wood((0.66, 0.49, 0.30), "wood_light"),
@@ -207,14 +212,33 @@ def M():
         "gold": mat("gold", (0.85, 0.62, 0.22), rough=0.3, metallic=1.0, noise=0.1),
         "iron": mat("iron", (0.30, 0.30, 0.32), rough=0.5, metallic=0.8),
         "water": mt.water((0.18, 0.42, 0.50)),
-        "foliage": mt.leaves((0.36, 0.47, 0.21)),
-        "foliage_dark": mt.leaves((0.22, 0.34, 0.16), "foliage_dark", 60.0),
-        "foliage_olive": mt.leaves((0.50, 0.55, 0.38), "foliage_olive", 60.0),
+        # Kern der Laubmassen; die sichtbaren Blätter legt scatter_leaves darüber
+        "foliage": mt.leaves((0.27, 0.36, 0.15)),
+        "foliage_light": mt.leaves((0.34, 0.42, 0.17), "foliage_light"),
+        "foliage_dark": mt.leaves((0.17, 0.27, 0.12), "foliage_dark", 60.0),
+        "foliage_olive": mt.leaves((0.36, 0.41, 0.27), "foliage_olive", 60.0),
+        "leaf_foliage": mt.leaf_cards((0.40, 0.53, 0.21), "leaf_foliage"),
+        "leaf_foliage_light": mt.leaf_cards((0.54, 0.62, 0.26), "leaf_foliage_light"),
+        "leaf_foliage_dark": mt.leaf_cards((0.25, 0.39, 0.18), "leaf_foliage_dark"),
+        "leaf_foliage_olive": mt.leaf_cards((0.56, 0.62, 0.45), "leaf_foliage_olive"),
+        "leaf_grass": mt.leaf_cards((0.45, 0.54, 0.22), "leaf_grass"),
+        "leaf_cabbage": mt.leaf_cards((0.55, 0.70, 0.46), "leaf_cabbage"),
+        "leaf_palm": mt.leaf_cards((0.42, 0.54, 0.22), "leaf_palm"),
+        "petal_pink": mt.leaf_cards((0.92, 0.52, 0.62), "petal_pink"),
+        "petal_red": mt.leaf_cards((0.86, 0.16, 0.14), "petal_red"),
+        "petal_white": mt.leaf_cards((0.96, 0.93, 0.86), "petal_white"),
+        "petal_yellow": mt.leaf_cards((0.96, 0.78, 0.22), "petal_yellow"),
+        "petal_violet": mt.leaf_cards((0.56, 0.32, 0.74), "petal_violet"),
         "bark": mt.rock((0.36, 0.27, 0.19), "bark", accent=(0.26, 0.19, 0.13)),
         "soil": mt.earth((0.44, 0.32, 0.21), "soil", pebbles=0.35),
         "soil_dark": mt.earth((0.34, 0.25, 0.16), "soil_dark", pebbles=0.3),
         "dirt": mt.earth((0.65, 0.52, 0.35), "dirt", tufts=0.75, ragged=True),
         "grass": mt.grass((0.40, 0.47, 0.20), ragged=True),
+        "field": mt.earth((0.47, 0.35, 0.23), "field", pebbles=0.35, tufts=0.25, ragged=True),
+        "lawn": mt.grass((0.42, 0.50, 0.20)),
+        "cabbage_fruit": mat("cabbage_fruit", (0.66, 0.78, 0.52), noise=0.2, scale=30),
+        "grape": mat("grape", (0.34, 0.14, 0.36), rough=0.3, noise=0.2, scale=30),
+        "olive_fruit": mat("olive_fruit", (0.27, 0.25, 0.14), rough=0.35, noise=0.3, scale=30),
         "skin": mat("skin", (0.78, 0.56, 0.40), rough=0.6, noise=0.04),
         "hair": mat("hair", (0.18, 0.12, 0.08), noise=0.1),
         "terracotta": mt.terracotta((0.72, 0.38, 0.22)),
@@ -518,11 +542,103 @@ def sphere(cx, cy, cz, r, material, rz=None, seg=12, rings=8, name="sphere"):
 
 _disp_tex = {}
 
+# Laubmaterial -> (Breite/Länge des Blatts, Blattgröße je Radius, Dichte)
+LEAF_SHAPE = {"foliage": (0.62, 0.17, 1.0), "foliage_light": (0.62, 0.17, 1.0), "foliage_dark": (0.34, 0.20, 1.5),
+              "foliage_olive": (0.30, 0.22, 1.3)}
+
+
+def leaf_quads(c, d, n, size, aspect):
+    """Rautenförmige Blätter: Ansatz c, Richtung d, Flächennormale n (Felder der Form (k, 3)), Länge size (k,)."""
+    side = np.cross(d, n)
+    side /= np.linalg.norm(side, axis=1, keepdims=True) + 1e-9
+    s = size[:, None]
+    v = np.empty((len(c), 4, 3))
+    v[:, 0] = c
+    v[:, 1] = c + d * s * 0.45 + side * s * aspect * 0.5
+    v[:, 2] = c + d * s
+    v[:, 3] = c + d * s * 0.45 - side * s * aspect * 0.5
+    return v.reshape(-1, 3)
+
+
+def quad_mesh(verts, tones, material, name="leaves"):
+    """Vierecke mit einem Ton je Viereck; verts in Spielkoordinaten."""
+    k = len(tones)
+    v = np.asarray(verts, dtype=np.float64) * (1, -1, 1)
+    return _raw_mesh(name, v.tolist(), np.arange(k * 4).reshape(-1, 4).tolist(), np.repeat(tones, 4).astype(np.float32), material, smooth=False)
+
+
+def scatter_leaves(cx, cy, cz, rx, ry, rz, size, material, aspect=0.6, density=1.0, seed=0, droop=0.15, up=0.35):
+    """Belaubt ein Ellipsoid mit einzelnen, unregelmäßig gestellten Blättern."""
+    g = np.random.default_rng(abs(seed) + VARIANT * 977)
+    p = 1.6
+    area = 4 * math.pi * (((rx * ry) ** p + (rx * rz) ** p + (ry * rz) ** p) / 3) ** (1 / p)
+    k = int(min(9000, max(24, density * area * 2.6 / (size * size * aspect))))
+    u = g.normal(size=(k, 3))
+    u /= np.linalg.norm(u, axis=1, keepdims=True)
+    # Büschel: Dellen und Buckel auf der Oberfläche
+    f = 2.3 + g.random(3) * 1.5
+    ph = g.random(3) * 6.28
+    lump = np.sin(u[:, 0] * f[0] * 2 + ph[0]) * np.sin(u[:, 1] * f[1] * 2 + ph[1]) * np.cos(u[:, 2] * f[2] * 2 + ph[2])
+    depth = g.random(k) ** 2
+    rad = 1.0 + 0.16 * lump - 0.22 * depth + 0.05 * g.normal(size=k)
+    c = np.array([cx, cy, cz]) + u * rad[:, None] * (rx, ry, rz)
+    d = u * 0.6 + g.normal(size=(k, 3)) * 0.55 + np.array([0, 0, up - droop])
+    d /= np.linalg.norm(d, axis=1, keepdims=True)
+    n = u + g.normal(size=(k, 3)) * 0.55 + np.array([0, 0, 0.4])
+    c = c - d * size * 0.5
+    c[:, 2] = np.maximum(c[:, 2], 0.004)
+    tone = np.clip(0.52 + 0.28 * lump - 0.35 * depth + g.normal(size=k) * 0.17 + 0.10 * u[:, 2], 0, 1)
+    quad_mesh(leaf_quads(c, d, n, size * g.uniform(0.7, 1.3, k), aspect), tone, material)
+
+
+def flowers(x0, y0, x1, y1, count, h, rng, colors, size=0.022):
+    """Blütenteppich: Grün mit fünfblättrigen Blüten."""
+    m = M()
+    stalks(x0, y0, x1, y1, int(count * 6), h * 0.8, m["leaf_foliage"], rng, width=0.012)
+    pts = {}
+    for _ in range(count):
+        pts.setdefault(rng.choice(colors), []).append((rng.uniform(x0, x1), rng.uniform(y0, y1), h * rng.uniform(0.75, 1.15)))
+    for col, ps in pts.items():
+        c, d, n = [], [], []
+        for (x, y, z) in ps:
+            t0 = rng.uniform(0, 6.28)
+            for k in range(5):
+                a = t0 + k * math.tau / 5
+                c.append((x, y, z))
+                d.append((math.cos(a) * 0.9, math.sin(a) * 0.9, 0.35))
+                n.append((0.0, 0.0, 1.0))
+        k = len(c)
+        d = np.array(d)
+        d /= np.linalg.norm(d, axis=1, keepdims=True)
+        tone = np.repeat([rng.uniform(0.45, 1.0) for _ in ps], 5)
+        quad_mesh(leaf_quads(np.array(c), d, np.array(n), np.full(k, size), 0.85), tone, m["petal_" + col], "petals")
+
+
+def rosette(x, y, r, material, rng, leaves=16, rise=0.7):
+    """Blattrosette (Kohl, Salat, Agave): außen flach, innen steil."""
+    c, d, n, sz, tone = [], [], [], [], []
+    for k in range(leaves):
+        t = k / leaves
+        a = k * 2.4 + rng.uniform(-0.2, 0.2)
+        el = 0.15 + t * 1.15 * rise
+        dx, dy, dz = math.cos(a) * math.cos(el), math.sin(a) * math.cos(el), math.sin(el)
+        c.append((x + dx * r * 0.06, y + dy * r * 0.06, 0.012 + r * 0.25 * t))
+        d.append((dx, dy, dz))
+        n.append((-dx * dz, -dy * dz, math.cos(el)))
+        sz.append(r * (1.0 - 0.35 * t))
+        tone.append(min(1.0, 0.35 + 0.6 * t + rng.uniform(-0.12, 0.12)))
+    quad_mesh(leaf_quads(np.array(c), np.array(d), np.array(n), np.array(sz), 0.95), np.array(tone), material, "rosette")
+
 
 def blob(cx, cy, cz, r, material, rz=None, disp=0.25, subdiv=3, tex_scale=0.35, name="blob", seed=0, ry=None):
     """Organische Kugel (Ikosaeder + Verschiebung) für Baumkronen, Büsche und Felsen."""
     rz = r if rz is None else rz
     ry = r if ry is None else ry
+    if material.name in LEAF_SHAPE:
+        aspect, rel, dens = LEAF_SHAPE[material.name]
+        size = min(0.040, max(0.011, r * rel))
+        scatter_leaves(cx, cy, cz, r, ry, rz, size, M()["leaf_" + material.name], aspect, dens, seed + int((cx * 97 + cy * 57 + cz * 31) * 100))
+        r, ry, rz, disp = r * 0.86, ry * 0.86, rz * 0.86, disp * 0.4
     me = bpy.data.meshes.new(name)
     bm = bmesh.new()
     bmesh.ops.create_icosphere(bm, subdivisions=subdiv, radius=1.0)
@@ -676,6 +792,10 @@ def wall_box(x, y, u0, u1, d0, d1, z0, z1, face, material, bevel=0.0):
     """Quader an einer Wand: u entlang der Wand, d nach außen (relativ zu x, y)."""
     if face == "+y":
         return box(x + u0, y + d0, z0, x + u1, y + d1, z1, material, bevel=bevel)
+    if face == "-y":
+        return box(x + u0, y - d1, z0, x + u1, y - d0, z1, material, bevel=bevel)
+    if face == "-x":
+        return box(x - d1, y + u0, z0, x - d0, y + u1, z1, material, bevel=bevel)
     return box(x + d0, y + u0, z0, x + d1, y + u1, z1, material, bevel=bevel)
 
 
@@ -723,10 +843,12 @@ def walls(x0, y0, x1, y1, h, material, plinth="stone", z0=0.0, rafters=True):
         for i in range(n):
             u = x0 + (x1 - x0) * (i + 0.5) / n
             box(u - 0.011, y1 - 0.02, h - 0.035, u + 0.011, y1 + 0.055, h - 0.008, m["wood_dark"], bevel=0)
+            box(u - 0.011, y0 - 0.055, h - 0.035, u + 0.011, y0 + 0.02, h - 0.008, m["wood_dark"], bevel=0)
         n = max(2, int((y1 - y0) / 0.11))
         for i in range(n):
             u = y0 + (y1 - y0) * (i + 0.5) / n
             box(x1 - 0.02, u - 0.011, h - 0.035, x1 + 0.055, u + 0.011, h - 0.008, m["wood_dark"], bevel=0)
+            box(x0 - 0.055, u - 0.011, h - 0.035, x0 + 0.02, u + 0.011, h - 0.008, m["wood_dark"], bevel=0)
 
 
 def rotate_all(angle_deg, cx, cy):
@@ -735,6 +857,22 @@ def rotate_all(angle_deg, cx, cy):
     c = Vector(g2b(cx, cy, 0))
     for ob in bpy.data.collections[ASSET_COLLECTION].objects:
         ob.matrix_world = Matrix.Translation(c) @ rot @ Matrix.Translation(-c) @ ob.matrix_world
+
+
+def mirror_all():
+    """Vertauscht x und y (Spiegelung an der Diagonalen): der hintere Winkel bleibt hinten."""
+    for ob in bpy.data.collections[ASSET_COLLECTION].objects:
+        ob.matrix_world = Matrix(((0, -1, 0, 0), (-1, 0, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1))) @ ob.matrix_world
+
+
+def render_turned(out_dir, manifest, key, size):
+    """Rendert die aktuelle Szene in vier Ausrichtungen. Schlüssel: key, key_r1, key_r2, key_r3.
+    Drehung r stellt die Vorderseite von +y nach +x, -y und -x."""
+    for r in range(4):
+        k = key if r == 0 else "%s_r%d" % (key, r)
+        anchor, sz = render(out_dir + k + ".webp", (size, size))
+        manifest.add(k, k + ".webp", anchor, sz, [size, size])
+        rotate_all(90, size / 2, size / 2)
 
 
 # ------------------------------------------------------------------ Rendern
@@ -803,10 +941,15 @@ def render(out_path, footprint, shadow=True, margin=6, extra_bounds=None, catche
     cy = (miny + maxy) / 2
     center = right * cx + up * cy
     cam.location = center - fwd * 50.0
-    scene.render.filepath = out_path
+    png = out_path[:-5] + "_tmp.png" if out_path.endswith(".webp") else out_path
+    scene.render.filepath = png
     bpy.ops.render.render(write_still=True)
     if shadow:
-        _soften_shadow(out_path)
+        _soften_shadow(png)
+    if png != out_path:
+        from PIL import Image
+        Image.open(png).save(out_path, quality=92, alpha_quality=100, method=5)
+        os.remove(png)
     # Anker berechnen: Ursprung (0,0,0) in Pixel
     o = Vector((0, 0, 0))
     px = (o.dot(right) - cx) * PPU + res_x / 2
@@ -820,6 +963,7 @@ class Manifest:
     def __init__(self, path):
         self.path = path
         self.data = {}
+        self.fresh = {}
         if os.path.exists(path):
             with open(path) as f:
                 self.data = json.load(f)
@@ -828,7 +972,18 @@ class Manifest:
         e = {"file": file, "anchor": anchor, "size": size, "footprint": footprint, "res": RES}
         e.update(extra)
         self.data[key] = e
+        self.fresh[key] = e
 
     def save(self):
-        with open(self.path, "w") as f:
-            json.dump(self.data, f, indent=1, sort_keys=True)
+        """Schreibt nur die eigenen Einträge, damit mehrere Renderprozesse parallel laufen können."""
+        import fcntl
+        with open(self.path + ".lock", "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            data = {}
+            if os.path.exists(self.path):
+                with open(self.path) as f:
+                    data = json.load(f)
+            data.update(self.fresh)
+            with open(self.path, "w") as f:
+                json.dump(data, f, indent=1, sort_keys=True)
+        os.remove(self.path + ".lock")

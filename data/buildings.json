@@ -244,10 +244,65 @@
 		"desc": "Der Baumeister prüft Mauern und Dächer und verhindert Einstürze."
 	},
 
+	"plant_oak": {
+		"name": "Eiche", "category": "parks", "kind": "decoration", "size": 1, "cost": 6,
+		"desirability": [2, 2],
+		"desc": "Ein breiter Schattenbaum. Bäume lassen sich in Reihen und Flächen pflanzen."
+	},
+	"plant_pine": {
+		"name": "Pinie", "category": "parks", "kind": "decoration", "size": 1, "cost": 6,
+		"desirability": [2, 2],
+		"desc": "Schirmpinie, wie sie an der Via Appia steht."
+	},
+	"plant_cypress": {
+		"name": "Zypresse", "category": "parks", "kind": "decoration", "size": 1, "cost": 5,
+		"desirability": [2, 2],
+		"desc": "Schlank und immergrün. Schön als Allee entlang der Straßen."
+	},
+	"plant_olive": {
+		"name": "Olivenbaum", "category": "parks", "kind": "decoration", "size": 1, "cost": 6,
+		"desirability": [2, 2],
+		"desc": "Ein knorriger Zierbaum, Minerva geweiht. Er trägt keine Ernte."
+	},
+	"plant_almond": {
+		"name": "Mandelbaum", "category": "parks", "kind": "decoration", "size": 1, "cost": 8,
+		"desirability": [3, 2],
+		"desc": "Blüht rosa oder weiß und schmückt jeden Hof."
+	},
+	"plant_palm": {
+		"name": "Palme", "category": "parks", "kind": "decoration", "size": 1, "cost": 8,
+		"desirability": [3, 2],
+		"desc": "Dattelpalme aus dem Süden."
+	},
+	"hedge": {
+		"name": "Hecke", "category": "parks", "kind": "decoration", "size": 1, "cost": 4,
+		"desirability": [1, 1],
+		"desc": "Geschnittener Buchsbaum als Einfassung für Wege und Plätze."
+	},
+	"flowerbed": {
+		"name": "Blumenbeet", "category": "parks", "kind": "decoration", "size": 1, "cost": 8,
+		"desirability": [2, 2],
+		"desc": "Mohn, Lilien und Veilchen in einer Einfassung aus Stein."
+	},
 	"garden": {
-		"name": "Garten", "category": "decoration", "kind": "decoration", "size": 1, "cost": 10,
+		"name": "Garten", "category": "parks", "kind": "decoration", "size": 1, "cost": 10,
 		"desirability": [3, 3],
-		"desc": "Zypressen, Rosen und ein schattiger Weg."
+		"desc": "Kleiner Ziergarten mit Springbrunnen oder Rosenrondell."
+	},
+	"rose_garden": {
+		"name": "Peristylgarten", "category": "parks", "kind": "decoration", "size": 2, "cost": 50, "rank": 1,
+		"desirability": [8, 4],
+		"desc": "Springbrunnen, Blumenbeete und ein Laubengang mit Blauregen."
+	},
+	"park": {
+		"name": "Park", "category": "parks", "kind": "decoration", "size": 3, "cost": 120, "rank": 1,
+		"desirability": [12, 5],
+		"desc": "Alte Bäume, Blumen, Bänke und ein Teich mit Seerosen."
+	},
+	"sacred_grove": {
+		"name": "Heiliger Hain", "category": "parks", "kind": "decoration", "size": 4, "cost": 350, "rank": 3,
+		"desirability": [18, 6],
+		"desc": "Ein Rundtempel zwischen Pinien und Zypressen, Ort der Stille."
 	},
 	"statue": {
 		"name": "Statue", "category": "decoration", "kind": "decoration", "size": 1, "cost": 30, "rank": 1,

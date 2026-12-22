@@ -1,7 +1,7 @@
 extends Node
 ## Lädt das Sprite-Manifest (vorgerenderte isometrische Grafiken) und stellt Texturen bereit.
-## „res“ im Manifest nennt die Auflösung: Gebäude und Natur liegen vierfach vor (Feld = 256 × 128 px),
-## Figuren und Symbole doppelt. scale_of() rechnet auf Spielpixel bei Zoom 1 um.
+## „res“ im Manifest nennt die Auflösung: Gebäude liegen dreifach vor (Feld = 192 × 96 px), Figuren und
+## Bäume vierfach, Symbole doppelt. scale_of() rechnet auf Spielpixel bei Zoom 1 um.
 
 const MANIFEST := "res://assets/sprites/manifest.json"
 

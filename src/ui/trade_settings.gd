@@ -10,7 +10,7 @@ static func build(city: City) -> GridContainer:
 	g.add_theme_constant_override("v_separation", 4)
 	for t in ["", "Ware", "Im Lager", "Handel", "Vorrat"]:
 		var l := UITheme.label(t, "Value")
-		l.add_theme_color_override("font_color", UITheme.GOLD)
+		l.add_theme_color_override("font_color", UITheme.ACCENT)
 		g.add_child(l)
 	var stock := {}
 	for b: Building in city.buildings.values():

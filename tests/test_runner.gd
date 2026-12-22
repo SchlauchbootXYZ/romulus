@@ -241,3 +241,78 @@ func test_gods_and_festival() -> void:
 	check(c.hold_festival("ceres"), "Fest gefeiert")
 	check(float(c.favor.ceres) >= 79.0, "Gunst steigt")
 	check(not c.hold_festival("ceres"), "Fest nicht sofort wiederholbar")
+
+
+func test_rotation() -> void:
+	var c := City.create("tiber")
+	c.treasury = 50000
+	var spot := _free_spot(c, 5)
+	var x := spot.x
+	var y := spot.y
+	# Straße auf der Ostseite: Das Haus wendet sich von selbst dorthin
+	for i in 5:
+		c.place_road(x + 2, y + i)
+	var b := c.place("house", x, y, true)
+	check(b != null and b.rot == 1 and not b.rot_fixed, "Haus wendet sich zur Straße")
+	c.rotate_building(b, 1)
+	check(b.rot == 2 and b.rot_fixed, "Haus gedreht")
+	c._face_road(b)
+	check(b.rot == 2, "Von Hand gedrehtes Haus bleibt so stehen")
+	c.rotate_building(b, -3)
+	check(b.rot == 3, "Drehen läuft in beide Richtungen um")
+	var w := c.place("well", x, y + 3, true, 2 % Building.turns("well"))
+	check(w != null and w.rot == 2 % Building.turns("well"), "Ausrichtung beim Bauen vorgeben")
+	var c2 := City.from_dict(JSON.parse_string(JSON.stringify(c.to_dict())))
+	var b2 := c2.building_at(x, y)
+	check(b2 != null and b2.rot == 3 and b2.rot_fixed, "Ausrichtung gespeichert")
+
+
+func test_parks() -> void:
+	var c := City.create("tiber")
+	c.treasury = 50000
+	var spot := _free_spot(c, 5)
+	c._update_desirability()
+	var before := c.map.desirability[c.map.idx(spot.x + 1, spot.y + 1)]
+	for i in 3:
+		check(c.place("plant_oak", spot.x + i, spot.y) != null, "Baum %d gepflanzt" % (i + 1))
+	c._update_desirability()
+	check(c.map.desirability[c.map.idx(spot.x + 1, spot.y + 1)] > before, "Bäume verschönern die Umgebung")
+	check(c.demolish(spot.x, spot.y) >= 0 and c.building_at(spot.x, spot.y) == null, "Baum wieder entfernt")
+
+
+## Jedes Gebäude hat in jeder Richtung ein Bild.
+func test_sprites_complete() -> void:
+	var missing := []
+	for id: String in Defs.buildings:
+		if Defs.buildings[id].kind in ["road", "path", "plaza"]:
+			continue
+		for r in Building.turns(id):
+			for variant in 12:
+				var b := Building.new()
+				b.setup(1, id, 0, 0)
+				b.rot = r
+				b.variant = variant
+				if b.def.get("requires", "") == "shore":
+					b.side = ["px", "ny", "nx", "py"][variant % 4]
+				for level in (b.levels().size() if b.is_house() else 1):
+					b.level = level
+					var key := b.sprite_key()
+					if key != "" and not Sprites.has(key) and not missing.has(key):
+						missing.append(key)
+	check(missing.is_empty(), "Alle Gebäudebilder vorhanden (%d fehlen: %s)" % [missing.size(), missing.slice(0, 8)])
+
+
+func _free_spot(c: City, size: int) -> Vector2i:
+	for y in range(20, 100):
+		for x in range(20, 100):
+			if _all_free(c, x, y, size):
+				return Vector2i(x, y)
+	return Vector2i(-1, -1)
+
+
+func _all_free(c: City, x: int, y: int, size: int) -> bool:
+	for j in size:
+		for i in size:
+			if not c.can_place_road(x + i, y + j) or not c.can_place("well", x + i, y + j, true).ok:
+				return false
+	return true

@@ -52,6 +52,12 @@ Alle drei sind von Beginn an verfügbar. Plätze entstehen auf freiem Land oder 
 Feldwege. Brücken kosten immer 40 Dn. Die Wegsuche rechnet mit dem langsameren Tempo der Feldwege;
 Walker auf Rundgang bleiben am Rand großer Plätze.
 
+## Gärten und Parks
+
+Bäume (Eiche, Pinie, Zypresse, Olive, Mandel, Palme), Hecke, Blumenbeet und Garten (1×1) sind von Beginn an
+baubar; Peristylgarten (2×2) und Park (3×3) ab Vicus, Heiliger Hain (4×4) ab Municipium. Sie heben die
+Attraktivität und brauchen weder Arbeiter noch Straßenanschluss.
+
 ## Wohnen
 
 **Wohnhaus (2×2)** – Plebejer, stellen 40 % ihrer Bewohner als Arbeitskräfte.
@@ -170,10 +176,19 @@ kein Handel, Import oder Export (mit Mindestvorrat).
 ## Darstellung
 
 * Isometrie 2:1, Feld 64 × 32 px bei Zoom 1; Sprites vorgerendert (Blender/Cycles), Gebäude und
-  Natur in vierfacher (Feld 256 × 128 px), Figuren und Symbole in doppelter Auflösung („res“ im Manifest).
+  Natur in drei- bis vierfacher, Figuren in vierfacher Auflösung („res“ im Manifest). Gebäude als WebP.
+* Gebäude gibt es in vier Richtungen (Farmen und einige Kleinbauten in zwei). Ohne Zutun wenden sie sich
+  zur Straße; E und Q drehen vor dem Bauen oder das ausgewählte Gebäude. Die Richtung ist rein optisch.
+* Wohnhäuser: sechs Bauformen je Stufe, vier je Villa, jeweils in allen Richtungen (`tools/art/houses.py`).
+* Der Straßenbelag reicht bis an die Gebäude, Ecken sind gerundet, Ränder ausgefranst. Um Häuser ist die Erde
+  festgetreten, am Wegrand stehen Büsche, Blumen, Krüge und Kisten.
+* Arbeit ist sichtbar (`src/view/work_scenes.gd`): Farmen reifen in Stufen und werden abgeerntet, Handwerker
+  arbeiten vor der Werkstatt, Vorräte liegen als Stapel, Karren zeigen ihre Ware. Rein optisch, ohne Einfluss auf die Simulation.
 * Materialien (`tools/art/materials.py`) sind prozedural: abgeplatzter Putz über Ziegeln, Quader mit Fugen,
   geäderter Marmor, Bretter, Stroh, Schmutz in Ecken und am Boden. Dachziegel sind einzelne Geometrie.
 * Boden per Shader: weiche Übergänge, animiertes Wasser, lehmfarbenes Straßenpflaster, Feldwege mit Karrenspuren, Plätze mit Randband.
+* Oberfläche: Tafeln aus Marmor mit Bronzeleiste, Kopfleiste in pompejanischem Rot, Mäanderbänder; Texturen und
+  SVG-Symbole erzeugt `tools/art/ui.py`, das Aussehen bündelt `src/ui/ui_theme.gd`.
 * Baumenü: Was der Stadtrang noch nicht erlaubt, erscheint ausgegraut mit dem nötigen Rang.
 * Große Gebäude werden zur korrekten Tiefensortierung in Streifen von einem halben Feld zerlegt.
 * Overlays färben Gebäude (rot schlecht … grün gut) und dunkeln die übrigen ab; nur die Attraktivität
