@@ -15,7 +15,8 @@ env:
 
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: true
+  # Läufe auf main nicht abbrechen, sonst könnte der Austausch des aktuellen Builds halb fertig bleiben.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   test:
@@ -88,6 +89,29 @@ jobs:
           name: ${{ matrix.package }}
           path: dist/${{ matrix.package }}
           retention-days: 14
+
+  current:
+    name: Aktuellen Build bereitstellen
+    if: github.ref == 'refs/heads/main'
+    needs: export
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: Romulus-linux-x86_64.tar.gz
+          path: dist
+
+      - name: Paket für die Download-Seite austauschen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/ci/publish_current.sh dist/Romulus-linux-x86_64.tar.gz
 
   release:
     name: Veröffentlichen
