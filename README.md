@@ -14,7 +14,8 @@ freies Spiel ohne Kampagne, für Linux, Windows und macOS.
   Vigiles, Steuereintreiber und Lastkarren laufen durch die Straßen. Ein Haus bekommt nur, was
   tatsächlich an seiner Tür vorbeikommt.
 - **Natürliche Landschaft**: Wälder mit Unterholz, Felsklippen, Bäche mit Kiesufer, Brandung und Meerestiefe,
-  steinerne Bogenbrücken, sanfte Hügel im warmen Abendlicht.
+  steinerne Bogenbrücken, Bergmassive und Blumenwiesen. Bäume wiegen sich im Wind.
+- **Tag und Nacht, vier Jahreszeiten**: Abends gehen in den Fenstern die Lampen an, im Herbst färbt sich das Laub.
 - **Gärten und Parks**: sechs Baumarten, Hecken, Blumenbeete, Peristylgarten, Park und Heiliger Hain.
 - **Aquädukte**: Ein Schöpfwerk am Ufer hebt Wasser in die Bogenleitung. Sie überquert Straßen und speist Nymphäen,
   die ganze Viertel versorgen und Brände seltener machen.
@@ -53,6 +54,12 @@ freies Spiel ohne Kampagne, für Linux, Windows und macOS.
 | ![Weltkarte und Handel](docs/screenshots/weltkarte.jpg) | ![Berater](docs/screenshots/berater.jpg) |
 
 ![Nahansicht mit Tempel, Markt und Gärten](docs/screenshots/platz.jpg)
+
+![Die Stadt bei Nacht](docs/screenshots/nacht.jpg)
+
+| | |
+|---|---|
+| ![Bergmassiv im Frühsommer](docs/screenshots/berge.jpg) | ![Dieselben Berge im Herbst](docs/screenshots/herbst.jpg) |
 
 ![Küste in der Bucht von Neapolis](docs/screenshots/kueste.jpg)
 

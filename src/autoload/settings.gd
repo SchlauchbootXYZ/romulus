@@ -13,6 +13,7 @@ var fullscreen := false
 var edge_scroll := true
 var autosave := true
 var show_grid := false
+var day_night := true
 
 
 func _ready() -> void:
@@ -66,6 +67,7 @@ func load_settings() -> void:
 	edge_scroll = cfg.get_value("game", "edge_scroll", edge_scroll)
 	autosave = cfg.get_value("game", "autosave", autosave)
 	show_grid = cfg.get_value("game", "show_grid", show_grid)
+	day_night = cfg.get_value("game", "day_night", day_night)
 
 
 func save_settings() -> void:
@@ -78,6 +80,7 @@ func save_settings() -> void:
 	cfg.set_value("game", "edge_scroll", edge_scroll)
 	cfg.set_value("game", "autosave", autosave)
 	cfg.set_value("game", "show_grid", show_grid)
+	cfg.set_value("game", "day_night", day_night)
 	cfg.save(PATH)
 
 

@@ -27,6 +27,8 @@ var drag_start := Vector2i(-1, -1)
 var dragging := false
 var selected: Building = null
 var overlay := ""
+var sky: SkyLayer
+var day: DayCycle
 var reach := {"kind": "", "field": PackedByteArray()}   ## Einzugsgebiet des ausgewählten Gebäudes
 var reached: Array = []         ## Gebäude, die es versorgt
 var _reach_stale := false
@@ -58,9 +60,9 @@ func setup(c: City) -> void:
 	add_child(objects.bridges)
 	add_child(objects)
 	objects.setup(c)
-	var sky := SkyLayer.new()
+	sky = SkyLayer.new()
 	add_child(sky)
-	sky.setup(c.map.size)
+	sky.setup(c)
 	# Farbstimmung nur über der Stadt; die Oberfläche liegt auf Ebenen darüber
 	var grade_layer := CanvasLayer.new()
 	grade_layer.layer = 1
@@ -71,6 +73,7 @@ func setup(c: City) -> void:
 	grade.material.shader = load("res://src/view/grade.gdshader")
 	grade_layer.add_child(grade)
 	add_child(grade_layer)
+	day = DayCycle.new()
 	ghosts = Node2D.new()
 	ghosts.z_index = 10
 	add_child(ghosts)
@@ -84,6 +87,8 @@ func setup(c: City) -> void:
 		if selected == b:
 			select(null))
 	terrain.set_grid(Settings.show_grid)
+	add_child(day)
+	day.setup(self)
 	# Neue Straßen und Häuser ändern das Einzugsgebiet
 	c.tiles_changed.connect(func(_r): _reach_stale = true)
 	c.building_added.connect(func(_b): _reach_stale = true)

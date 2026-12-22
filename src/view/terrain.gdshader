@@ -21,6 +21,8 @@ uniform int overlay_mode = 0;
 // Einzugsgebiet des ausgewählten Gebäudes: 0 aus, 1 Dienst, 2 verschönert, 3 stört
 uniform sampler2D reach_map : filter_nearest, repeat_disable;
 uniform int reach_mode = 0;
+uniform vec3 season_tint = vec3(1.0);   // Farbton und Sättigung des Bewuchses je Jahreszeit
+uniform float season_sat = 1.0;
 uniform float water_time_scale = 1.0;
 uniform vec4 border_color : source_color = vec4(0.07, 0.055, 0.045, 1.0);
 
@@ -250,6 +252,11 @@ void fragment() {
 
 	// Unter Bäumen liegt Schatten, auch schon am Waldrand
 	col *= 1.0 - 0.20 * smoothstep(0.15, 0.9, ma.a);
+
+	// Jahreszeit: wirkt auf alles Grüne, nicht auf Sand und Fels
+	float green = smoothstep(-0.02, 0.05, col.g - col.r + 0.06) * (1.0 - smoothstep(0.3, 0.7, mb.r));
+	vec3 aged = mix(vec3(dot(col, vec3(0.38, 0.50, 0.12))) * vec3(1.06, 1.0, 0.78), col, season_sat) * season_tint;
+	col = mix(col, aged, green);
 
 	// Großflächig wechseln saftige und sonnengebleichte Stellen
 	float bleach = textureLod(noise_tex, p * 0.016 + 0.37, 3.0).a;

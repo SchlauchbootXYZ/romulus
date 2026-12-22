@@ -214,6 +214,11 @@ func set_view_turn(k: int) -> void:
 	material_ref.set_shader_parameter("view_turn", k)
 
 
+func set_season(tint: Vector3, saturation: float) -> void:
+	material_ref.set_shader_parameter("season_tint", tint)
+	material_ref.set_shader_parameter("season_sat", saturation)
+
+
 func set_grid(on: bool) -> void:
 	material_ref.set_shader_parameter("show_grid", on)
 

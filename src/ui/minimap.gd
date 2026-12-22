@@ -19,6 +19,7 @@ func setup(c: City, v: CityView) -> void:
 	city = c
 	view = v
 	_img = Image.create(c.map.size, c.map.size, false, Image.FORMAT_RGB8)
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_rebuild()
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	tooltip_text = "Übersichtskarte – klicken zum Springen"
@@ -46,6 +47,8 @@ func _rebuild() -> void:
 		data[i * 3 + 1] = int(c.g * 255)
 		data[i * 3 + 2] = int(c.b * 255)
 	_img.set_data(n, n, false, Image.FORMAT_RGB8, data)
+	# weich hochgerechnet, damit Ufer und Waldränder rund statt treppig aussehen
+	_img.resize(n * 4, n * 4, Image.INTERPOLATE_CUBIC)
 	if _tex == null:
 		_tex = ImageTexture.create_from_image(_img)
 	else:
@@ -96,7 +99,7 @@ func _draw() -> void:
 	if _tex == null:
 		return
 	draw_set_transform_matrix(_xform())
-	draw_texture(_tex, Vector2.ZERO)
+	draw_texture_rect(_tex, Rect2(Vector2.ZERO, Vector2.ONE * city.map.size), false)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 	# Kameraausschnitt
 	var cam := view.camera
