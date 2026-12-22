@@ -349,6 +349,25 @@ def ambience():
     save("ambience", st, 0.4)
 
 
+def rain():
+    """Schauer: Rauschen, das atmet, dazu einzelne Tropfen auf Dach und Stein."""
+    dur = 20.0
+    x = t(dur)
+    r = np.random.default_rng(41)
+    out = bandpass(r.standard_normal(len(x)), 900, 7000) * (0.8 + 0.2 * np.sin(2 * np.pi * x / 6.3)) * 0.30
+    out += lowpass(r.standard_normal(len(x)), 420) * 0.35
+    for k in range(900):
+        d = r.uniform(0.008, 0.03)
+        xx = t(d)
+        s = np.sin(2 * np.pi * r.uniform(700, 2600) * xx) * np.exp(-xx * 220) * r.uniform(0.05, 0.32)
+        i = int(r.uniform(0, dur - 0.1) * SR)
+        out[i:i + len(s)] += s
+    fade = int(2 * SR)
+    out[:fade] = out[:fade] * np.linspace(0, 1, fade) + out[-fade:] * np.linspace(1, 0, fade)
+    out = out[:-fade]
+    save("rain", np.stack([out, np.roll(out, 1300)], 1), 0.4)
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     sfx_click()
@@ -361,5 +380,6 @@ if __name__ == "__main__":
     sfx_coins()
     sfx_road()
     ambience()
+    rain()
     compose(7, 146.83, 72, 44, 0.85, "music_via_appia")      # D-Dorisch, ruhig
     compose(12, 164.81, 88, 48, 0.9, "music_forum")          # E-Dorisch, lebhafter

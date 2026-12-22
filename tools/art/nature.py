@@ -128,6 +128,108 @@ def beech(rng, M):
     tufts(rng, x, y, 0.15, M)
 
 
+def grown(rng, M, h, spread, forks=3, clear=0.35, rise=0.6, lean=0.0, tuft_r=(0.10, 0.15), flat=0.7, mats=("foliage",), stems=1, thick=0.06,
+          depth=3, x=None, y=None, bare=0.0):
+    """Baum aus echten Verzweigungen: Laub sitzt nur an den Zweigenden, dazwischen bleibt die Krone offen.
+    rise: 1 = Äste streben nach oben, 0 = waagrecht; clear: astfreier Teil des Stamms; bare: Anteil kahler Zweige."""
+    x = 0.5 + rng.uniform(-0.08, 0.08) if x is None else x
+    y = 0.5 + rng.uniform(-0.08, 0.08) if y is None else y
+    tips = []
+
+    def grow(p, a, el, length, r, level):
+        q = (p[0] + math.cos(a) * math.cos(el) * length, p[1] + math.sin(a) * math.cos(el) * length, max(0.1, p[2] + math.sin(el) * length))
+        limb(p, q, r, M["bark"], r * 0.68)
+        if level == 0:
+            tips.append(q)
+            return
+        if level < depth:
+            tips.append(tuple(p[i] * 0.35 + q[i] * 0.65 for i in range(3)))
+        start = rng.uniform(0, math.tau)
+        for i in range(forks):
+            b = start + i / forks * math.tau + rng.uniform(-0.45, 0.45)
+            # Richtung: teils weiter wie der Ast, teils zur Seite
+            dx, dy = math.cos(a) * math.cos(el) * 0.8 + math.cos(b), math.sin(a) * math.cos(el) * 0.8 + math.sin(b)
+            grow(q, math.atan2(dy, dx), rise * rng.uniform(0.55, 1.25) * (0.75 + 0.25 * level / depth), length * rng.uniform(0.58, 0.82) * spread, r * 0.62, level - 1)
+
+    for s in range(stems):
+        a = s / stems * math.tau + rng.uniform(-0.5, 0.5)
+        el = math.pi / 2 - lean * rng.uniform(0.7, 1.2) - (0.45 if stems > 1 else 0.0)
+        grow((x, y, 0.0), a, el, h * clear, thick, depth)
+    for i, (tx, ty, tz) in enumerate(tips):
+        if rng.random() < bare:
+            continue
+        r = rng.uniform(*tuft_r)
+        lib.blob(tx, ty, tz + r * 0.25, r, M[mats[i % len(mats)]], rz=r * flat, disp=0.34, subdiv=2, seed=i)
+    tufts(rng, x, y, 0.14, M, 46)
+
+
+def plane_tree(rng, M):
+    """Platane: hoch, weit ausladend, Laub in getrennten Etagen."""
+    grown(rng, M, 1.25, 0.86, 3, 0.40, 0.62, 0.05, (0.095, 0.15), 0.62, ("foliage", "foliage_light", "foliage"), thick=0.07)
+
+
+def old_oak(rng, M):
+    """Alte Eiche: krummer Stamm, einseitige Krone, einige tote Äste."""
+    grown(rng, M, 0.95, 0.92, 3, 0.36, 0.42, 0.28, (0.10, 0.17), 0.66, ("foliage_dark", "foliage", "foliage"), thick=0.085, bare=0.14)
+
+
+def airy_tree(rng, M):
+    """Esche: lichte, hohe Krone, durch die man die Äste sieht."""
+    grown(rng, M, 1.5, 0.74, 3, 0.42, 0.98, 0.07, (0.065, 0.105), 0.85, ("foliage_light", "foliage_light", "foliage"), thick=0.045)
+
+
+def fig_tree(rng, M):
+    """Feigenbaum: mehrere niedrige Stämme, breite, flache Krone."""
+    grown(rng, M, 0.85, 0.80, 3, 0.36, 0.52, 0.12, (0.09, 0.14), 0.6, ("foliage_light", "foliage"), stems=3, thick=0.042, depth=2)
+
+
+def laurel(rng, M):
+    """Lorbeer: dichter, spitzer Kegel bis zum Boden."""
+    x, y = 0.5 + rng.uniform(-0.08, 0.08), 0.5 + rng.uniform(-0.08, 0.08)
+    h = rng.uniform(0.85, 1.15)
+    limb((x, y, 0), (x, y, h * 0.8), 0.035, M["bark"], 0.015)
+    lib.blob(x, y, h * 0.34, 0.21, M["foliage_dark"], rz=h * 0.34, disp=0.3, subdiv=2)
+    for i in range(38):
+        t = (i + 0.5) / 38
+        a, w = i * 2.4 + rng.uniform(-0.3, 0.3), 0.30 * (1 - t) ** 0.75
+        r = rng.uniform(0.065, 0.11) * (1.15 - 0.5 * t)
+        lib.blob(x + math.cos(a) * w, y + math.sin(a) * w, 0.13 + t * h, r, M[("foliage_dark", "foliage", "foliage_dark")[i % 3]], rz=r * 0.95, disp=0.32, subdiv=2, seed=i)
+
+
+def wild_pear(rng, M):
+    """Kleine Gruppe verschieden hoher, schräg gewachsener Bäume."""
+    for (dx, dy, s) in [(-0.2, 0.12, 0.92), (0.19, -0.16, 0.72)]:
+        grown(rng, M, s, 0.72, 3, 0.40, 0.75, 0.2, (0.075 * s + 0.01, 0.125 * s), 0.8, ("foliage", "foliage_light"), thick=0.04, depth=2, x=0.5 + dx, y=0.5 + dy)
+
+
+def aleppo_pine(rng, M):
+    """Aleppokiefer: schief gewachsen, Nadelpolster in Stufen übereinander."""
+    grown(rng, M, 1.45, 0.72, 3, 0.45, 0.30, 0.22, (0.10, 0.155), 0.42, ("foliage_dark", "foliage", "foliage_dark"), thick=0.05)
+
+
+def acacia(rng, M):
+    """Schirmakazie der Steppe: gegabelte Stämme unter einem flachen, lichten Dach."""
+    x, y = 0.5 + rng.uniform(-0.06, 0.06), 0.5 + rng.uniform(-0.06, 0.06)
+    h = rng.uniform(0.72, 0.95)
+    for i in range(5):
+        a = i * math.tau / 5 + rng.uniform(-0.3, 0.3)
+        d = rng.uniform(0.24, 0.40)
+        m = (x + math.cos(a) * d * 0.35, y + math.sin(a) * d * 0.35, h * 0.55)
+        limb((x, y, 0), m, 0.038, M["bark"], 0.026)
+        limb(m, (x + math.cos(a) * d, y + math.sin(a) * d, h), 0.026, M["bark"], 0.010)
+        for k in range(5):
+            b, q = rng.uniform(0, math.tau), rng.uniform(0.02, 0.17)
+            r = rng.uniform(0.065, 0.105)
+            lib.blob(x + math.cos(a) * d + math.cos(b) * q, y + math.sin(a) * d + math.sin(b) * q, h + rng.uniform(0.0, 0.05), r, M["foliage_olive" if k % 2 else "foliage"],
+                     rz=r * 0.36, disp=0.3, subdiv=2, seed=k + i * 7)
+    tufts(rng, x, y, 0.12, M, 40)
+
+
+def tamarisk(rng, M):
+    """Tamariske: buschig, vielstämmig, blassgrün."""
+    grown(rng, M, 0.72, 0.78, 3, 0.40, 0.95, 0.1, (0.075, 0.12), 0.9, ("foliage_olive", "foliage_olive", "foliage_light"), stems=4, thick=0.024, depth=2)
+
+
 def saplings(rng, M):
     """Jungwuchs: ein paar kleine Bäume und Sträucher in einer Lichtung."""
     for i in range(3):
@@ -374,6 +476,12 @@ MORE_TREES = {
     "pine": [young_pine, oak, saplings, umbrella_pine, beech, young_pine],
     "palm": [palm_group, palm_group, palm, olive_tree, palm_group, bush],
 }
+# vierte Reihe: offene, unregelmäßige Kronen
+WILD_TREES = {
+    "mixed": [plane_tree, old_oak, airy_tree, laurel, fig_tree, wild_pear],
+    "pine": [aleppo_pine, aleppo_pine, old_oak, laurel, wild_pear, plane_tree],
+    "palm": [acacia, tamarisk, palm_group, fig_tree, acacia, tamarisk],
+}
 CRAGS = {2: 4, 3: 4}
 
 TREES = {
@@ -391,8 +499,6 @@ def prop(kind, rng, M):
         for i in range(3):
             x, y = rng.uniform(-0.12, 0.12), rng.uniform(-0.12, 0.12)
             lib.stalks(x - 0.05, y - 0.05, x + 0.05, y + 0.05, 45, rng.uniform(0.06, 0.12), g, rng, width=0.012)
-    elif kind == "flowers":
-        lib.flowers(-0.13, -0.10, 0.13, 0.10, 16, 0.08, rng, [["red", "white"], ["yellow", "violet"]][lib.VARIANT % 2], 0.020)
     elif kind == "bush":
         for i in range(3):
             r = rng.uniform(0.06, 0.11)
@@ -421,14 +527,26 @@ def prop(kind, rng, M):
         for i in range(4):
             x, y = rng.uniform(-0.2, 0.2), rng.uniform(-0.2, 0.2)
             lib.stalks(x - 0.04, y - 0.04, x + 0.04, y + 0.04, 40, rng.uniform(0.09, 0.16), M["leaf_foliage_olive"], rng, width=0.009)
-    elif kind == "meadow":
-        # Blumeninsel: Mohn, Margeriten oder Lavendel zwischen hohem Gras
-        colors = [["red", "red", "white"], ["yellow", "white"], ["violet", "violet", "white"], ["white", "yellow", "red"]][lib.VARIANT % 4]
-        for i in range(9):
-            a, d = rng.uniform(0, math.tau), 0.42 * math.sqrt(rng.random())
-            x, y = math.cos(a) * d, math.sin(a) * d
-            lib.stalks(x - 0.12, y - 0.12, x + 0.12, y + 0.12, 12, rng.uniform(0.04, 0.07), M["leaf_foliage_light"], rng, width=0.010)
-            lib.flowers(x - 0.12, y - 0.12, x + 0.12, y + 0.12, 9, rng.uniform(0.05, 0.08), rng, colors, 0.026)
+    elif kind == "blade":
+        # einzelner kleiner Grasschopf für die Ränder von Wegen und Plätzen
+        lib.stalks(-0.045, -0.035, 0.045, 0.035, 22 + 8 * (lib.VARIANT % 3), rng.uniform(0.045, 0.10), M["leaf_foliage_light" if lib.VARIANT % 3 == 1 else "leaf_grass"], rng, width=0.010)
+    elif kind == "bloom":
+        # wenige Blumen einer Art; ein Blütenstreifen entsteht aus vielen davon
+        color = ["red", "yellow", "violet", "white"][lib.VARIANT // 3]
+        for i in range(1 + lib.VARIANT % 3):
+            x, y = rng.uniform(-0.07, 0.07), rng.uniform(-0.06, 0.06)
+            lib.flowers(x - 0.035, y - 0.03, x + 0.035, y + 0.03, rng.randint(2, 5), rng.uniform(0.045, 0.085), rng, [color], 0.021)
+    elif kind == "lantern":
+        # Öllampe am Holzmast
+        lib.box(-0.018, -0.018, 0, 0.018, 0.018, 0.50, M["wood_dark"], bevel=0.004)
+        lib.box(-0.035, -0.035, 0, 0.035, 0.035, 0.04, M["stone"], bevel=0.006)
+        lib.box(-0.012, -0.010, 0.46, 0.10, 0.010, 0.485, M["wood_dark"], bevel=0.003)
+        limb((0.0, 0, 0.38), (0.07, 0, 0.465), 0.007, M["wood_dark"], 0.007)
+        for (a, b) in [(-1, -1), (1, -1), (-1, 1), (1, 1)]:
+            lib.box(0.085 + a * 0.024 - 0.004, b * 0.024 - 0.004, 0.335, 0.085 + a * 0.024 + 0.004, b * 0.024 + 0.004, 0.43, M["bronze"], bevel=0)
+        lib.box(0.063, -0.022, 0.342, 0.107, 0.022, 0.425, M["cloth_yellow"], bevel=0)
+        lib.box(0.055, -0.030, 0.328, 0.115, 0.030, 0.340, M["bronze"], bevel=0.002)
+        lib.cone(0.085, 0, 0.43, 0.47, 0.045, M["bronze"], seg=4)
     elif kind == "tall":
         for i in range(12):
             a, d = rng.uniform(0, math.tau), 0.38 * math.sqrt(rng.random())
@@ -460,7 +578,7 @@ def prop(kind, rng, M):
         sack(0.04, -0.09, M)
 
 
-PROPS = {"tuft": 3, "flowers": 2, "bush": 3, "stones": 2, "reed": 3, "shore": 3, "dune": 2, "meadow": 4, "tall": 3, "shrub": 3, "barrels": 1, "amphorae": 1, "woodpile": 1, "crates": 1}
+PROPS = {"tuft": 3, "bush": 3, "stones": 2, "reed": 3, "shore": 3, "dune": 2, "tall": 3, "blade": 6, "bloom": 12, "lantern": 1, "shrub": 3, "barrels": 1, "amphorae": 1, "woodpile": 1, "crates": 1}
 
 
 def render_all(out_dir, manifest, only=None):
@@ -468,13 +586,13 @@ def render_all(out_dir, manifest, only=None):
     lib.set_variant(0)
     M = lib.M()
     for style, funcs in TREES.items():
-        for i in range(3 * len(funcs)):  # zwei Wuchsformen je Baumart und eine Reihe mit anderen Arten
+        for i in range(4 * len(funcs)):  # zwei Wuchsformen je Baumart und zwei Reihen mit anderen Arten
             key = "tree_%s_%d" % (style, i + 1)
             if only and not key.startswith(only):
                 continue
             lib.clear()
             rng = random.Random(zlib.crc32(key.encode()))
-            (funcs if i < 12 else MORE_TREES[style])[i % 6](rng, M)
+            (funcs if i < 12 else MORE_TREES[style] if i < 18 else WILD_TREES[style])[i % 6](rng, M)
             undergrowth(rng, M, rng.randint(1, 3) if style != "palm" else rng.randint(0, 2))
             anchor, size = lib.render(out_dir + key + ".webp", (1, 1), shade=0.48)
             manifest.add(key, key + ".webp", anchor, size, [1, 1])
@@ -513,6 +631,6 @@ def render_all(out_dir, manifest, only=None):
             lib.clear()
             lib.set_variant(i)
             prop(kind, random.Random(len(kind) * 13 + i), M)
-            anchor, size = lib.render(out_dir + key + ".webp", (0, 0), margin=2, catcher_pad=0.5, shade=0.22 if kind == "meadow" else 0.62)
+            anchor, size = lib.render(out_dir + key + ".webp", (0, 0), margin=2, catcher_pad=0.5, shade=0.62)
             manifest.add(key, key + ".webp", anchor, size, [0, 0])
     lib.set_variant(0)

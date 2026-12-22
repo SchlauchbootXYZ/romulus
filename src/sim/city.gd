@@ -326,7 +326,7 @@ func place(type: String, x: int, y: int, free := false, rot := -1, share := 1.0)
 	b.setup(next_id, type, x, y)
 	next_id += 1
 	b.side = check.get("side", "")
-	b.variant = rng.randi_range(0, 11)
+	b.variant = rng.randi_range(0, 35)
 	if b.is_house():
 		_vary_from_neighbours(b)
 	if rot >= 0:

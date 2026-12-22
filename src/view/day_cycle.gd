@@ -25,6 +25,7 @@ const SEASONS := [
 
 var hour := 9.5
 var view: CityView
+var weather := Weather.new()
 var _tint: CanvasModulate
 var _season_at := -1.0
 
@@ -34,19 +35,36 @@ func setup(v: CityView) -> void:
 	_tint = CanvasModulate.new()
 	view.add_child(_tint)
 	hour = float(Game.arg("hour", "9.5"))
+	add_child(weather)
 	_apply()
+
+
+func _exit_tree() -> void:
+	Audio.set_rain(0.0)
 
 
 func _process(delta: float) -> void:
 	if Game.SPEEDS[Game.speed_index] > 0 and not Game.args.has("hour"):
 		hour = fmod(hour + delta * 24.0 / DAY_SECONDS * (NIGHT_SPEED if darkness(hour) > 0.5 else 1.0), 24.0)
+	weather.update(delta * float(Game.SPEEDS[Game.speed_index] > 0), hour, int(view.city.tick / Defs.TICKS_PER_MONTH) % 12)
 	_apply()
 
 
 func _apply() -> void:
 	# Mit Overlay oder abgeschaltet bleibt es heller Tag
 	var day := not Settings.day_night or view.overlay != ""
-	_tint.color = Color.WHITE if day else light_at(hour)
+	var clear := 0.0 if view.overlay != "" else 1.0      # Karten mit Overlay zeigen kein Wetter
+	var rain := weather.rain * clear
+	_tint.color = (Color.WHITE if day else light_at(hour)) * Color.WHITE.lerp(Color(0.74, 0.79, 0.86), rain)
+	view.rain.visible = rain > 0.01
+	view.rain.material.set_shader_parameter("rain", rain)
+	view.terrain.set_wet(weather.wet * clear, rain)
+	view.sky.set_weather(weather.mist * clear, rain)
+	Audio.set_rain(rain)
+	# ohne Tageslauf steht die Sonne am frühen Nachmittag still
+	var sun := 13.5 if day else hour
+	view.objects.casts.set_sun(sun, 1.0 - 0.85 * rain)
+	view.objects.set_surface(lerpf(1.0, 0.45, CastShadows.visibility(sun) * (1.0 - 0.85 * rain)), weather.wet * clear)
 	view.objects.set_glow(0.0 if day else glow_at(hour))
 	view.sky.set_night(0.0 if day else darkness(hour))
 	var at := fposmod(float(view.city.tick) / Defs.TICKS_PER_MONTH, 12.0)
@@ -54,7 +72,8 @@ func _apply() -> void:
 		_season_at = at
 		var s := season_at(at)
 		view.terrain.set_season(s[0], s[1])
-		view.objects.set_season(s[2], s[3], at > 1.8 and at < 10.2)
+		view.objects.set_season(s[2], s[3])
+		view.objects.cover.set_season(s[0], at > 1.8 and at < 10.2)
 
 
 func tint() -> Color:

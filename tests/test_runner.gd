@@ -333,7 +333,7 @@ func test_landscape() -> void:
 	var missing := []
 	var keys := []
 	for style in ["mixed", "pine", "palm"]:
-		for i in 18:
+		for i in 24:
 			keys.append("tree_%s_%d" % [style, i + 1])
 	for kind in ["rock", "ore", "marble"]:
 		for i in 10:
@@ -344,7 +344,7 @@ func test_landscape() -> void:
 	for axis in ["x", "y"]:
 		for part in 4:
 			keys.append("bridge_%s_%d" % [axis, part])
-	var props := {"reed": 3, "shore": 3, "dune": 2, "meadow": 4, "tall": 3, "shrub": 3}
+	var props := {"reed": 3, "shore": 3, "dune": 2, "tall": 3, "shrub": 3, "blade": 6, "bloom": 12, "lantern": 1}
 	for kind: String in props:
 		for i: int in props[kind]:
 			keys.append("prop_%s_%d" % [kind, i])
@@ -833,3 +833,94 @@ func _all_free(c: City, x: int, y: int, size: int) -> bool:
 			if not c.can_place_road(x + i, y + j) or not c.can_place("well", x + i, y + j, true).ok:
 				return false
 	return true
+
+
+# ---------------------------------------------------------------- Licht, Wetter, Bodenbewuchs
+func test_house_forms() -> void:
+	var missing := []
+	for level in range(1, 8):
+		for v in Defs.house_skins("pleb", level):
+			for turn in 4:
+				var key := "house_pleb_%d_%d%s" % [level, v, Building.turn_suffix(turn)]
+				if not Sprites.has(key):
+					missing.append(key)
+	check(missing.is_empty(), "alle Hausformen haben Bilder: %s" % [missing])
+	check(Defs.house_skins("pleb", 1) == 6 and Defs.house_skins("pleb", 4) == 9, "Zelte in sechs, Häuser in neun Formen")
+
+
+func test_cast_shadows() -> void:
+	var morning := CastShadows.direction(7.5)
+	var noon := CastShadows.direction(12.75)
+	var evening := CastShadows.direction(18.0)
+	check(morning.length() > noon.length() * 1.5 and evening.length() > noon.length() * 1.5, "mittags sind Schatten am kürzesten")
+	check(morning.y > 0.0 and evening.y < 0.0, "Schatten wandern mit der Sonne")
+	check(CastShadows.visibility(2.0) == 0.0 and CastShadows.visibility(12.0) == 1.0, "nachts wirft nichts einen Schatten")
+
+
+func test_weather() -> void:
+	var before := Settings.weather
+	var w := Weather.new()
+	Settings.weather = true
+	w._goal = 1.0
+	w._left = 1000.0
+	for i in 60:
+		w.update(1.0, 12.0, 10)
+	check(w.rain == 1.0 and w.wet == 1.0 and w.mist == 0.0, "Schauer macht nass, mittags kein Nebel")
+	w._goal = 0.0
+	for i in 20:
+		w.update(1.0, 6.5, 10)
+	check(w.rain == 0.0 and w.wet > 0.4 and w.mist > 0.5, "Wege trocknen langsam, morgens steht Nebel")
+	Settings.weather = false
+	w.update(1.0, 6.5, 10)
+	check(w.rain == 0.0 and w.wet == 0.0 and w.mist == 0.0, "Wetter lässt sich abschalten")
+	Settings.weather = before
+	w.free()
+
+
+func test_trails() -> void:
+	# ein Weg läuft um eine Ecke, sonst nur Wiese: getreten wird allein in der Ecke
+	var n := 12
+	var blank := PackedByteArray()
+	blank.resize(n * n)
+	var grass := blank.duplicate()
+	grass.fill(CityMap.Terrain.GRASS)
+	var none := TerrainLayer.trail_field(n, grass, blank, blank, blank)
+	check(none.count(0) == none.size(), "ohne Wege und Häuser entstehen keine Trampelpfade")
+	var c := City.create("tiber")
+	DemoBuilder.build(c, 2, false)
+	var m := c.map
+	var layer := TerrainLayer.new()
+	var lots := PackedByteArray()
+	lots.resize(m.size * m.size)
+	var field := TerrainLayer.trail_field(m.size, m.terrain, m.roads, m.trees, lots)
+	check(field.count(0) < field.size(), "in der Stadt entstehen Trampelpfade")
+	check(field == TerrainLayer.trail_field(m.size, m.terrain, m.roads, m.trees, lots), "Trampelpfade bleiben beim Neuladen gleich")
+	layer.free()
+
+
+func test_ground_cover() -> void:
+	var c := City.create("tiber")
+	var cover := GroundCover.new()
+	cover.setup(c)
+	var blooming := 0
+	var wrong := 0
+	for y in c.map.size:
+		for x in c.map.size:
+			var f := cover.flowers_on(x, y)
+			blooming += int(f > 0)
+			wrong += int(f > 0 and (c.map.is_water(x, y) or c.map.has_road(x, y)))
+	check(blooming > 100 and blooming < c.map.size * c.map.size / 2, "Blumen wachsen in Streifen (%d Felder)" % blooming)
+	check(wrong == 0, "keine Blumen auf Wasser und Wegen")
+	cover.free()
+
+
+func test_start_screen() -> void:
+	var menu := MainMenu.new()
+	add_child(menu)
+	for page in ["_title_page", "_maps_page", "_settings_page", "_load_page", "_about_page"]:
+		menu.call(page)
+		check(menu._page.get_child_count() >= 2, "Seite %s hat Inhalt und Leiste" % page)
+	menu._maps_page()
+	menu._select_map("campania")
+	check(menu._name.text == Defs.maps["campania"].city, "Kartenwahl schlägt den Stadtnamen vor")
+	menu.free()

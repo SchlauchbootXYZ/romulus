@@ -178,7 +178,7 @@ die Vorlagen für eine Plattform (`Linux`, `Windows` oder `macOS`) statt des ges
 | `src/ui` | Menüs, HUD, Infofenster, Berater, Weltkarte |
 | `src/autoload` | Spieldaten, Einstellungen, Sprites, Audio, Spielzustand |
 | `data` | Spielwerte als JSON (Gebäude, Waren, Häuser, Ränge, Götter, Handel, Karten) |
-| `tools/art` | Blender- und Python-Pipeline für Gebäude, Figuren, Natur, Boden (`ground.py`), Oberfläche (`ui.py`), Schriftzug (`logo.py`), Titelbild (`keyart.py`), Symbole und Weltkarte |
+| `tools/art` | Blender- und Python-Pipeline für Gebäude, Figuren, Natur, Boden (`ground.py`), Oberfläche (`ui.py`), Titelbild (`keyart.py`, eigene 3D-Landschaft in 4K), Startbild (`splash.py`), Symbole und Weltkarte |
 | `tools/audio` | Synthese der Musik und Klangeffekte |
 | `tests` | Simulationstests (Wachstum, Speichern/Laden, Feuer, Handel, Götter …) |
 | `docs/DESIGN.md` | Design-Dokument mit allen Regeln und Werten |

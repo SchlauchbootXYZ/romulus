@@ -40,7 +40,12 @@ const BUILD_CATEGORY_NAMES := {
 const VARIED_SPRITES := ["garden", "flowerbed", "hedge", "plant_oak", "plant_pine", "plant_cypress",
 		"plant_olive", "plant_almond", "plant_palm"]
 ## Grundrisse je Ausbaustufe (Sprite house_<Art>_<Stufe>_<Grundriss>)
-const HOUSE_SKINS := {"pleb": 6, "villa": 4}
+const HOUSE_SKINS := {"pleb": 9, "villa": 4}
+
+
+## Zelte gibt es nur in sechs Formen
+static func house_skins(type: String, level: int) -> int:
+	return 6 if type == "pleb" and level == 1 else HOUSE_SKINS[type]
 ## Ausrichtung eines Gebäudes 0..3: Richtung, in die seine Vorderseite zeigt
 const FRONTS := [Vector2i(0, 1), Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0)]
 ## Ab diesem Fortschritt (0..100) zeigt ein Feld die nächste Wuchsstufe; die letzte ist die Ernte.

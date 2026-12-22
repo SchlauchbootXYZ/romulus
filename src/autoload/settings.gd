@@ -14,6 +14,7 @@ var edge_scroll := true
 var autosave := true
 var show_grid := false
 var day_night := true
+var weather := true
 
 
 func _ready() -> void:
@@ -68,6 +69,7 @@ func load_settings() -> void:
 	autosave = cfg.get_value("game", "autosave", autosave)
 	show_grid = cfg.get_value("game", "show_grid", show_grid)
 	day_night = cfg.get_value("game", "day_night", day_night)
+	weather = cfg.get_value("game", "weather", weather)
 
 
 func save_settings() -> void:
@@ -81,6 +83,7 @@ func save_settings() -> void:
 	cfg.set_value("game", "autosave", autosave)
 	cfg.set_value("game", "show_grid", show_grid)
 	cfg.set_value("game", "day_night", day_night)
+	cfg.set_value("game", "weather", weather)
 	cfg.save(PATH)
 
 

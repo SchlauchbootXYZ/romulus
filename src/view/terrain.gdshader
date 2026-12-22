@@ -18,6 +18,9 @@ uniform sampler2D mask_c : filter_linear, repeat_disable;
 // Wellen, Schaum und Lichtnetze (tools/art/water.py); flow_map: RG Strömung (0,5 = still), B Tempo
 uniform sampler2D water_tex : filter_linear_mipmap, repeat_enable;
 uniform sampler2D flow_map : filter_linear, repeat_disable;
+uniform sampler2D trail_map : filter_linear, repeat_disable;   // Trampelpfade quer über die Wiesen
+uniform float wet = 0.0;       // nasse Wege und Pfützen nach Regen
+uniform float rain = 0.0;      // fallende Tropfen
 uniform float map_size = 128.0;
 uniform bool show_grid = false;
 uniform int overlay_mode = 0;
@@ -201,6 +204,20 @@ vec3 overlay_ramp(float v) {
 	vec3 mid = vec3(0.95, 0.80, 0.25);
 	vec3 good = vec3(0.30, 0.75, 0.30);
 	return v < 0.5 ? mix(bad, mid, v * 2.0) : mix(mid, good, (v - 0.5) * 2.0);
+}
+
+// Ringe, die Regentropfen auf Pfützen und Wasser schlagen
+float drops(vec2 p, float amount) {
+	float sum = 0.0;
+	for (int i = 0; i < 2; i++) {
+		vec2 q = p * (3.1 + float(i) * 1.7) + float(i) * 11.3;
+		float beat = TIME * 1.25 + hash12(floor(q)) * 7.0;
+		vec2 c = 0.5 + (hash22(floor(q) + floor(beat) * 1.7) - 0.5) * 0.5;
+		float t = fract(beat);
+		float d = length(fract(q) - c);
+		sum += smoothstep(0.045, 0.0, abs(d - t * 0.26)) * (1.0 - t) * step(hash12(floor(q) + floor(beat)), amount);
+	}
+	return sum;
 }
 
 void fragment() {
@@ -416,10 +433,11 @@ void fragment() {
 		}
 		// abgerundete Ecken statt rechter Winkel
 		float edge = min(smin(open_x, open_y, 0.55), open_diag);
-		float fray = n1 * 0.22 + (texture(noise_tex, p * 0.21).b - 0.5) * 0.24;
+		float fray = n1 * 0.26 + (texture(noise_tex, p * 0.21).b - 0.5) * 0.30 + (texture(noise_tex, p * 0.83).a - 0.5) * 0.16;
 		// Festgetretene Erde: unter Gebäuden, am Straßenrand und um die Häuser
 		vec4 earth_s = vec4(0.0);
-		if (flags > 0.0 || near_way < 0.6 || near_lot < 0.6) {
+		float trail = texture(trail_map, muv).r;
+		if (flags > 0.0 || near_way < 0.6 || near_lot < 0.6 || trail > 0.02) {
 			earth_s = soil_at(L_EARTH, uv, dx, dy, vary);
 			fray += (earth_s.a - 0.5) * 0.10;
 		}
@@ -430,6 +448,12 @@ void fragment() {
 		} else if (flags != 1.0 && flags != 2.0) {
 			float reach = flags == 3.0 ? 0.42 : 0.24;
 			earth_w = 0.75 * smoothstep(reach, 0.0, min(near_way + 0.03, near_lot) + fray);
+		}
+		if (is_open(flags)) {
+			// Trampelpfad: in der Mitte blanke Erde, zum Rand hin nur niedergetretenes Gras
+			float worn = trail + n1 * 0.45 + (earth_s.a - 0.5) * 0.20 - 0.06;
+			col *= 1.0 - 0.07 * smoothstep(0.12, 0.45, worn) * step(0.02, trail);
+			earth_w = max(earth_w, 0.80 * smoothstep(0.38, 0.72, worn) * step(0.02, trail));
 		}
 		if (!water_here) {
 			col = mix(col, earth, earth_w);
@@ -462,7 +486,14 @@ void fragment() {
 				medal = max(q.x, q.y);
 			}
 			vec3 slab = plaza_slabs(p, border, medal, nz_fine.a * 0.6 + nz.g * 0.4);
-			col = mix(col * 0.7, slab, smoothstep(0.0, 0.03, border));
+			// zur Wiese hin fehlen Platten, in den Fugen steht Gras
+			float loose = edge + (hash12(floor(p * 3.0)) - 0.45) * 0.24 + fray * 0.55;
+			vec3 gap = mix(earth, g.rgb, smoothstep(0.40, 0.62, nz_fine.b + n2 * 0.4));
+			vec2 joint = min(fract(p * 3.0), 1.0 - fract(p * 3.0));
+			float weed = smoothstep(0.09, 0.03, min(joint.x, joint.y)) * smoothstep(0.75, 0.15, edge) * smoothstep(0.44, 0.60, nz_fine.a + n1 * 0.3);
+			slab = mix(slab, g.rgb * 0.92, 0.80 * weed);
+			slab = mix(gap, slab, smoothstep(0.02, 0.09, loose));
+			col = mix(col * 0.7, slab, smoothstep(0.0, 0.03, border + step(edge, 0.45) * 0.03));
 		} else if (flags == 3.0 && !water_here) {
 			// Feldweg: Karrenspuren entlang der Mittellinien zu den Nachbarfeldern
 			vec2 c = l - 0.5;
@@ -485,7 +516,7 @@ void fragment() {
 			col = mix(col, way, body);
 		} else if (flags == 1.0 && !water_here) {
 			// Straße: bis an die Häuser heran, zur Wiese hin lösen sich die Steine unregelmäßig auf
-			float body = edge - 0.09 + fray * 0.75;
+			float body = edge - 0.09 + fray * 0.95;
 			vec4 stones = textureGrad(ground, vec3(uv, L_PAVING), dx, dy) * vec4(0.98, 0.91, 0.82, 1.0);
 			// stellenweise liegt Erde über den Steinen
 			vec3 road = mix(stones.rgb, earth, 0.75 * smoothstep(0.56, 0.74, nz_fine.r * 0.55 + nz.g * 0.45 + (earth_s.a - 0.5) * 0.12));
@@ -493,6 +524,21 @@ void fragment() {
 			road *= 0.93 + 0.09 * smoothstep(0.1, 0.45, min(edge, 0.5));
 			col = mix(col, earth, smoothstep(-0.12, 0.02, body));
 			col = mix(col, road, smoothstep(0.0, 0.05, body - stones.a * 0.16));
+		}
+	}
+
+	// Nasse Wege: dunkler Belag mit Pfützen, in denen sich der Himmel spiegelt
+	if (wet > 0.0) {
+		bool way_here = inside && is_way(flags) && !is_water(ttype(here));
+		float level = texture(noise_tex, p * 0.17 + 0.4).b * 0.62 + texture(noise_tex, p * 0.71).g * 0.38;
+		float puddle = way_here ? smoothstep(0.62, 0.68, level + 0.10 * wet) * wet : 0.0;
+		float on_water = smoothstep(0.42, 0.55, ma.r);
+		col *= 1.0 - wet * (1.0 - on_water) * (way_here ? 0.30 : 0.13);
+		vec3 heaven = mix(vec3(0.36, 0.41, 0.47), vec3(0.62, 0.68, 0.74), nz.r);
+		col = mix(col, heaven, puddle * 0.62);
+		col += vec3(0.05, 0.055, 0.065) * wet * smoothstep(0.45, 0.75, nz_fine.g) * float(way_here);
+		if (rain > 0.01) {
+			col += vec3(0.20, 0.22, 0.24) * drops(p, 0.75 * rain) * max(puddle, on_water);
 		}
 	}
 
