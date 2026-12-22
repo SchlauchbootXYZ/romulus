@@ -37,9 +37,13 @@ var _crags: Array = []             ## Sprite2D-Streifen der Bergstöcke
 var _crag_tiles: Dictionary = {}   ## Feldindex -> true, wenn ein Bergstock darauf steht
 var _wind: ShaderMaterial          ## Bäume und Schilf im Wind, immergrün
 var _wind_leaf: ShaderMaterial     ## dasselbe mit Laub, das sich im Herbst färbt
+var _solid: ShaderMaterial         ## Gebäude und Kleinkram, siehe solid.gdshader
 var _glow: ShaderMaterial
+var cover: GroundCover             ## Grasschöpfe und Blumen am Boden
+var casts: CastShadows             ## wandernde Schatten
 var _glow_now := 0.0
-var _blooming := true              ## im Winter verschwinden die Blumeninseln
+var _lamp_tex: Texture2D
+var _lamp_glow: ShaderMaterial
 var _lights: Dictionary = {}       ## Gebäude-ID -> Streifen des Nachtlichts
 var _bridges: Dictionary = {}      ## Feldindex -> Sprite2D
 var lifted_id := 0                 ## Gebäude, das gerade versetzt wird: durchscheinend
@@ -59,9 +63,13 @@ func setup(c: City) -> void:
 	_wind = ShaderMaterial.new()
 	_wind.shader = load("res://src/view/wind.gdshader")
 	_wind_leaf = _wind.duplicate()
+	_solid = ShaderMaterial.new()
+	_solid.shader = load("res://src/view/solid.gdshader")
 	_glow = ShaderMaterial.new()
 	_glow.shader = load("res://src/view/glow.gdshader")
 	_glow.set_shader_parameter("glow", 0.0)
+	_lamp_glow = ShaderMaterial.new()
+	_lamp_glow.shader = load("res://src/view/lamp.gdshader")
 	_place_crags()
 	var n := city.map.size
 	for i in n * n:
@@ -96,6 +104,8 @@ func rebuild() -> void:
 	for i in _aqueducts.keys():
 		_drop_aqueduct(i)
 	refresh_aqueducts()
+	cover.rebuild()
+	casts.rebuild()
 	_work_timer = 0.0
 
 
@@ -122,7 +132,7 @@ func refresh_aqueducts() -> void:
 			if _aqueducts[i][0].get_meta("key") == key:
 				continue
 			_drop_aqueduct(i)
-		var top := Defs.iso(Defs.view_corner(Vector2(x, y), 1.0))
+		var top := Defs.site(Vector2(x, y), 1.0)
 		var parts := []
 		for k: String in [key, key.trim_suffix("_w") + "_s"]:
 			var sp := Sprite2D.new()
@@ -193,6 +203,8 @@ func _on_removed(b: Building) -> void:
 
 
 func _refresh_around(r: Rect2i) -> void:
+	cover.refresh(r)
+	casts.refresh(r.grow(1))
 	r = r.grow(1)
 	for ty in range(r.position.y, r.end.y):
 		for tx in range(r.position.x, r.end.x):
@@ -204,6 +216,7 @@ func _on_updated(b: Building) -> void:
 	_remove_building(b.id)
 	if city.buildings.has(b.id):
 		_add_building(b)
+	casts.refresh(Rect2i())
 
 
 func _remove_building(id: int) -> void:
@@ -229,6 +242,7 @@ func _add_building(b: Building) -> void:
 	var tint := _base_modulate(b)
 	for s: Sprite2D in sprites:
 		s.modulate = tint
+		s.material = _solid
 		add_child(s)
 	_buildings[b.id] = sprites
 	_add_layers(b, key, tint)
@@ -243,7 +257,7 @@ func _add_building(b: Building) -> void:
 func _add_layers(b: Building, key: String, tint: Color) -> void:
 	if b.type not in WorkScenes.OPEN:
 		return
-	var top := Defs.iso(Defs.view_corner(Vector2(b.x, b.y), b.size))
+	var top := Defs.site(Vector2(b.x, b.y), b.size)
 	for layer: String in ["_spina", "_front"]:
 		var k := key.replace(b.type, b.type + layer)
 		if not Sprites.has(k):
@@ -263,13 +277,13 @@ func _add_layers(b: Building, key: String, tint: Color) -> void:
 
 ## Sortierposition auf offenen Grundstücken: vor allen Bildstreifen; depth -2..2 = hinter bis vor der Mitte
 func _open_sort(b: Building, depth: float) -> float:
-	return Defs.iso(Defs.view_corner(Vector2(b.x, b.y), b.size)).y + b.size * STRIP + 1.0 + clampf(depth, -2.0, 2.0) * 0.4
+	return Defs.site(Vector2(b.x, b.y), b.size).y + b.size * STRIP + 1.0 + clampf(depth, -2.0, 2.0) * 0.4
 
 
 ## Zerlegt ein Gebäudebild in Streifen mit passender Sortierposition; width = Breite eines Einzelbildes.
 static func make_strips(tex: Texture2D, anchor: Vector2, sc: float, tile: Vector2i, s: int, width := 0.0) -> Array:
 	var out := []
-	var top := Defs.iso(Defs.view_corner(Vector2(tile), s))
+	var top := Defs.site(Vector2(tile), s)
 	var w := width if width > 0.0 else float(tex.get_width())
 	var h := float(tex.get_height())
 	var count := 2 * s
@@ -325,9 +339,9 @@ func _base_modulate(b: Building) -> Color:
 	if b.is_house():
 		# Kein Haus gleicht genau dem anderen: leicht andere Helligkeit und Wärme
 		var h := hash(Vector2i(b.x, b.y))
-		var light := 0.93 + float(h % 100) * 0.0011
-		var warm := float((h / 100) % 100) * 0.0006
-		return Color(light + warm, light + warm * 0.3, light - warm)
+		var light := 0.89 + float(h % 100) * 0.0015
+		var warm := (float((h / 100) % 100) - 35.0) * 0.0009
+		return Color(light + warm, light + warm * 0.25, light - warm)
 	return Color.WHITE
 
 
@@ -377,7 +391,7 @@ func set_highlight(id: int) -> void:
 # ================================================================ Feuer
 func _add_fire(b: Building) -> void:
 	var root := Node2D.new()
-	var top := Defs.iso(Defs.view_corner(Vector2(b.x, b.y), b.size))
+	var top := Defs.site(Vector2(b.x, b.y), b.size)
 	root.position = Vector2(top.x, top.y + b.size * STRIP + 2.0)
 	var spots := [Vector2(b.x + b.size * 0.5, b.y + b.size * 0.5)]
 	if b.size >= 2:
@@ -546,7 +560,7 @@ func _sheet_sprite(key: String) -> Sprite2D:
 func _put_on(b: Building, node: Node2D, p: Vector2, z: float, depth := NAN) -> void:
 	var corner := Defs.view_corner(Vector2(b.x, b.y), b.size)
 	var at := Defs.iso(corner + p) - Vector2(0.0, z * Defs.TILE_Z)
-	var top := Defs.iso(corner)
+	var top := Defs.site(Vector2(b.x, b.y), b.size)
 	# Vor jeden Bildstreifen, den der Knoten (etwa 20 px breit) berührt
 	var closest := floorf(maxf(0.0, absf(at.x - top.x) - 10.0) / STRIP) * STRIP
 	var sort_y := top.y + b.size * STRIP - closest * 0.5 + 0.2 + (p.x + p.y) * 0.1
@@ -684,7 +698,9 @@ func _refresh_static(x: int, y: int) -> void:
 	var m := city.map
 	var i := m.idx(x, y)
 	var key := ""
-	if m.occupant[i] == 0 and m.roads[i] == 0 and m.aqueducts[i] == 0:
+	if m.roads[i] == 1:
+		key = _lantern_key(x, y)
+	elif m.occupant[i] == 0 and m.roads[i] == 0 and m.aqueducts[i] == 0:
 		if m.trees[i] > 0:
 			key = _tree_key(x, y)
 		else:
@@ -702,7 +718,7 @@ func _refresh_static(x: int, y: int) -> void:
 				CityMap.Terrain.DEEP:
 					pass
 				_:
-					key = _wayside_key(x, y)
+					key = _wayside_key(x, y) if m.is_flat(x, y) else _hillside_key(x, y)
 	_refresh_bridge(x, y)
 	var old: Sprite2D = _statics.get(i)
 	if key == "":
@@ -719,19 +735,25 @@ func _refresh_static(x: int, y: int) -> void:
 		old.queue_free()
 	var a := Sprites.anchor(key)
 	var sc := Sprites.scale_of(key)
-	var top := Defs.iso(Defs.view_corner(Vector2(x, y), 1.0))
+	var top := Defs.site(Vector2(x, y), 1.0)
 	var sp := Sprite2D.new()
 	sp.texture = tex
 	sp.centered = false
 	sp.scale = Vector2(sc, sc)
+	if key == "prop_lantern_0":
+		sp.position = Defs.tile_to_screen(Vector2(x, y) + _lantern_spot(x, y))
+		sp.offset = -a
+		sp.material = _solid
+		_add_lamp(sp, sc)
+		add_child(sp)
+		_statics[i] = sp
+		return
 	if key.begins_with("prop_"):
 		sp.position = Defs.tile_to_screen(Vector2(x, y) + _wayside_spot(x, y))
 		sp.offset = -a
+		sp.material = _solid
 		if key.begins_with("prop_reed") or key.begins_with("prop_tall"):
 			sp.material = _wind
-		if key.begins_with("prop_meadow"):
-			sp.set_meta("flowers", true)
-			sp.visible = _blooming
 		add_child(sp)
 		_statics[i] = sp
 		return
@@ -750,23 +772,44 @@ func _refresh_static(x: int, y: int) -> void:
 		var warm := (_rand(x / 5, y / 5, 5) - 0.4) * 0.16 + (_rand(x, y, 6) - 0.5) * 0.10
 		sp.modulate = Color(light * (1.0 + warm), light, light * (1.0 - warm * 0.8))
 		sp.material = _wind_leaf if LEAFY.get(city.map.tree_style, []).has(int(key.get_slice("_", 2))) else _wind
+	elif key.begins_with("rock_ore"):
+		sp.modulate = ORE_TONE
+	elif key.begins_with("rock_") and not city.map.is_rock(x, y):
+		# lose Brocken am Hang, mal faustgroß, mal mannshoch
+		var size := 0.45 + 0.65 * _rand(x, y, 62)
+		var foot := top + Vector2(0.0, STRIP * 0.5)
+		origin = foot + (origin - foot) * size
+		sp.scale *= size
 	sp.offset = (origin - sp.position + jitter) / sp.scale.x
+	if tree:
+		sp.set_meta("foot", a + Vector2(0.0, STRIP * 0.5 / sc))
 	add_child(sp)
 	_statics[i] = sp
 
 
 ## Laubbäume je Waldart (Nummern der Bilder); alle anderen sind immergrün
-const LEAFY := {"mixed": [1, 2, 5, 7, 8, 11, 13, 14, 15, 16, 17, 18], "pine": [14, 15, 17]}
+const LEAFY := {"mixed": [1, 2, 5, 7, 8, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 24], "pine": [14, 15, 17, 21, 23, 24], "palm": [22]}
 
 
-func set_season(leaf_color: Vector3, amount: float, blooming: bool) -> void:
-	if blooming != _blooming:
-		_blooming = blooming
-		for sp: Sprite2D in _statics.values():
-			if sp.has_meta("flowers"):
-				sp.visible = blooming
+func set_season(leaf_color: Vector3, amount: float) -> void:
 	_wind_leaf.set_shader_parameter("leaf_color", leaf_color)
 	_wind_leaf.set_shader_parameter("leaf_mix", amount)
+
+
+## painted: Stärke der mitgemalten Schatten neben den wandernden; wet: nasse Dächer und Blätter
+func set_surface(painted: float, wet: float) -> void:
+	for m: ShaderMaterial in [_solid, _wind, _wind_leaf]:
+		m.set_shader_parameter("painted", painted)
+		m.set_shader_parameter("wet", wet)
+
+
+## Für die wandernden Schatten: [Bild, Fußpunkt, Fußpunkt im Bild, Maßstab] eines Baums oder []
+func tree_at(x: int, y: int) -> Array:
+	var sp: Sprite2D = _statics.get(city.map.idx(x, y))
+	if sp == null or not sp.has_meta("foot"):
+		return []
+	var foot: Vector2 = sp.get_meta("foot")
+	return [sp.texture, sp.position + (sp.offset + foot) * sp.scale.x, foot, sp.scale.x]
 
 
 ## Helligkeit der Fenster und Laternen, 0 am Tag
@@ -777,8 +820,11 @@ func set_glow(k: float) -> void:
 		for strips: Array in _lights.values():
 			for sp: Sprite2D in strips:
 				sp.visible = k > 0.0
+		for sp: Sprite2D in get_tree().get_nodes_in_group("lamps"):
+			sp.visible = k > 0.0
 	_glow_now = k
 	_glow.set_shader_parameter("glow", k)
+	_lamp_glow.set_shader_parameter("glow", k)
 
 
 func _add_lights(b: Building, key: String) -> void:
@@ -794,6 +840,43 @@ func _add_lights(b: Building, key: String) -> void:
 	_lights[b.id] = strips
 
 
+## Laternen stehen an Straßenecken zwischen den Häusern, nicht draußen an der Via.
+func _lantern_key(x: int, y: int) -> String:
+	if posmod(x * 2 + y * 3, 7) != 0:
+		return ""
+	return "prop_lantern_0" if _lantern_side(x, y) != Vector2i.ZERO else ""
+
+
+## Seite, an der die Laterne steht: zu einem Gebäude hin
+func _lantern_side(x: int, y: int) -> Vector2i:
+	for d: Vector2i in Walker.DIRS:
+		var b := city.building_at(x + d.x, y + d.y) if city.map.in_bounds(x + d.x, y + d.y) else null
+		if b and b.kind != "ruin" and b.access != Vector2i(x, y):
+			return d
+	return Vector2i.ZERO
+
+
+func _lantern_spot(x: int, y: int) -> Vector2:
+	var d := _lantern_side(x, y)
+	return Vector2(0.5, 0.5) + Vector2(d) * 0.40 + Vector2(d.y, d.x) * 0.36
+
+
+## Lichtschein am Boden und an der Lampe selbst; beide leuchten nur nachts
+func _add_lamp(post: Sprite2D, sc: float) -> void:
+	if _lamp_tex == null:
+		_lamp_tex = _make_soft_dot(Color.WHITE)
+	for part: Array in [[Vector2(0.0, 0.0), Vector2(150.0, 78.0), Color(0.66, 0.36, 0.13)], [Vector2(3.0, -15.0), Vector2(34.0, 34.0), Color(1.0, 0.70, 0.34)]]:
+		var g := Sprite2D.new()
+		g.texture = _lamp_tex
+		g.material = _lamp_glow
+		g.position = part[0] / sc
+		g.scale = part[1] / _lamp_tex.get_size() / sc
+		g.modulate = part[2]
+		g.visible = _glow_now > 0.0
+		g.add_to_group("lamps")
+		post.add_child(g)
+
+
 ## Zufallszahl 0..1, fest je Feld
 static func _rand(x: int, y: int, salt: int) -> float:
 	return float(hash(Vector3i(x, y, salt)) % 10007) / 10006.0
@@ -801,8 +884,8 @@ static func _rand(x: int, y: int, salt: int) -> float:
 
 ## Baumart: benachbarte Felder tragen gern dieselbe Reihe, so entstehen Haine statt eines Gemischs
 func _tree_key(x: int, y: int) -> String:
-	var row := int(_rand(x / 4, y / 4, 8) * 3.0) if _rand(x, y, 7) < 0.55 else int(_rand(x, y, 9) * 3.0)
-	return "tree_%s_%d" % [city.map.tree_style, city.map.trees[city.map.idx(x, y)] + 6 * mini(row, 2)]
+	var row := int(_rand(x / 4, y / 4, 8) * 4.0) if _rand(x, y, 7) < 0.55 else int(_rand(x, y, 9) * 4.0)
+	return "tree_%s_%d" % [city.map.tree_style, city.map.trees[city.map.idx(x, y)] + 6 * mini(row, 3)]
 
 
 ## Anzahl der bewaldeten Nachbarfelder, 0..4
@@ -831,9 +914,29 @@ func _place_crags() -> void:
 		var tex := Sprites.texture(key)
 		if tex == null:
 			continue
-		for sp: Sprite2D in make_strips(tex, Sprites.anchor(key), Sprites.scale_of(key), at, s):
+		# zur Mitte des Gebirges hin höher, um die Mitte der Grundfläche vergrößert
+		var sc := Sprites.scale_of(key)
+		var grown := sc * (0.86 + 0.24 * _rand(at.x, at.y, 33) + 0.035 * mini(_mountain_depth(at + Vector2i(s / 2, s / 2)), 8))
+		var foot := Vector2(0.0, s * STRIP * 0.5)
+		for sp: Sprite2D in make_strips(tex, Sprites.anchor(key) + foot / sc - foot / grown, grown, at, s):
+			sp.modulate = ORE_TONE if key.begins_with("crag_ore") else Color.WHITE
 			add_child(sp)
 			_crags.append(sp)
+
+
+const ORE_TONE := Color(0.86, 0.92, 0.96)     ## Eisenerz nur rostig überhaucht statt orange
+
+
+## Felder bis zum Rand des Felsgebiets
+func _mountain_depth(t: Vector2i) -> int:
+	var d := 0
+	while d < 8:
+		for o: Vector2i in Walker.DIRS:
+			var q := t + o * (d + 1)
+			if not city.map.in_bounds(q.x, q.y) or not city.map.is_rock(q.x, q.y):
+				return d
+		d += 1
+	return d
 
 
 ## [[Feld, Größe, Bild], …]
@@ -884,6 +987,17 @@ func _rock_key(kind: String, x: int, y: int) -> String:
 	if around >= 8:
 		return "rock_%s_%d" % [kind, 5 + h % 6] if h / 7 % 5 < 4 else "rock_%s_%d" % [kind, 1 + h % 4]
 	return "rock_%s_%d" % [kind, 1 + h % 4] if h / 7 % 6 < 5 else ""
+
+
+## Am Hang liegen Felsbrocken in lockeren Gruppen, dazwischen Büsche und Steine.
+func _hillside_key(x: int, y: int) -> String:
+	var h := _hash(x * 5 + 3, y * 3 + 11)
+	var cluster := _rand(x / 4, y / 4, 61)
+	if cluster < 0.30 and h % 100 < 34:
+		return "rock_rock_%d" % (1 + h / 100 % 4)
+	if h % 100 < 14:
+		return "prop_stones_%d" % (h / 100 % 2)
+	return "prop_bush_%d" % (h / 100 % 3) if h % 100 < 26 else ""
 
 
 ## Schilf an Flüssen und Seen, Steine am Meeresstrand
@@ -945,7 +1059,7 @@ func _refresh_bridge(x: int, y: int) -> void:
 	sp.texture = Sprites.texture(key)
 	sp.centered = false
 	sp.scale = Vector2(sc, sc)
-	sp.position = Defs.iso(Defs.view_corner(Vector2(x, y), 1.0))
+	sp.position = Defs.site(Vector2(x, y), 1.0)
 	sp.offset = -Sprites.anchor(key)
 	sp.set_meta("key", key)
 	bridges.add_child(sp)
@@ -984,7 +1098,7 @@ func _wayside_key(x: int, y: int) -> String:
 	if near_house and h % 100 < 34:
 		return ["prop_barrels_0", "prop_amphorae_0", "prop_woodpile_0", "prop_crates_0", "prop_bush_1"][h / 100 % 5]
 	if (near_way or near_house) and h % 100 < 72:
-		return ["prop_tuft_0", "prop_tuft_1", "prop_bush_0", "prop_stones_0", "prop_flowers_0", "prop_tuft_2", "prop_bush_2", "prop_flowers_1", "prop_stones_1"][h / 100 % 9]
+		return ["prop_tuft_0", "prop_tuft_1", "prop_bush_0", "prop_stones_0", "prop_tuft_2", "prop_bush_2", "prop_stones_1"][h / 100 % 7]
 	if city.map.terrain[city.map.idx(x, y)] == CityMap.Terrain.SAND:
 		return "prop_dune_%d" % (h / 100 % 2) if h % 100 < 14 else ""
 	# Wildwuchs steht in Gruppen und wird zum Waldrand hin dichter
@@ -993,7 +1107,7 @@ func _wayside_key(x: int, y: int) -> String:
 		near_wood = near_wood or (city.map.in_bounds(x + d.x, y + d.y) and city.map.terrain[city.map.idx(x + d.x, y + d.y)] == CityMap.Terrain.FOREST)
 	if near_wood and h % 100 < 46:
 		return ["prop_bush_0", "prop_tuft_1", "prop_bush_2", "prop_bush_1", "prop_tuft_2"][h / 100 % 5]
-	# Blumeninseln und hohes Gras auf offenem Land, nicht auf trockener Erde
+	# Hohes Gras in Inseln auf offenem Land, nicht auf trockener Erde
 	if city.map.terrain[city.map.idx(x, y)] != CityMap.Terrain.DRY and not near_way and not near_house:
 		# je Block von 9 × 9 Feldern höchstens eine rundliche Insel, die nach außen ausdünnt
 		var bx := x / 9
@@ -1001,14 +1115,12 @@ func _wayside_key(x: int, y: int) -> String:
 		var kind := _rand(bx, by, 11)
 		var mid := Vector2(bx * 9 + 2.5 + 4.0 * _rand(bx, by, 14), by * 9 + 2.5 + 4.0 * _rand(bx, by, 15))
 		var dense := 1.0 - Vector2(x + 0.5, y + 0.5).distance_to(mid) / (2.2 + 2.6 * _rand(bx, by, 16))
-		if kind < 0.34 and _rand(x, y, 12) < dense * 1.5:
-			return "prop_meadow_%d" % (int(kind * 100.0) % 4)
 		if kind > 0.62 and _rand(x, y, 12) < dense * 1.3:
 			return "prop_tall_%d" % (h / 100 % 3)
 		if _rand(x, y, 13) < 0.018:
 			return "prop_shrub_%d" % (h / 100 % 3)
 	if h % 100 < (30 if _hash(x / 4 * 31 + 7, y / 4 * 17 + 3) % 5 == 0 else 6):
-		return ["prop_tuft_0", "prop_bush_0", "prop_flowers_0", "prop_tuft_1", "prop_stones_0", "prop_flowers_1", "prop_tuft_2", "prop_bush_2"][h / 100 % 8]
+		return ["prop_tuft_0", "prop_bush_0", "prop_tuft_1", "prop_stones_0", "prop_tuft_2", "prop_bush_2"][h / 100 % 6]
 	return ""
 
 

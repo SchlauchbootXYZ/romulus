@@ -1,6 +1,6 @@
 """Wohnhäuser der Plebejer (2×2) und Villen der Patrizier (3×3).
 
-Jede Ausbaustufe hat sechs Grundrisse (Villen vier), jeder davon wird in vier Ausrichtungen gerendert. Die Häuser
+Jede Ausbaustufe hat sechs Grundrisse, ab der Hütte drei weitere mit Anbauten (Villen vier), jeder davon wird in vier Ausrichtungen gerendert. Die Häuser
 reichen bis an den Rand der Grundfläche, damit sie ohne Lücke an der Straße stehen; Fenster haben alle vier Seiten."""
 import math
 import random
@@ -106,7 +106,7 @@ def potted_plant(x, y, M):
 
 
 # ------------------------------------------------------------------ Baukasten
-SKINS = 6
+SKINS = 9
 VILLA_SKINS = 4
 FLOOR = 0.43
 
@@ -163,7 +163,9 @@ def block(L, x0, y0, x1, y1, floors=1, roof="gx", rh=None, wall=None, tiles=None
                 continue
             facade(L, r, f * FLOOR + 0.19, gaps=gaps if f == 0 else (), w=0.095 if floors < 4 else 0.085, pitch=0.33 if floors < 4 else 0.30)
     w, d = x1 - x0, y1 - y0
-    if roof == "gx":
+    if roof == "none":
+        pass
+    elif roof == "gx":
         lib.gable_roof(x0, y0, x1, y1, H, rh or d * 0.30, tiles, axis="x", over=0.06, gable_mat=wall)
     elif roof == "gy":
         lib.gable_roof(x0, y0, x1, y1, H, rh or w * 0.30, tiles, axis="y", over=0.06, gable_mat=wall)
@@ -815,6 +817,149 @@ def villa_3(L, k):
         statue(2.4, 2.4)
 
 
+# ------------------------------------------------------------------ Gewachsene Häuser
+def crack(L, rect, side, u, z, s=0.12):
+    """Abgeplatzter Putz: unregelmäßiger Fleck, in dem das Ziegelwerk freiliegt."""
+    n = 9
+    pts = [(math.cos(i / n * math.tau) * s * L.rng.uniform(0.55, 1.15), math.sin(i / n * math.tau) * s * 0.75 * L.rng.uniform(0.5, 1.15)) for i in range(n)]
+    x, y = side_xy(rect, side, u)
+    d = 0.004 if side[0] == "+" else -0.004
+    v = [(x + p, y + d, z + q) if side[1] == "y" else (x + d, y + p, z + q) for (p, q) in pts]
+    lib.mesh("crack", v, [tuple(range(n))], L.M["brick"], recalc=False)
+
+
+def shed(L, x0, y0, x1, y1, h, side, tiles="straw"):
+    """Offener Schuppen mit Pultdach, darunter Vorräte."""
+    import industry
+    industry.leanto(x0, y0, x1, y1, h, h * 0.74, L.M, side, tiles, 1)
+    clutter(L, [(x0 + (x1 - x0) * t, y0 + (y1 - y0) * (1 - t * 0.6) * 0.6 + 0.05) for t in (0.25, 0.65)])
+
+
+def timber_floor(L, x0, y0, x1, y1, z0, z1):
+    """Vorkragendes Obergeschoss aus Fachwerk (opus craticium)."""
+    M, o = L.M, 0.045
+    x0, y0, x1, y1 = x0 - o, y0 - o, x1 + o, y1 + o
+    lib.box(x0, y0, z0, x1, y1, z1, M["plaster_ochre" if L.wall != "plaster_ochre" else "plaster"])
+    for z in (z0, z1 - 0.035):
+        lib.box(x0 - 0.01, y0 - 0.01, z, x1 + 0.01, y1 + 0.01, z + 0.035, M["wood_dark"], bevel=0.003)
+    for side in ("+x", "+y", "-x", "-y"):
+        a, b = side_u((x0, y0, x1, y1), side)
+        n = max(2, round((b - a) / 0.26))
+        for i in range(n + 1):
+            x, y = side_xy((x0, y0, x1, y1), side, a + (b - a) * i / n)
+            lib.wall_box(x, y, -0.015, 0.015, -0.005, 0.010, z0, z1, side, M["wood_dark"])
+        for i in range(n):
+            if i % 2 == 0:
+                x, y = side_xy((x0, y0, x1, y1), side, a + (b - a) * (i + 0.5) / n)
+                lib.window(x, y, z0 + 0.13, 0.09, 0.14, side, M["wood_dark"])
+
+
+def yard_wall(L, pts, h=0.26):
+    """Hofmauer mit Ziegelabdeckung."""
+    for (xa, ya), (xb, yb) in zip(pts, pts[1:]):
+        r = (min(xa, xb) - 0.03, min(ya, yb) - 0.03, max(xa, xb) + 0.03, max(ya, yb) + 0.03)
+        lib.box(r[0], r[1], 0, r[2], r[3], h, L.M[L.wall])
+        lib.box(r[0] - 0.02, r[1] - 0.02, h, r[2] + 0.02, r[3] + 0.02, h + 0.03, L.M[L.roof if L.roof != "straw" else "tiles_brown"])
+
+
+def pergola(L, x0, y0, x1, y1, z0, h):
+    """Weinlaube auf Holzpfosten."""
+    M = L.M
+    for (x, y) in [(x0, y0), (x1, y0), (x0, y1), (x1, y1)]:
+        lib.box(x - 0.014, y - 0.014, z0, x + 0.014, y + 0.014, z0 + h, M["wood"], bevel=0)
+    for i in range(6):
+        y = y0 + (y1 - y0) * i / 5
+        lib.box(x0 - 0.05, y - 0.010, z0 + h, x1 + 0.05, y + 0.010, z0 + h + 0.022, M["wood"], bevel=0)
+    for i in range(6):
+        x, y = L.rng.uniform(x0, x1), L.rng.uniform(y0, y1)
+        lib.scatter_leaves(x, y, z0 + h + 0.03, 0.13, 0.11, 0.035, 0.026, M["leaf_foliage_light" if i % 2 else "leaf_foliage"], 0.8, 0.9, seed=i * 11)
+
+
+def grown_house(L, k, lvl):
+    """Über Jahre gewachsene Häuser: 0 mit Schuppen und Fachwerk, 1 schmale Reihe, 2 Hof hinter Mauern."""
+    M, rng = L.M, L.rng
+    lib.ground_plane(0, 0, 2, 2, M["dirt" if lvl < 5 else "travertine"])
+    fl = {2: 1, 3: 1, 4: 1, 5: 2, 6: 3, 7: 4}[lvl]
+    low = lvl <= 3
+    h1 = {2: 0.36, 3: 0.48, 4: 0.60}.get(lvl)
+    roofs = ["straw", "straw", "tiles_brown"] if lvl == 2 else ["straw", "tiles_brown", "tiles_light"] if lvl == 3 else [L.roof, "tiles_brown", "tiles_light"]
+    walls = ["mud", "stone", "mud"] if lvl == 2 else ["mud", "plaster_ochre", "plaster_grey"] if lvl == 3 else [L.wall, "plaster_yellow" if L.wall != "plaster_yellow" else "plaster_white", "plaster_rose" if L.wall != "plaster_rose" else "plaster"]
+    shop = fl >= 3
+
+    def b(x0, y0, x1, y1, floors, roof, i=0, door=None, h=None, **kw):
+        r = (x0, y0, x1, y1)
+        u = sum(side_u(r, door)) / 2 if door else 0
+        H = block(L, *r, floors, roof, wall=walls[i], tiles=roofs[i], h=h, windows=lvl > 2, gaps=[(door, u - 0.1, u + 0.1)] if door else (), **kw)
+        if door:
+            front_door(L, r, door, u, 0.14, 0.27)
+        if roof != "flat" and walls[i].startswith("plaster"):
+            for side in ("+x", "+y", "-x", "-y"):
+                a, c = side_u(r, side)
+                if rng.random() < 0.65:
+                    crack(L, r, side, rng.uniform(a + 0.15, c - 0.15), rng.uniform(0.14, H - 0.16), rng.uniform(0.07, 0.13))
+        return r, H
+    if k == 0:
+        if fl == 1:
+            r, H = b(0.06, 0.06, 1.35, 1.12, 1, "gx", 0, "+y", h1)
+            shed(L, 1.38, 0.10, 1.92, 1.02, H * 0.92, "+x")
+            shed(L, 0.95, 1.14, 1.90, 1.60, H * 0.88, "+y", roofs[1])
+            fence([(0.05, 1.25), (0.05, 1.95), (1.0, 1.95)], M)
+            if lvl < 4:
+                patch(L, 0.13, 1.45, 0.80, 1.88)
+            else:
+                little_tree(L, 0.42, 1.62, 0.55)
+        else:
+            r = (0.08, 0.08, 1.32, 1.92)
+            zt = FLOOR * (fl - 1) + 0.10
+            block(L, *r, fl - 1, "none", shop=shop, wall=walls[0], h=zt, gaps=[("+y", 0.55, 0.85)])
+            timber_floor(L, *r, zt, zt + 0.42)
+            lib.gable_roof(r[0] - 0.045, r[1] - 0.045, r[2] + 0.045, r[3] + 0.045, zt + 0.42, 0.34, M[roofs[0]], axis="y", over=0.07, gable_mat=M[walls[0]])
+            if shop:
+                shops(L, r, "+y", 3)
+            else:
+                front_door(L, r, "+y", 0.7)
+                crack(L, r, "+y", 1.1, 0.30, 0.11)
+            q, H = b(1.32, 0.08, 1.94, 1.05, fl - 1, "gy", 1, h=None if fl > 2 else 0.50)
+            shed(L, 1.36, 1.10, 1.92, 1.80, 0.44, "+x", roofs[1])
+            chimney(L, 0.45, 0.6, zt + 0.86)
+    elif k == 1:
+        cuts = [0.05, 0.68, 1.30, 1.95]
+        order = [0, 1, 2] if lvl % 2 else [2, 0, 1]
+        for j in range(3):
+            f = max(1, fl - [0, 1, 0][order[j]]) if fl > 1 else 1
+            depth = [1.92, 1.70, 1.84][order[j]]
+            h = h1 * [1.0, 0.84, 1.14][order[j]] if fl == 1 else 0.12 + f * FLOOR + [0.0, 0.05, 0.13][order[j]]
+            r, H = b(cuts[j], 0.05, cuts[j + 1], depth, f, "gy", order[j], None if shop else "+y", h, shop=shop, rh=0.20 + 0.05 * order[j])
+            if shop:
+                shops(L, r, "+y", 1)
+                if j == 2:
+                    shops(L, r, "+x", 3)
+            if f >= 2 and order[j] != 1:
+                balcony(L, r, "+y", cuts[j] + 0.08, cuts[j + 1] - 0.08, FLOOR + 0.10)
+        ivy(L, (0.05, 0.05, 1.95, 1.84), "+x", 1.5, 0.14, (h1 or FLOOR * 1.6) * 0.95)
+        clutter(L, [(0.95, 1.86)])
+    else:
+        r, H = b(0.05, 0.05, 1.95, 0.80, fl, "gx", 0, None if shop else "+y", h1, shop=shop)
+        q, H2 = b(0.05, 0.80, 0.70, 1.95, max(1, fl - 1), "gy" if lvl != 5 else "flat", 1, "+y" if not shop else None, h1 * 0.85 if h1 else None, shop=shop and fl > 3)
+        if shop:
+            shops(L, r, "+x", 1)
+            shops(L, q, "+y", 1)
+            balcony(L, r, "+y", 0.95, 1.80, FLOOR + 0.10)
+        yard_wall(L, [(0.76, 1.92), (1.12, 1.92)])
+        yard_wall(L, [(1.42, 1.92), (1.92, 1.92), (1.92, 0.88)])
+        for x in (1.12, 1.42):
+            lib.box(x - 0.04, 1.88, 0, x + 0.04, 1.96, 0.40, M["stone"])
+        lib.box(1.06, 1.87, 0.40, 1.48, 1.97, 0.45, M["wood_dark"])
+        if low:
+            campfire(1.3, 1.25, M)
+            little_tree(L, 1.65, 1.60, 0.42)
+        else:
+            pergola(L, 0.85, 0.95, 1.35, 1.45, 0, 0.36)
+            little_tree(L, 1.62, 1.50, 0.5)
+        clutter(L, [(1.70, 1.02)])
+    grass_edge(L, 0.0, 0.0, 2.0, 0.05, 40)
+
+
 PLEB = [pleb_0, pleb_1, pleb_2, pleb_3, pleb_4, pleb_5, pleb_6, pleb_7]
 VILLA = [villa_0, villa_1, villa_2, villa_3]
 
@@ -825,14 +970,17 @@ def render_all(out_dir, manifest, only=None):
     M["ochre_cloth"] = mt.cloth((0.80, 0.56, 0.32), "ochre")
     for name, levels, size, skins in (("pleb", PLEB, 2, SKINS), ("villa", VILLA, 3, VILLA_SKINS)):
         for lvl, fn in enumerate(levels):
-            for k in range(1 if lvl == 0 else skins):
+            for k in range(1 if lvl == 0 else 6 if name == "pleb" and lvl == 1 else skins):
                 key = "house_%s_%d_%d" % (name, lvl, k)
                 if only and not key.startswith(only):
                     continue
                 lib.clear()
                 lib.set_variant(k)
                 rng = random.Random(lvl * 31 + k * 7 + size)
-                fn(look(rng, M, k, lvl + size), k)
+                if name == "pleb" and k >= 6:
+                    grown_house(look(rng, M, k, lvl + size), k - 6, lvl)
+                else:
+                    fn(look(rng, M, k, lvl + size), k)
                 if lvl == 0:
                     anchor, sz = lib.render(out_dir + key + ".webp", (size, size))
                     manifest.add(key, key + ".webp", anchor, sz, [size, size])

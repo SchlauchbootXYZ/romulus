@@ -256,6 +256,8 @@ func _check_site(def: Dictionary, x: int, y: int) -> Dictionary:
 		for tx in range(x, x + s):
 			if not map.is_free(tx, ty):
 				return {"ok": false, "reason": "Platz ist nicht frei"}
+			if not map.is_flat(tx, ty) and not def.get("slope", false):
+				return {"ok": false, "reason": "Am Hang ist kein ebener Baugrund"}
 	match req:
 		"fertile":
 			var fert := _avg_fertility(x, y, s)
@@ -308,7 +310,7 @@ func _shore_side(x: int, y: int, s: int) -> String:
 				elif on_edge:
 					if not map.is_water(tx, ty) or map.occupant[map.idx(tx, ty)] != 0:
 						ok = false
-				elif not map.is_free(tx, ty):
+				elif not map.is_free(tx, ty) or not map.is_flat(tx, ty):
 					ok = false
 			if not ok:
 				break
@@ -326,7 +328,7 @@ func place(type: String, x: int, y: int, free := false, rot := -1, share := 1.0)
 	b.setup(next_id, type, x, y)
 	next_id += 1
 	b.side = check.get("side", "")
-	b.variant = rng.randi_range(0, 11)
+	b.variant = rng.randi_range(0, 35)
 	if b.is_house():
 		_vary_from_neighbours(b)
 	if rot >= 0:

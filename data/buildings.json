@@ -288,32 +288,32 @@
 		"desc": "Der Baumeister prüft Mauern und Dächer und verhindert Einstürze."
 	},
 
-	"plant_oak": {
+	"plant_oak": { "slope": true,
 		"name": "Eiche", "category": "parks", "kind": "decoration", "size": 1, "cost": 6,
 		"desirability": [2, 2],
 		"desc": "Ein breiter Schattenbaum. Bäume lassen sich in Reihen und Flächen pflanzen."
 	},
-	"plant_pine": {
+	"plant_pine": { "slope": true,
 		"name": "Pinie", "category": "parks", "kind": "decoration", "size": 1, "cost": 6,
 		"desirability": [2, 2],
 		"desc": "Schirmpinie, wie sie an der Via Appia steht."
 	},
-	"plant_cypress": {
+	"plant_cypress": { "slope": true,
 		"name": "Zypresse", "category": "parks", "kind": "decoration", "size": 1, "cost": 5,
 		"desirability": [2, 2],
 		"desc": "Schlank und immergrün. Schön als Allee entlang der Straßen."
 	},
-	"plant_olive": {
+	"plant_olive": { "slope": true,
 		"name": "Olivenbaum", "category": "parks", "kind": "decoration", "size": 1, "cost": 6,
 		"desirability": [2, 2],
 		"desc": "Ein knorriger Zierbaum, Minerva geweiht. Er trägt keine Ernte."
 	},
-	"plant_almond": {
+	"plant_almond": { "slope": true,
 		"name": "Mandelbaum", "category": "parks", "kind": "decoration", "size": 1, "cost": 8,
 		"desirability": [3, 2],
 		"desc": "Blüht rosa oder weiß und schmückt jeden Hof."
 	},
-	"plant_palm": {
+	"plant_palm": { "slope": true,
 		"name": "Palme", "category": "parks", "kind": "decoration", "size": 1, "cost": 8,
 		"desirability": [3, 2],
 		"desc": "Dattelpalme aus dem Süden."

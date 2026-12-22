@@ -1,16 +1,16 @@
 class_name TerrainLayer
 extends Node2D
-## Zeichnet den Boden der Karte mit einem Shader auf ein einziges Polygon.
+## Zeichnet den Boden der Karte mit einem Shader auf ein Netz mit einer Ecke je Feldecke; der Shader hebt sie an.
 
 ## Reihenfolge wie im Shader; erzeugt von tools/art/ground.py
 const GROUND_LAYERS := ["grass", "meadow", "forest", "rock", "sand", "dry", "bed", "earth", "paving"]
-const MARGIN := 26.0
+const MARGIN := 26
 
 var city_map: CityMap
 var data_image: Image
 var data_tex: ImageTexture
 var material_ref: ShaderMaterial
-var _poly: Polygon2D
+var _poly: MeshInstance2D
 var _mask_a_tex: ImageTexture
 var _mask_b_tex: ImageTexture
 var _mask_c_tex: ImageTexture
@@ -18,6 +18,10 @@ var _mask_c_tex: ImageTexture
 const MASK_SCALE := 4
 var _reach_tex: ImageTexture
 var _overlay_dirty := false
+const TRAIL_SCALE := 4
+var _trail_tex: ImageTexture
+var _trails_dirty := false
+var _trail_task := -1
 var _lots := PackedByteArray()     ## 4 = bebaut, 5 = Grünanlage (für den Boden unter und um Gebäude)
 
 
@@ -46,19 +50,43 @@ func setup(m: CityMap) -> void:
 	material_ref.set_shader_parameter("water_tex", load("res://assets/textures/water.png"))
 	material_ref.set_shader_parameter("flow_map", ImageTexture.create_from_image(flow_image(m)))
 	material_ref.set_shader_parameter("map_size", float(n))
+	var heights := Image.create_from_data(n + 1, n + 1, false, Image.FORMAT_R8, m.heights)
+	material_ref.set_shader_parameter("height_map", ImageTexture.create_from_image(heights))
+	material_ref.set_shader_parameter("rise", Defs.RISE)
 	rebuild_masks()
+	_show_trails(trail_field(n, m.terrain, m.roads, m.trees, _lots))
 
 	if _poly:
 		_poly.queue_free()
-	_poly = Polygon2D.new()
-	var lo := -MARGIN
-	var hi := n + MARGIN
-	_poly.polygon = PackedVector2Array([
-		Defs.iso(Vector2(lo, lo)), Defs.iso(Vector2(hi, lo)),
-		Defs.iso(Vector2(hi, hi)), Defs.iso(Vector2(lo, hi)),
-	])
+	_poly = MeshInstance2D.new()
+	_poly.mesh = _grid(n)
 	_poly.material = material_ref
 	add_child(_poly)
+
+
+## Netz über Karte und Rand in Blickfeldern, flach; die Höhe kommt im Shader dazu
+static func _grid(n: int) -> ArrayMesh:
+	var w := n + 2 * MARGIN + 1
+	var points := PackedVector2Array()
+	points.resize(w * w)
+	var index := PackedInt32Array()
+	index.resize((w - 1) * (w - 1) * 6)
+	var k := 0
+	for y in w:
+		for x in w:
+			var i := y * w + x
+			points[i] = Defs.flat_iso(Vector2(x - MARGIN, y - MARGIN))
+			if x < w - 1 and y < w - 1:
+				for o in [0, 1, w, w, 1, w + 1]:
+					index[k] = i + o
+					k += 1
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_INDEX] = index
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_USE_2D_VERTICES)
+	return mesh
 
 
 func _write_pixel(x: int, y: int) -> void:
@@ -290,6 +318,7 @@ func refresh_tiles(rect: Rect2i) -> void:
 		for x in range(r.position.x, r.end.x):
 			_write_pixel(x, y)
 	data_tex.update(data_image)
+	_trails_changed()
 
 
 func refresh_all() -> void:
@@ -307,6 +336,129 @@ func set_reach(kind: String, field: PackedByteArray) -> void:
 		else:
 			_reach_tex.update(img)
 	material_ref.set_shader_parameter("reach_mode", mode)
+
+
+func set_wet(wet: float, rain: float) -> void:
+	material_ref.set_shader_parameter("wet", wet)
+	material_ref.set_shader_parameter("rain", rain)
+
+
+## Nähe zum Wasser, weich ausgeblendet: dort steht der Morgennebel am dichtesten
+func damp_map() -> ImageTexture:
+	var n := city_map.size
+	var img := Image.create(n, n, false, Image.FORMAT_R8)
+	for y in n:
+		for x in n:
+			if city_map.is_water(x, y):
+				img.set_pixel(x, y, Color.WHITE)
+	img.resize(n / 6, n / 6, Image.INTERPOLATE_TRILINEAR)
+	img.resize(n * 2, n * 2, Image.INTERPOLATE_CUBIC)
+	return ImageTexture.create_from_image(img)
+
+
+# ================================================================ Trampelpfade
+## Die Trampelpfade hängen von Wegen und Gebäuden ab. Gerechnet wird im Hintergrund, damit das Bauen nicht stockt;
+## Änderungen, die währenddessen eintreffen, lösen danach einen weiteren Durchlauf aus.
+func _trails_changed() -> void:
+	_trails_dirty = true
+	if _trail_task < 0 and is_inside_tree():
+		_start_trails.call_deferred()
+
+
+func _start_trails() -> void:
+	if not _trails_dirty or _trail_task >= 0 or not is_inside_tree():
+		return
+	_trails_dirty = false
+	var job := trail_field.bind(city_map.size, city_map.terrain.duplicate(), city_map.roads.duplicate(), city_map.trees.duplicate(), _lots.duplicate())
+	_trail_task = WorkerThreadPool.add_task(func() -> void: _trails_done.call_deferred(job.call()))
+
+
+func _trails_done(field: PackedByteArray) -> void:
+	if _trail_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_trail_task)
+		_trail_task = -1
+	_show_trails(field)
+	if _trails_dirty:
+		_start_trails()
+
+
+func _exit_tree() -> void:
+	if _trail_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_trail_task)
+		_trail_task = -1
+
+
+func _show_trails(field: PackedByteArray) -> void:
+	var n := city_map.size * TRAIL_SCALE
+	var img := Image.create_from_data(n, n, false, Image.FORMAT_R8, field)
+	if _trail_tex == null:
+		_trail_tex = ImageTexture.create_from_image(img)
+		material_ref.set_shader_parameter("trail_map", _trail_tex)
+	else:
+		_trail_tex.update(img)
+
+
+## Wo Leute abkürzen: über Ecken, an denen eine Straße abbiegt, quer über schmale Wiesen zwischen zwei Wegen
+## oder Häusern und hinunter zum Wasser. Ergebnis: Abnutzung 0..255 in TRAIL_SCALE-facher Auflösung.
+static func trail_field(n: int, terrain: PackedByteArray, roads: PackedByteArray, trees: PackedByteArray, lots: PackedByteArray) -> PackedByteArray:
+	const LONGEST := 7
+	var out := PackedByteArray()
+	out.resize(n * n * TRAIL_SCALE * TRAIL_SCALE)
+	# 0 Wiese, 1 begehbares Ziel (Weg, Haus), 2 Wasser, 3 Hindernis
+	var kind := PackedByteArray()
+	kind.resize(n * n)
+	for i in n * n:
+		var t := terrain[i]
+		if roads[i] != 0 or lots[i] == 4:
+			kind[i] = 1
+		elif t == CityMap.Terrain.SHALLOW or t == CityMap.Terrain.DEEP:
+			kind[i] = 2
+		elif trees[i] > 0 or lots[i] != 0 or t == CityMap.Terrain.ROCK or t == CityMap.Terrain.ORE or t == CityMap.Terrain.MARBLE:
+			kind[i] = 3
+	for y in range(1, n - 1):
+		for x in range(1, n - 1):
+			var i := y * n + x
+			if kind[i] != 0:
+				continue
+			var mid := Vector2(x + 0.5, y + 0.5)
+			for k in 4:
+				var a: Vector2i = Walker.DIRS[k]
+				var b: Vector2i = Walker.DIRS[(k + 1) % 4]
+				if roads[i + a.x + a.y * n] != 0 and roads[i + b.x + b.y * n] != 0 and ObjectLayer._rand(x, y, 200 + k) < 0.6:
+					_tread(out, n, mid + Vector2(a) * 0.55 - Vector2(b) * 0.25, mid + Vector2(b) * 0.55 - Vector2(a) * 0.25, 0.10, i)
+			for d: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]:
+				var step := d.x + d.y * n
+				if kind[i - step] not in [1, 2]:
+					continue
+				var length := 1
+				while length <= LONGEST and x + d.x * length < n and y + d.y * length < n and kind[i + step * length] == 0:
+					length += 1
+				if length > LONGEST or x + d.x * length >= n or y + d.y * length >= n:
+					continue
+				var ends := [kind[i - step], kind[i + step * length]]
+				# zwischen Haus oder Weg und Wasser, oder zwischen zweien davon
+				if 3 in ends or ends == [2, 2] or length < 2 or ObjectLayer._rand(x, y, 210 + d.x) > (0.16 if 2 in ends else 0.13):
+					continue
+				_tread(out, n, mid - Vector2(d) * 0.6, mid + Vector2(d) * (length - 0.4), 0.42, i)
+	return out
+
+
+## Tritt eine leicht geschwungene Spur von a nach b in das Feld.
+static func _tread(out: PackedByteArray, n: int, a: Vector2, b: Vector2, bend: float, seed_value: int) -> void:
+	var size := n * TRAIL_SCALE
+	var side := (b - a).normalized().orthogonal()
+	var wave := float(seed_value % 17) * 0.37
+	var steps := maxi(4, int(a.distance_to(b) * TRAIL_SCALE * 1.6))
+	for s in steps + 1:
+		var t := float(s) / steps
+		var p := (a.lerp(b, t) + side * bend * sin(t * PI) * sin(wave + t * 4.0)) * TRAIL_SCALE - Vector2(0.5, 0.5)
+		var c := Vector2i(p.round())
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				var q := c + Vector2i(dx, dy)
+				if q.x >= 0 and q.y >= 0 and q.x < size and q.y < size:
+					var w := clampf(1.25 - Vector2(q).distance_to(p) * 0.85, 0.0, 1.0)
+					out[q.y * size + q.x] = maxi(out[q.y * size + q.x], int(w * 235.0))
 
 
 func set_view_turn(k: int) -> void:

@@ -40,7 +40,12 @@ const BUILD_CATEGORY_NAMES := {
 const VARIED_SPRITES := ["garden", "flowerbed", "hedge", "plant_oak", "plant_pine", "plant_cypress",
 		"plant_olive", "plant_almond", "plant_palm"]
 ## Grundrisse je Ausbaustufe (Sprite house_<Art>_<Stufe>_<Grundriss>)
-const HOUSE_SKINS := {"pleb": 6, "villa": 4}
+const HOUSE_SKINS := {"pleb": 9, "villa": 4}
+
+
+## Zelte gibt es nur in sechs Formen
+static func house_skins(type: String, level: int) -> int:
+	return 6 if type == "pleb" and level == 1 else HOUSE_SKINS[type]
 ## Ausrichtung eines Gebäudes 0..3: Richtung, in die seine Vorderseite zeigt
 const FRONTS := [Vector2i(0, 1), Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0)]
 ## Ab diesem Fortschritt (0..100) zeigt ein Feld die nächste Wuchsstufe; die letzte ist die Ernte.
@@ -180,9 +185,36 @@ static func view_corner(t: Vector2, size: float) -> Vector2:
 	return Vector2(minf(a.x, b.x), minf(a.y, b.y))
 
 
-## Blickfeld -> Bildschirmposition (Pixel, Zoom 1)
-static func iso(v: Vector2) -> Vector2:
+## Blickfeld -> Bildschirmposition (Pixel, Zoom 1) auf ebenem Grund, ohne Geländehöhe
+static func flat_iso(v: Vector2) -> Vector2:
 	return Vector2((v.x - v.y) * HALF_W, (v.x + v.y) * HALF_H)
+
+
+## Blickfeld -> Bildschirmposition auf dem Gelände
+static func iso(v: Vector2) -> Vector2:
+	return flat_iso(v) - Vector2(0.0, lift(from_view(v)))
+
+
+const RISE := 11.0                   ## Pixel je Höhenschritt; unter HALF_H, damit Hänge nichts verdecken
+static var relief := PackedByteArray()   ## CityMap.heights der angezeigten Karte
+
+
+## Geländehöhe in Pixeln an einer Feldkoordinate; außerhalb der Karte läuft der Rand weiter
+static func lift(t: Vector2) -> float:
+	if relief.is_empty():
+		return 0.0
+	var w := int(view_size) + 1
+	var p := t.clamp(Vector2.ZERO, Vector2(view_size, view_size))
+	var x := mini(int(p.x), w - 2)
+	var y := mini(int(p.y), w - 2)
+	var i := y * w + x
+	var u := p.x - x
+	return lerpf(lerpf(relief[i], relief[i + 1], u), lerpf(relief[i + w], relief[i + w + 1], u), p.y - y) * RISE
+
+
+## Hintere Ecke einer Grundfläche am Bildschirm; sie steht so hoch wie das Gelände in ihrer Mitte.
+static func site(t: Vector2, size: float) -> Vector2:
+	return flat_iso(view_corner(t, size)) - Vector2(0.0, lift(t + Vector2(size, size) * 0.5))
 
 
 ## Bildschirmposition (Pixel, Zoom 1) eines Punktes in Feldkoordinaten
@@ -192,6 +224,14 @@ static func tile_to_screen(t: Vector2) -> Vector2:
 
 ## Kontinuierliche Feldkoordinate aus Bildschirmposition
 static func screen_to_tile(p: Vector2) -> Vector2:
+	var t := _flat_tile(p)
+	# das Gelände hebt den Punkt an: so lange nachführen, bis Feld und Höhe zusammenpassen
+	for i in 0 if relief.is_empty() else 14:
+		t = _flat_tile(p + Vector2(0.0, lift(t)))
+	return t
+
+
+static func _flat_tile(p: Vector2) -> Vector2:
 	var a := p.x / HALF_W
 	var b := p.y / HALF_H
 	return from_view(Vector2((a + b) * 0.5, (b - a) * 0.5))

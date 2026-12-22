@@ -12,6 +12,7 @@ const TIPS := [
 	"Eine eingestürzte Werkstatt? Klicke die Ruine an und baue sie mit einem Knopfdruck wieder auf.",
 	"Vernachlässigte Götter zürnen. Ein Tempel für jeden von ihnen und ab und zu ein Fest halten sie bei Laune.",
 	"Waffen, Möbel und Wein bringen im Handel das meiste Geld ein.",
+	"Am Hang findet nur eine Straße Halt. Gebäude brauchen vier gleich hohe Ecken, such dir eine Terrasse.",
 	"Mit Bild auf und Bild ab drehst du die Ansicht der ganzen Stadt.",
 	"Die Via am Kartenrand ist die Lebensader der Stadt. Ohne Anschluss kommen keine Einwanderer.",
 ]
@@ -26,12 +27,12 @@ func _ready() -> void:
 	layer = 100
 	visible = false
 	_root = Control.new()
-	_root.theme = UITheme.get_dark_theme()
+	_root.theme = StartTheme.get_theme()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_root)
 	var back := ColorRect.new()
-	back.color = Color(0.07, 0.045, 0.035)
+	back.color = StartTheme.NIGHT
 	back.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(back)
 	var pic := TextureRect.new()
@@ -39,23 +40,22 @@ func _ready() -> void:
 	pic.set_anchors_preset(Control.PRESET_FULL_RECT)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	pic.modulate = Color(0.34, 0.27, 0.25)
+	pic.modulate = Color(0.36, 0.37, 0.40)
 	_root.add_child(pic)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(center)
 	var v := UITheme.vbox(14)
 	center.add_child(v)
-	v.add_child(UITheme.symbol("mood", 84, UITheme.GOLD_LIGHT))
-	_title = UITheme.label("", "Title", 46)
+	_title = UITheme.label("", "Title", 54)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(_title)
-	var band := UITheme.meander(false, 20)
-	band.custom_minimum_size.x = 520
-	band.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	v.add_child(band)
+	var line := ColorRect.new()
+	line.color = StartTheme.CLAY_LIGHT
+	line.custom_minimum_size = Vector2(72, 3)
+	line.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(line)
 	_tip = UITheme.label("", "", 20)
-	_tip.add_theme_font_override("font", UITheme.italic_font)
 	_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tip.custom_minimum_size = Vector2(640, 64)
 	_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

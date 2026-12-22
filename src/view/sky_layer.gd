@@ -8,8 +8,10 @@ const HEIGHT := 190.0
 const PUFFS := 9
 
 var city: City
+var _mist: Polygon2D
 var _hearths: Node2D
 var _puff: GradientTexture2D
+var _clouds: ShaderMaterial
 var _birds: Node2D
 var _flocks: Array = []
 var _time := 0.0
@@ -37,6 +39,15 @@ func setup(c: City) -> void:
 	quad.polygon = PackedVector2Array([Vector2(0, 0), Vector2(_extent.x, _extent.y * 0.5), Vector2(0, _extent.y), Vector2(-_extent.x, _extent.y * 0.5)])
 	quad.material = mat
 	add_child(quad)
+	_mist = Polygon2D.new()
+	_mist.polygon = quad.polygon
+	_mist.material = ShaderMaterial.new()
+	_mist.material.shader = load("res://src/view/mist.gdshader")
+	_mist.material.set_shader_parameter("noise", tex)
+	_mist.material.set_shader_parameter("map_size", float(map_size))
+	_mist.visible = false
+	add_child(_mist)
+	_clouds = mat
 	var g := Gradient.new()
 	g.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.45), Color(1, 1, 1, 0)])
 	g.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
@@ -66,6 +77,20 @@ func _flock(at: float) -> Dictionary:
 		var wing := (i + 1) / 2 * (1 if i % 2 == 0 else -1)
 		birds.append([-dir * absf(wing) * 15.0 + dir.orthogonal() * wing * 12.0 + Vector2(randf(), randf()) * 7.0, randf() * TAU])
 	return {"p": mid + dir * _extent.x * (at * 2.0 - 1.0), "v": dir * randf_range(48.0, 66.0), "from": mid, "birds": birds}
+
+
+func set_damp(tex: Texture2D) -> void:
+	_mist.material.set_shader_parameter("damp", tex)
+
+
+func set_view_turn(k: int) -> void:
+	_mist.material.set_shader_parameter("view_turn", k)
+
+
+func set_weather(mist: float, rain: float) -> void:
+	_mist.visible = mist > 0.01
+	_mist.material.set_shader_parameter("mist", mist)
+	_clouds.set_shader_parameter("strength", 0.16 * (1.0 - 0.6 * rain))
 
 
 ## Nachts schlafen die Vögel

@@ -30,6 +30,7 @@ var dragging := false
 var selected: Building = null
 var overlay := ""
 var sky: SkyLayer
+var rain: ColorRect
 var day: DayCycle
 var reach := {"kind": "", "field": PackedByteArray()}   ## Einzugsgebiet des ausgewählten Gebäudes
 var reached: Array = []         ## Gebäude, die es versorgt
@@ -44,6 +45,7 @@ func setup(c: City) -> void:
 	city = c
 	Defs.view_turn = 0
 	Defs.view_size = float(c.map.size)
+	Defs.relief = c.map.heights
 	terrain = TerrainLayer.new()
 	add_child(terrain)
 	terrain.setup(c.map)
@@ -51,10 +53,18 @@ func setup(c: City) -> void:
 		terrain.set_lot(b.rect(), _lot_kind(b))
 	c.building_added.connect(func(b: Building): terrain.set_lot(b.rect(), _lot_kind(b)))
 	c.building_removed.connect(func(b: Building): terrain.set_lot(b.rect(), 0))
+	var cover := GroundCover.new()
+	add_child(cover)
+	cover.setup(c)
 	marker = Node2D.new()
 	marker.draw.connect(_draw_marker)
 	add_child(marker)
 	objects = ObjectLayer.new()
+	objects.cover = cover
+	objects.casts = CastShadows.new()
+	objects.casts.city_tree = objects.tree_at
+	add_child(objects.casts)
+	objects.casts.setup(c)
 	objects.shadows = Node2D.new()
 	add_child(objects.shadows)
 	objects.bridges = Node2D.new()
@@ -65,9 +75,17 @@ func setup(c: City) -> void:
 	sky = SkyLayer.new()
 	add_child(sky)
 	sky.setup(c)
+	sky.set_damp(terrain.damp_map())
 	# Farbstimmung nur über der Stadt; die Oberfläche liegt auf Ebenen darüber
 	var grade_layer := CanvasLayer.new()
 	grade_layer.layer = 1
+	rain = ColorRect.new()
+	rain.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rain.material = ShaderMaterial.new()
+	rain.material.shader = load("res://src/view/rain.gdshader")
+	rain.visible = false
+	grade_layer.add_child(rain)
 	var grade := ColorRect.new()
 	grade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	grade.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -109,6 +127,7 @@ func turn_view(step: int) -> void:
 	var center := Defs.screen_to_tile(camera.position)
 	Defs.view_turn = posmod(Defs.view_turn + step, 4)
 	terrain.set_view_turn(Defs.view_turn)
+	sky.set_view_turn(Defs.view_turn)
 	objects.rebuild()
 	camera.look_at_point(Defs.tile_to_screen(center))
 	hover = Vector2i(-1, -1)
@@ -249,6 +268,8 @@ func _process(_delta: float) -> void:
 		_reach_stale = false
 		if selected:
 			refresh_reach()
+	if objects.cover:
+		objects.cover.set_zoom(camera.zoom.x)
 	if city and mouse_tile() != hover:
 		_update_hover()
 
@@ -584,7 +605,7 @@ func _show_ghosts() -> void:
 			_ghost_pool.append(sp)
 		sp.visible = true
 		sp.texture = tex
-		var top := Defs.iso(Defs.view_corner(Vector2(e.x, e.y), int(Defs.building(e.type).size)))
+		var top := Defs.site(Vector2(e.x, e.y), int(Defs.building(e.type).size))
 		var sc := Sprites.scale_of(key)
 		sp.scale = Vector2(sc, sc)
 		sp.position = top - Sprites.anchor(key) * sc

@@ -18,6 +18,7 @@ var _streams := {}
 var _last_played := {}
 var _music: AudioStreamPlayer
 var _ambience: AudioStreamPlayer
+var _rain: AudioStreamPlayer
 var _music_on := false
 var _queue: Array = []
 var _last_track := ""
@@ -43,6 +44,9 @@ func _ready() -> void:
 	_ambience = AudioStreamPlayer.new()
 	_ambience.bus = "Ambience"
 	add_child(_ambience)
+	_rain = AudioStreamPlayer.new()
+	_rain.bus = "Ambience"
+	add_child(_rain)
 	Settings.changed.connect(apply_volumes)
 	apply_volumes()
 
@@ -170,6 +174,22 @@ func set_ambience(on: bool) -> void:
 		_fade(_ambience, AMBIENCE_DB, 3.0, false)
 	else:
 		_fade(_ambience, -60.0, 1.5, true)
+
+
+## Regenrauschen, k = Stärke des Schauers 0..1
+func set_rain(k: float) -> void:
+	if k <= 0.01:
+		if _rain.playing:
+			_rain.stop()
+		return
+	if not _rain.playing:
+		var stream := _stream("rain")
+		if stream == null:
+			return
+		(stream as AudioStreamOggVorbis).loop = true
+		_rain.stream = stream
+		_rain.play()
+	_rain.volume_db = linear_to_db(k) - 4.0
 
 
 func _fade(p: AudioStreamPlayer, target_db: float, time: float, stop_after: bool) -> void:

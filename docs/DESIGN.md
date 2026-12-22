@@ -224,7 +224,7 @@ kein Handel, Import oder Export (mit Mindestvorrat).
 * Reichweite: Beim ausgewählten Gebäude färbt der Boden-Shader das Einzugsgebiet (`City.reach_of`). Blau zeigt die
   Felder, die Walker auf dem Rundgang höchstens erreichen, Grün und Rot die Wirkung auf die Attraktivität.
 * Menschen sind mit 78 % ihrer Bildgröße gezeichnet (`PEOPLE_SCALE`), damit sie zu Türen und Stockwerken passen.
-* Wohnhäuser: sechs Bauformen je Stufe, vier je Villa, jeweils in allen Richtungen (`tools/art/houses.py`).
+* Wohnhäuser: neun Bauformen je Stufe (Zelte sechs), vier je Villa; die Formen 7 bis 9 sind gewachsen, mit Anbauten, Fachwerk, Höfen und Rissen, jeweils in allen Richtungen (`tools/art/houses.py`).
 * Der Straßenbelag reicht bis an die Gebäude, Ecken sind gerundet, Ränder ausgefranst. Um Häuser ist die Erde
   festgetreten, am Wegrand stehen Büsche, Blumen, Krüge und Kisten.
 * Arbeit ist sichtbar (`src/view/work_scenes.gd`): Farmen reifen in Stufen und werden abgeerntet, Handwerker
@@ -241,14 +241,27 @@ kein Handel, Import oder Export (mit Mindestvorrat).
   Feldwege mit Karrenspuren und Plätze mit Randband.
 * Licht: warme Sonne von links, blaues Himmelslicht, AgX-Farbumsetzung für alle Bilder (`lib.init`). `grade.gdshader` stimmt
   die Stadtansicht zuletzt leicht ab; die Oberfläche bleibt davon unberührt.
-* Gelände: sanfte Hügel sind reine Schattierung aus tiefem Rauschen, das Land bleibt für das Bauen eben.
+* Höhenstufen (`src/sim/relief.gd`): je Feldecke eine Höhe in `CityMap.heights`. Ebene Terrassen liegen drei Schritte
+  übereinander, dazwischen zieht sich ein drei Felder breiter Hang. Gebäude brauchen vier gleich hohe Ecken; Straßen,
+  Aquädukte und einzelne Bäume gehen auch am Hang. Ufer liegen unten, in der Kartenmitte bleibt ein ebener Talboden.
+  Ein Schritt sind `Defs.RISE` = 11 Pixel und damit weniger als eine halbe Feldhöhe: So verdeckt kein Hang etwas und die
+  Sortierung nach Bildhöhe stimmt weiter. `Defs.iso` hebt jeden Punkt an, `Defs.screen_to_tile` rechnet zurück.
+  Ältere Spielstände ohne Höhen bleiben flach.
 * Wasser: Tiefe folgt dem Abstand zum Ufer (`TerrainLayer._water_depth`). Flaches Wasser zeigt den Grund mit Lichtnetzen, Rot
   verschwindet mit der Tiefe. An Meer und Seen läuft Brandung auf, Bäche haben Kiesufer, Schilf und Steine.
 * Strömung: `TerrainLayer.flow_image` misst den Weg durchs Wasser bis zur Mündung; sein Gefälle ist die Fließrichtung.
   Der Shader trägt Wellen und Schaumfäden in zwei versetzten Lagen damit fort (`carried`, `streak`), Textur aus `water.py`.
 * Betriebe (`tools/art/industry.py`) zeigen ihr Handwerk: Kran und Stufen im Bruch, Stollen, Schlämmgrube, Ölmühle, Esse.
-* Bäume: 18 Bilder je Landschaft mit Unterholz; Größe und Grünton wechseln je Feld, benachbarte Felder bilden Haine.
+* Bäume: 24 Bilder je Landschaft, die letzten sechs mit verzweigtem Geäst (`nature.grown`), dazu Unterholz; Größe und Grünton wechseln je Feld, benachbarte Felder bilden Haine.
   `wind.gdshader` wiegt Bäume und Schilf und färbt das Laub der Laubbäume (`ObjectLayer.LEAFY`) im Herbst.
+* Bodenbewuchs (`ground_cover.gd`): Grasschöpfe an den Rändern von Wegen und Gebäuden, Blumenstreifen aus einem Rauschfeld.
+* Trampelpfade (`TerrainLayer.trail_field`): Abkürzungen über Wegecken und Pfade zwischen Häusern, Wegen und Wasser. Sie
+  werden im Hintergrund aus der Karte berechnet, sind immer gleich und stehen nicht im Spielstand.
+* Schatten (`cast_shadows.gd`) wandern mit der Sonne: Bäume klappen als Umriss auf den Boden, Gebäude werfen den Schatten
+  eines Quaders. Verschoben wird im Shader, neu gezeichnet nur bei Änderungen. Der mitgerenderte weiche Schatten tritt tagsüber zurück.
+* Wetter (`weather.gd`): Regenschauer je nach Monat, nasse Wege mit Pfützen, Morgennebel über Wasser und Wiesen. Reine
+  Darstellung ohne Einfluss auf die Simulation, abschaltbar. Laternen stehen an den Straßen und leuchten nachts.
+* Gebirgszüge entstehen aus Linien (`MapGenerator._ridge`) und wachsen zur Mitte hin, Fuß und Umland bleiben eben für Steinbrüche.
 * Felsgebiete: Bergstöcke über 3 × 3 und 2 × 2 Felder (`crag_<Art>_<Größe>_<Nr.>`, verteilt von `ObjectLayer.crag_plan`),
   dazwischen Klippen, am Rand Blöcke und Geröll. Auf Fels wird nie gebaut, die Verteilung steht also fest.
 * Tag und Nacht (`day_cycle.gd`): ein Tag dauert rund sechs Minuten Echtzeit und beeinflusst die Simulation nicht. Abgedunkelt
@@ -267,7 +280,10 @@ kein Handel, Import oder Export (mit Mindestvorrat).
 
 ## Startbildschirm und Übergänge
 
-- Titelbild (`tools/art/keyart.py`) aus denselben Modellen wie das Spiel, mit langsamer Kamerafahrt, Vögeln, Licht und Staub.
+- Titelbild (`tools/art/keyart.py`): eigene Landschaft in echten Maßen, ohne Spielgrafik. Gräser, Ähren, Stroh und Steine sind
+  Geometrie, Menschen und Tiere verschmolzene Abstandsfelder, der Himmel rechnet die Luftstreuung. Dunst und Farbe folgen in 2D.
+- Aussehen (`src/ui/start_theme.gd`): glatte Flächen, Milchglas (`frost.gdshader`), eine Akzentfarbe, keine Verläufe und
+  Zierleisten. Das Menü liegt in einer Leiste am unteren Rand, damit die Landschaft frei bleibt.
 - „Weiterspielen“ zeigt den jüngsten Spielstand mit Bild, Name, Einwohnern und Datum.
 - Die Stadt erhält beim Gründen einen eigenen Namen; vorgeschlagen wird `city` aus `data/maps.json`.
 - Zu jedem Spielstand gehört ein Vorschaubild (`<name>.sav.jpg`), aufgenommen vor dem Öffnen des Menüs.

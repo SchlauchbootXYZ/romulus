@@ -156,7 +156,7 @@ func sprite_key(view := 0) -> String:
 		var ht := "pleb" if house_type() == "pleb" else "villa"
 		if level == 0:
 			return "house_%s_0_0" % ht
-		return "house_%s_%d_%d%s" % [ht, level, variant % int(Defs.HOUSE_SKINS[ht]), turn_suffix(shown_turn(view))]
+		return "house_%s_%d_%d%s" % [ht, level, variant % Defs.house_skins(ht, level), turn_suffix(shown_turn(view))]
 	if kind == "farm" and type.begins_with("farm_"):
 		return "%s_%d%s" % [type, farm_stage(), turn_suffix(shown_turn(view))]
 	if type in Defs.VARIED_SPRITES:

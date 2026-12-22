@@ -1,13 +1,12 @@
 class_name TitleBackdrop
 extends Control
-## Lebendiges Titelbild: langsame Kamerafahrt, Vogelschwärme, wärmendes Abendlicht und Staub in der Luft.
+## Lebendiges Titelbild: langsame Kamerafahrt, Möwen über der Bucht und Staub im Abendlicht.
 
 const ZOOM := 1.06
 const DRIFT := 0.018                 ## Anteil der Bildbreite, um den das Bild wandert
 
 var _pic: TextureRect
 var _sky: Control
-var _glow: TextureRect
 var _time := 0.0
 var _look := Vector2.ZERO
 var _flocks: Array = []
@@ -29,17 +28,11 @@ func _ready() -> void:
 	_sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_sky.draw.connect(_draw_birds)
 	_pic.add_child(_sky)
-	_glow = TextureRect.new()
-	_glow.texture = _radial()
-	_glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var add := CanvasItemMaterial.new()
 	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	_glow.material = add
-	add_child(_glow)
 	var dust := CPUParticles2D.new()
 	dust.texture = ObjectLayer._make_soft_dot(Color(1.0, 0.86, 0.6))
-	dust.amount = 46
+	dust.amount = 26
 	dust.lifetime = 14.0
 	dust.preprocess = 14.0
 	dust.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
@@ -55,24 +48,9 @@ func _ready() -> void:
 	add_child(dust)
 	resized.connect(func():
 		dust.position = size * 0.5
-		dust.emission_rect_extents = size * 0.55
-		_glow.size = size * Vector2(0.9, 1.3)
-		_glow.position = Vector2(size.x * 0.62, -size.y * 0.45))
+		dust.emission_rect_extents = size * 0.55)
 	for i in 3:
 		_flocks.append(_flock(randf()))
-
-
-static func _radial() -> Texture2D:
-	var g := Gradient.new()
-	g.colors = PackedColorArray([Color(1.0, 0.70, 0.36, 0.34), Color(1.0, 0.55, 0.25, 0.0)])
-	var t := GradientTexture2D.new()
-	t.gradient = g
-	t.fill = GradientTexture2D.FILL_RADIAL
-	t.fill_from = Vector2(0.5, 0.5)
-	t.fill_to = Vector2(1.0, 0.5)
-	t.width = 256
-	t.height = 256
-	return t
 
 
 ## Ein Schwarm: Lage und Geschwindigkeit in Bildanteilen
@@ -80,7 +58,7 @@ static func _flock(x: float) -> Dictionary:
 	var birds := []
 	for i in randi_range(4, 9):
 		birds.append([Vector2(i * 0.011 + randf() * 0.006, (absf(i - 3.0) * 0.007) + randf() * 0.006), randf() * TAU])
-	return {"p": Vector2(x * 1.3 - 0.15, randf_range(0.05, 0.24)), "v": randf_range(0.010, 0.018), "s": randf_range(0.6, 1.1), "birds": birds}
+	return {"p": Vector2(x * 1.3 - 0.15, randf_range(0.30, 0.38)), "v": randf_range(0.010, 0.018), "s": randf_range(0.5, 0.9), "birds": birds}
 
 
 func _process(delta: float) -> void:
@@ -90,7 +68,6 @@ func _process(delta: float) -> void:
 	_pic.pivot_offset = size * 0.5
 	_pic.scale = Vector2.ONE * (ZOOM + 0.02 * sin(_time * 0.07))
 	_pic.position = size * DRIFT * Vector2(0.6 * sin(_time * 0.05) - 0.5 * _look.x, 0.4 * cos(_time * 0.043) - 0.5 * _look.y)
-	_glow.modulate.a = 0.8 + 0.2 * sin(_time * 0.6)
 	for i in _flocks.size():
 		_flocks[i].p.x += _flocks[i].v * delta
 		if _flocks[i].p.x > 1.2:

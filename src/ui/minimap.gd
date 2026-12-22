@@ -34,6 +34,9 @@ func _rebuild() -> void:
 		var c: Color = COLORS[m.terrain[i]]
 		if m.trees[i] > 0:
 			c = Color(0.2, 0.33, 0.16)
+		# Höhen heller, von der Sonne abgewandte Hänge dunkler
+		var h := i + i / n
+		c = c.lightened(m.heights[h] * 0.022) * (1.0 + 0.16 * (int(m.heights[h + 1]) - int(m.heights[h])))
 		if m.roads[i] != 0:
 			c = Color(0.68, 0.53, 0.36) if m.roads[i] == CityMap.PATH else Color(0.86, 0.72, 0.53)
 		if m.aqueducts[i] != 0:

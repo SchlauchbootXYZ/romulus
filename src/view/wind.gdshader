@@ -4,6 +4,8 @@ shader_type canvas_item;
 uniform vec3 leaf_color = vec3(1.0);
 uniform float leaf_mix = 0.0;   // Anteil des verfärbten Laubs; bei immergrünen Arten 0
 varying flat float own;
+uniform float painted = 1.0;   // Stärke des mitgemalten Schattens, siehe solid.gdshader
+uniform float wet = 0.0;
 uniform float strength = 1.6;   // Ausschlag der Spitze in Spielpixeln je 100 Pixel Höhe
 
 void vertex() {
@@ -18,6 +20,9 @@ void vertex() {
 }
 
 void fragment() {
+	float shadow = (1.0 - step(0.985, COLOR.a)) * (1.0 - smoothstep(0.03, 0.09, max(COLOR.r, max(COLOR.g, COLOR.b))));
+	COLOR.a *= mix(1.0, painted, shadow);
+	COLOR.rgb *= 1.0 - 0.14 * wet;
 	if (leaf_mix > 0.0) {
 		float leaf = smoothstep(-0.01, 0.05, COLOR.g - COLOR.r * 0.98);
 		float light = dot(COLOR.rgb, vec3(0.35, 0.55, 0.10));

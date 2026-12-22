@@ -18,6 +18,7 @@ var aqueducts := PackedByteArray()    ## 0, Aqueducts.DRY, Aqueducts.WET
 var occupant := PackedInt32Array()    ## Gebäude-ID (0 = frei); Straßen belegen nicht
 var water_dist := PackedByteArray()   ## Abstand zum nächsten Wasserfeld (0 = Wasser)
 var desirability := PackedFloat32Array()
+var heights := PackedByteArray()      ## Höhe je Feldecke in Schritten, (size+1)², siehe Relief
 
 var entry := Vector2i.ZERO            ## Landeingang (Via)
 var exit := Vector2i.ZERO
@@ -36,6 +37,7 @@ func _init(n: int = 128) -> void:
 	occupant.resize(count)
 	water_dist.resize(count)
 	desirability.resize(count)
+	heights.resize((n + 1) * (n + 1))
 
 
 func idx(x: int, y: int) -> int:
@@ -73,6 +75,13 @@ func is_free(x: int, y: int) -> bool:
 	if t == T.SHALLOW or t == T.DEEP or t == T.ROCK or t == T.ORE or t == T.MARBLE:
 		return false
 	return trees[i] == 0 and occupant[i] == 0 and roads[i] == 0 and aqueducts[i] == 0
+
+
+## Alle vier Ecken gleich hoch: nur hier stehen Gebäude
+func is_flat(x: int, y: int) -> bool:
+	var i := y * (size + 1) + x
+	var h := heights[i]
+	return h == heights[i + 1] and h == heights[i + size + 1] and h == heights[i + size + 2]
 
 
 ## Für Fußgänger außerhalb von Straßen begehbar (Einwanderer, Notfälle)
@@ -121,6 +130,7 @@ func to_dict() -> Dictionary:
 		"trees": Marshalls.raw_to_base64(trees),
 		"roads": Marshalls.raw_to_base64(roads),
 		"aqueducts": Marshalls.raw_to_base64(aqueducts),
+		"heights": Marshalls.raw_to_base64(heights),
 		"entry": [entry.x, entry.y], "exit": [exit.x, exit.y],
 		"sea_entry": [sea_entry.x, sea_entry.y],
 		"tree_style": tree_style,
@@ -135,6 +145,8 @@ static func from_dict(d: Dictionary) -> CityMap:
 	m.roads = Marshalls.base64_to_raw(d.roads)
 	if d.has("aqueducts"):
 		m.aqueducts = Marshalls.base64_to_raw(d.aqueducts)
+	if d.has("heights"):        # ältere Spielstände haben flaches Land
+		m.heights = Marshalls.base64_to_raw(d.heights)
 	m.entry = Vector2i(int(d.entry[0]), int(d.entry[1]))
 	m.exit = Vector2i(int(d.exit[0]), int(d.exit[1]))
 	m.sea_entry = Vector2i(int(d.sea_entry[0]), int(d.sea_entry[1]))
