@@ -859,12 +859,6 @@ def rotate_all(angle_deg, cx, cy):
         ob.matrix_world = Matrix.Translation(c) @ rot @ Matrix.Translation(-c) @ ob.matrix_world
 
 
-def mirror_all():
-    """Vertauscht x und y (Spiegelung an der Diagonalen): der hintere Winkel bleibt hinten."""
-    for ob in bpy.data.collections[ASSET_COLLECTION].objects:
-        ob.matrix_world = Matrix(((0, -1, 0, 0), (-1, 0, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1))) @ ob.matrix_world
-
-
 def render_turned(out_dir, manifest, key, size):
     """Rendert die aktuelle Szene in vier Ausrichtungen. Schlüssel: key, key_r1, key_r2, key_r3.
     Drehung r stellt die Vorderseite von +y nach +x, -y und -x."""

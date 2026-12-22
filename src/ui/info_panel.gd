@@ -47,6 +47,22 @@ func _process(delta: float) -> void:
 	position = Vector2(10, vh - size.y - 40)
 
 
+## Erklärt die eingefärbte Reichweite auf der Karte.
+func _reach_text(b: Building) -> String:
+	if hud.view.selected != b:
+		return ""
+	var radius := int(b.def.get("desirability", [0, 0])[1])
+	match hud.view.reach.kind:
+		"service":
+			var n := hud.view.reached.size()
+			return "Reichweite (blau): %d %s" % [n, "Gebäude" if b.def.get("service", "") in ["fire", "repair"] else ("Haus" if n == 1 else "Häuser")]
+		"good":
+			return "Verschönert die Umgebung, Reichweite (grün): %s" % UITheme.plural(radius, "Feld", "Felder")
+		"bad":
+			return "Stört die Umgebung, Reichweite (rot): %s" % UITheme.plural(radius, "Feld", "Felder")
+	return ""
+
+
 func _rebuild() -> void:
 	for c in _body.get_children():
 		_body.remove_child(c)
@@ -77,9 +93,12 @@ func _rebuild() -> void:
 	head.add_child(x)
 	_body.add_child(head)
 	_body.add_child(UITheme.meander(true, 10))
+	var reach_text := _reach_text(b)
+	if reach_text != "":
+		_body.add_child(UITheme.label(reach_text, "Small"))
 	var desc: String = b.def.get("desc", "")
 	if b.kind == "ruin":
-		desc = "Überreste von „%s“. Räume die Ruine mit dem Abriss-Werkzeug." % Defs.building(b.ruin_of).get("name", "Gebäude") if b.ruin_of != "" else "Überreste eines Gebäudes."
+		desc = "Überreste von „%s“. Der Wiederaufbau räumt die Trümmer gleich mit weg." % Defs.building(b.ruin_of).get("name", "Gebäude") if b.ruin_of != "" else "Überreste eines Gebäudes."
 	if desc != "":
 		var d := UITheme.label(desc, "Small")
 		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -103,6 +122,8 @@ func _rebuild() -> void:
 			_service(b)
 		"dock":
 			_dock(b)
+		"ruin":
+			_ruin(b)
 	if b.needs_workers() > 0:
 		_workers(b)
 	if b.kind not in ["decoration", "ruin"]:
@@ -310,6 +331,32 @@ func _dock(b: Building) -> void:
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size.x = 380
 	_body.add_child(l)
+
+
+func _ruin(b: Building) -> void:
+	var city := hud.city
+	var site := city.ruin_site(b)
+	var check := city.can_rebuild(b)
+	if not site.is_empty():
+		_row("Kosten", UITheme.plural(int(Defs.building(site.type).cost), "Denar", "Denare"))
+	if not check.ok:
+		_warn("Wiederaufbau nicht möglich: %s." % check.reason)
+	var h := UITheme.hbox(8)
+	var clear := UITheme.button("Trümmer räumen", func():
+		city.clear_ruin(b)
+		close())
+	h.add_child(clear)
+	var again := UITheme.button("Wieder aufbauen", func():
+		var built := city.rebuild_ruin(b)
+		if built:
+			hud.view.select(built)
+			show_building(built)
+		else:
+			_rebuild())
+	again.disabled = not check.ok
+	again.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(again)
+	_body.add_child(h)
 
 
 func _workers(b: Building) -> void:

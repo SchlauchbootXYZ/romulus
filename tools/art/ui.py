@@ -15,7 +15,7 @@ RED_DARK = (92, 24, 18)
 GOLD = (201, 155, 78)
 GOLD_LIGHT = (240, 210, 140)
 BRONZE = (122, 84, 42)
-MARBLE = (240, 231, 212)
+MARBLE = (208, 190, 158)
 rng = np.random.default_rng(7)
 
 
@@ -40,7 +40,7 @@ def noise(w, h, cell, octaves=4):
     return out / total
 
 
-def marble(w, h, base=MARBLE, vein=(196, 176, 146), strength=0.30):
+def marble(w, h, base=MARBLE, vein=(158, 132, 98), strength=0.34):
     n = noise(w, h, 170, 5)
     v = np.abs(np.sin((n * 5.0 + noise(w, h, 110, 4) * 2.2) * math.pi))
     v = np.clip(1 - v * 6.5, 0, 1) ** 1.6 * strength
@@ -362,7 +362,13 @@ def cross():
     return line("M16 16L48 48M48 16L16 48", 6)
 
 
+def loupe(plus):
+    s = '<circle cx="27" cy="27" r="17" fill="none" stroke="#fff" stroke-width="5"/>' + line("M40 40L54 54", 8) + line("M19 27H35", 5)
+    return s + line("M27 19V35", 5) if plus else s
+
+
 ICONS = {
+    "zoom_in": lambda: loupe(True), "zoom_out": lambda: loupe(False),
     "housing": domus, "roads": road, "food": wheat, "industry": anvil, "storage": amphora, "water_health": aqueduct, "religion": temple, "culture": mask,
     "admin": eagle, "parks": tree, "decoration": column, "demolish": pick, "overlay": eye, "advisors": scroll, "world": globe, "trade": ship, "rotate": rotate,
     "rotate_left": lambda: rotate(True), "money": coin, "people": lambda: bust(20, 22, 0.85, 0.65) + bust(44, 22, 0.85, 0.65) + bust(32, 20, 1.15), "mood": laurel, "labor": anvil,
@@ -387,10 +393,10 @@ def main():
     meander("meander_red.png", RED)
     meander("meander_red_small.png", RED, 10)
     meander("meander_gold_small.png", GOLD, 10)
-    button("button.png", (251, 245, 231), (226, 211, 182), (150, 112, 62), (255, 252, 242))
-    button("button_hover.png", (255, 250, 236), (243, 222, 176), (176, 122, 48), (255, 255, 250))
+    button("button.png", (228, 212, 180), (196, 174, 136), (122, 86, 44), (242, 230, 204))
+    button("button_hover.png", (242, 228, 196), (222, 192, 138), (150, 98, 36), (252, 242, 218))
     button("button_pressed.png", (112, 28, 20), (150, 46, 34), (206, 158, 80), (128, 36, 27))
-    button("button_disabled.png", (228, 221, 205), (218, 209, 190), (190, 176, 150), (234, 228, 214))
+    button("button_disabled.png", (204, 190, 162), (192, 177, 148), (160, 140, 108), (212, 200, 174))
     button("button_red.png", (160, 50, 36), (118, 32, 23), (206, 158, 80), (186, 78, 58))
     button("button_red_hover.png", (184, 64, 46), (140, 42, 30), (240, 205, 130), (208, 100, 76))
     controls()

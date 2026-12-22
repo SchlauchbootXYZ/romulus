@@ -2,15 +2,8 @@ class_name TerrainLayer
 extends Node2D
 ## Zeichnet den Boden der Karte mit einem Shader auf ein einziges Polygon.
 
-const GROUND_LAYERS := [
-	"res://assets/textures/ground_0_grass.png",
-	"res://assets/textures/ground_1_meadow.png",
-	"res://assets/textures/ground_2_forest.png",
-	"res://assets/textures/ground_3_rock.png",
-	"res://assets/textures/ground_4_sand.png",
-	"res://assets/textures/ground_5_dry.png",
-	"res://assets/textures/ground_6_mud.png",
-]
+## Reihenfolge wie im Shader; erzeugt von tools/art/ground.py
+const GROUND_LAYERS := ["grass", "meadow", "forest", "rock", "sand", "dry", "bed", "earth", "paving"]
 const MARGIN := 6.0
 
 var city_map: CityMap
@@ -22,6 +15,7 @@ var _mask_a_tex: ImageTexture
 var _mask_b_tex: ImageTexture
 
 const MASK_SCALE := 4
+var _reach_tex: ImageTexture
 var _overlay_dirty := false
 var _lots := PackedByteArray()     ## 4 = bebaut, 5 = Grünanlage (für den Boden unter und um Gebäude)
 
@@ -37,15 +31,8 @@ func setup(m: CityMap) -> void:
 	data_tex = ImageTexture.create_from_image(data_image)
 
 	var images: Array[Image] = []
-	for path: String in GROUND_LAYERS:
-		var tex: Texture2D = load(path)
-		var img := tex.get_image()
-		if img.is_compressed():
-			img.decompress()
-		img.convert(Image.FORMAT_RGBA8)
-		if not img.has_mipmaps():
-			img.generate_mipmaps()
-		images.append(img)
+	for layer: String in GROUND_LAYERS:
+		images.append((load("res://assets/textures/ground_%s.webp" % layer) as Texture2D).get_image())
 	var arr := Texture2DArray.new()
 	arr.create_from_images(images)
 
@@ -64,10 +51,8 @@ func setup(m: CityMap) -> void:
 	var lo := -MARGIN
 	var hi := n + MARGIN
 	_poly.polygon = PackedVector2Array([
-		Defs.tile_to_screen(Vector2(lo, lo)),
-		Defs.tile_to_screen(Vector2(hi, lo)),
-		Defs.tile_to_screen(Vector2(hi, hi)),
-		Defs.tile_to_screen(Vector2(lo, hi)),
+		Defs.iso(Vector2(lo, lo)), Defs.iso(Vector2(hi, lo)),
+		Defs.iso(Vector2(hi, hi)), Defs.iso(Vector2(lo, hi)),
 	])
 	_poly.material = material_ref
 	add_child(_poly)
@@ -154,6 +139,23 @@ func refresh_tiles(rect: Rect2i) -> void:
 
 func refresh_all() -> void:
 	refresh_tiles(Rect2i(0, 0, city_map.size, city_map.size))
+
+
+## Einzugsgebiet des ausgewählten Gebäudes (siehe City.reach_of); kind "" blendet es aus
+func set_reach(kind: String, field: PackedByteArray) -> void:
+	var mode := ["", "service", "good", "bad"].find(kind)
+	if mode > 0:
+		var img := Image.create_from_data(city_map.size, city_map.size, false, Image.FORMAT_R8, field)
+		if _reach_tex == null:
+			_reach_tex = ImageTexture.create_from_image(img)
+			material_ref.set_shader_parameter("reach_map", _reach_tex)
+		else:
+			_reach_tex.update(img)
+	material_ref.set_shader_parameter("reach_mode", mode)
+
+
+func set_view_turn(k: int) -> void:
+	material_ref.set_shader_parameter("view_turn", k)
 
 
 func set_grid(on: bool) -> void:

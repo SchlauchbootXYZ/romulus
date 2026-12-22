@@ -145,13 +145,48 @@ func format_date(month_index: int) -> String:
 	return "%s %d n. Chr." % [month, year + 1]
 
 
-## Bildschirmposition (Pixel, Zoom 1) der oberen Ecke eines Feldes
+# Blickrichtung: Die Stadt lässt sich in Vierteldrehungen betrachten. „Blickfelder“ sind Feldkoordinaten
+# nach dieser Drehung; Bilder und Tiefensortierung rechnen damit, die Simulation nie.
+# Eine Vierteldrehung führt ein Gebäude mit Ausrichtung r in die Ansicht r + 1 (siehe FRONTS).
+static var view_turn := 0
+static var view_size := 128.0
+
+
+static func to_view(t: Vector2) -> Vector2:
+	match view_turn:
+		1: return Vector2(t.y, view_size - t.x)
+		2: return Vector2(view_size - t.x, view_size - t.y)
+		3: return Vector2(view_size - t.y, t.x)
+	return t
+
+
+static func from_view(v: Vector2) -> Vector2:
+	match view_turn:
+		1: return Vector2(view_size - v.y, v.x)
+		2: return Vector2(view_size - v.x, view_size - v.y)
+		3: return Vector2(v.y, view_size - v.x)
+	return v
+
+
+## Hintere Ecke einer quadratischen Grundfläche in Blickfeldern
+static func view_corner(t: Vector2, size: float) -> Vector2:
+	var a := to_view(t)
+	var b := to_view(t + Vector2(size, size))
+	return Vector2(minf(a.x, b.x), minf(a.y, b.y))
+
+
+## Blickfeld -> Bildschirmposition (Pixel, Zoom 1)
+static func iso(v: Vector2) -> Vector2:
+	return Vector2((v.x - v.y) * HALF_W, (v.x + v.y) * HALF_H)
+
+
+## Bildschirmposition (Pixel, Zoom 1) eines Punktes in Feldkoordinaten
 static func tile_to_screen(t: Vector2) -> Vector2:
-	return Vector2((t.x - t.y) * HALF_W, (t.x + t.y) * HALF_H)
+	return iso(to_view(t))
 
 
 ## Kontinuierliche Feldkoordinate aus Bildschirmposition
 static func screen_to_tile(p: Vector2) -> Vector2:
 	var a := p.x / HALF_W
 	var b := p.y / HALF_H
-	return Vector2((a + b) * 0.5, (b - a) * 0.5)
+	return from_view(Vector2((a + b) * 0.5, (b - a) * 0.5))

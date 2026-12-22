@@ -2,6 +2,7 @@ class_name CityView
 extends Node2D
 ## Detailansicht der Stadt: Boden, Markierungen, Objekte, Bauvorschau, Werkzeuge und Kamera.
 
+signal view_turned
 signal overlay_changed(kind: String)
 signal building_clicked(b: Building)
 signal hover_changed(tile: Vector2i)
@@ -26,6 +27,9 @@ var drag_start := Vector2i(-1, -1)
 var dragging := false
 var selected: Building = null
 var overlay := ""
+var reach := {"kind": "", "field": PackedByteArray()}   ## Einzugsgebiet des ausgewählten Gebäudes
+var reached: Array = []         ## Gebäude, die es versorgt
+var _reach_stale := false
 
 var _plan: Array = []           ## [{type, x, y, ok}]
 var _plan_tiles: Array = []     ## [[Vector2i, ok]] für Wege/Platz/Abriss
@@ -34,6 +38,8 @@ var _ghost_pool: Array = []
 
 func setup(c: City) -> void:
 	city = c
+	Defs.view_turn = 0
+	Defs.view_size = float(c.map.size)
 	terrain = TerrainLayer.new()
 	add_child(terrain)
 	terrain.setup(c.map)
@@ -60,6 +66,10 @@ func setup(c: City) -> void:
 		if selected == b:
 			select(null))
 	terrain.set_grid(Settings.show_grid)
+	# Neue Straßen und Häuser ändern das Einzugsgebiet
+	c.tiles_changed.connect(func(_r): _reach_stale = true)
+	c.building_added.connect(func(_b): _reach_stale = true)
+	c.building_removed.connect(func(_b): _reach_stale = true)
 
 
 static func _lot_kind(b: Building) -> int:
@@ -67,15 +77,36 @@ static func _lot_kind(b: Building) -> int:
 
 
 # ================================================================ Werkzeuge
-## Dreht das Gebäude am Mauszeiger oder, ohne Werkzeug, das ausgewählte.
-func rotate_tool(step: int) -> void:
+## Dreht die ganze Stadtansicht um eine Vierteldrehung; der Blickpunkt in der Bildmitte bleibt.
+func turn_view(step: int) -> void:
+	var center := Defs.screen_to_tile(camera.position)
+	Defs.view_turn = posmod(Defs.view_turn + step, 4)
+	terrain.set_view_turn(Defs.view_turn)
+	objects.rebuild()
+	camera.look_at_point(Defs.tile_to_screen(center))
+	hover = Vector2i(-1, -1)
+	_update_hover()
+	marker.queue_redraw()
+	view_turned.emit()
+
+
+func can_rotate_building() -> bool:
 	if tool == "":
-		if selected and Building.turns(selected.type) > 1:
+		return selected != null and Building.turns(selected.type) > 1
+	return Building.turns(tool) > 1
+
+
+## Dreht das Gebäude am Mauszeiger oder, ohne Werkzeug, das ausgewählte. Gibt es keines, dreht sich die Ansicht.
+func rotate_tool(step: int) -> void:
+	if not can_rotate_building():
+		turn_view(step)
+		Audio.play("click", -6.0)
+		return
+	if tool == "":
+		if selected:
 			city.rotate_building(selected, step)
 			objects.set_highlight(selected.id)
 			Audio.play("click", -6.0)
-		return
-	if Building.turns(tool) <= 1:
 		return
 	turn = posmod((turn if turn >= 0 else _plan_rot()) + step, Building.turns(tool))
 	Audio.play("click", -6.0)
@@ -100,8 +131,19 @@ func set_tool(t: String) -> void:
 
 func select(b: Building) -> void:
 	selected = b
+	refresh_reach()
 	objects.set_highlight(b.id if b else 0)
 	marker.queue_redraw()
+
+
+## Zeigt, wie weit das ausgewählte Gebäude wirkt.
+func refresh_reach() -> void:
+	reach = city.reach_of(selected) if selected else {"kind": "", "field": PackedByteArray()}
+	reached = []
+	if reach.kind == "service":
+		reached = city.buildings_in_reach(selected, reach.field)
+	terrain.set_reach(reach.kind, reach.field)
+	objects.set_reached(reached)
 
 
 func mouse_tile() -> Vector2i:
@@ -150,6 +192,10 @@ func cancel() -> bool:
 
 
 func _process(_delta: float) -> void:
+	if _reach_stale:
+		_reach_stale = false
+		if selected:
+			refresh_reach()
 	if city and mouse_tile() != hover:
 		_update_hover()
 
@@ -387,7 +433,7 @@ func _show_ghosts() -> void:
 			_ghost_pool.append(sp)
 		sp.visible = true
 		sp.texture = tex
-		var top := Defs.tile_to_screen(Vector2(e.x, e.y))
+		var top := Defs.iso(Defs.view_corner(Vector2(e.x, e.y), int(Defs.building(e.type).size)))
 		var sc := Sprites.scale_of(key)
 		sp.scale = Vector2(sc, sc)
 		sp.position = top - Sprites.anchor(key) * sc
@@ -399,20 +445,20 @@ func _show_ghosts() -> void:
 
 func _ghost_key(e: Dictionary) -> String:
 	var type: String = e.type
-	var rot := int(e.get("rot", 0)) if Building.turns(type) > 1 else 0
-	var suffix := "_r%d" % rot if rot > 0 else ""
+	var rot := (int(e.get("rot", 0)) + Defs.view_turn) % 4 if Building.turns(type) > 1 else 0
+	var suffix := Building.turn_suffix(rot)
 	match type:
 		"house":
 			return "house_pleb_4_0" + suffix   # zeigt, wohin sich das Haus wendet
 		"villa":
 			return "house_villa_1_0" + suffix
 		"farm_wheat", "farm_vegetables", "farm_olives", "farm_vines":
-			return type + ("_4_m" if rot % 2 == 1 else "_4")
+			return type + "_4" + suffix
 		_ when type in Defs.VARIED_SPRITES:
 			return type + "_0"
 		"fishing_wharf", "dock":
 			var side: String = e.get("side", "")
-			return "%s_%s" % [type, side if side != "" else "px"]
+			return "%s_%s" % [type, Building.SIDES[(maxi(Building.SIDES.find(side), 0) + Defs.view_turn) % 4]]
 	return type + suffix
 
 
@@ -429,7 +475,11 @@ func _draw_marker() -> void:
 		else:
 			_outline(Vector2(hover), 1, Color(1, 1, 1, 0.3), 1.0)
 	if selected and city.buildings.has(selected.id):
-		_outline(Vector2(selected.x, selected.y), selected.size, SEL_COLOR, 2.5)
+		var site := city.ruin_site(selected)
+		if site.is_empty():
+			_outline(Vector2(selected.x, selected.y), selected.size, SEL_COLOR, 2.5)
+		else:
+			_outline(Vector2(int(site.x), int(site.y)), int(site.size), SEL_COLOR, 2.5)
 		if selected.access.x >= 0:
 			_diamond(Vector2(selected.access), 1, Color(1.0, 0.85, 0.3, 0.3))
 

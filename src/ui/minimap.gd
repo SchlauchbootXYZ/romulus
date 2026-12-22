@@ -77,7 +77,13 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
+## Feldkoordinaten -> Kartenpunkt, mit der Blickrichtung der Stadtansicht
 func _xform() -> Transform2D:
+	var o := Defs.to_view(Vector2.ZERO)
+	return _view_xform() * Transform2D(Defs.to_view(Vector2.RIGHT) - o, Defs.to_view(Vector2.DOWN) - o, o)
+
+
+func _view_xform() -> Transform2D:
 	var n := float(city.map.size)
 	var w := size.x
 	var h := size.y

@@ -5,6 +5,7 @@ extends Node2D
 ## halben Feld Breite zerlegt, die jeweils an der vorderen Kante ihrer Grundfläche sortiert werden.
 
 const STRIP := 32.0
+const PEOPLE_SCALE := 0.78          ## Menschen und Tiere im Verhältnis zu den Häusern
 const FIRE_TINT := Color(0.55, 0.42, 0.36)
 
 var city: City
@@ -12,6 +13,7 @@ var tick_frac := 0.0
 var highlight_id := 0
 var tints: Dictionary = {}          ## id -> Color (Overlay)
 var dim_others := false
+var reached: Dictionary = {}        ## id -> true: vom ausgewählten Gebäude versorgt
 
 var _buildings: Dictionary = {}    ## id -> Array[Sprite2D]
 var _statics: Dictionary = {}      ## Feldindex -> Sprite2D
@@ -39,6 +41,21 @@ func setup(c: City) -> void:
 	city.building_removed.connect(_on_removed)
 	city.building_updated.connect(_on_updated)
 	city.tiles_changed.connect(_on_tiles_changed)
+
+
+## Baut alles für eine neue Blickrichtung neu auf (Defs.view_turn ist schon gesetzt).
+func rebuild() -> void:
+	for sp: Node in _statics.values():
+		sp.queue_free()
+	_statics.clear()
+	for id in _buildings.keys():
+		_remove_building(id)
+	var n := city.map.size
+	for i in n * n:
+		_refresh_static(i % n, i / n)
+	for b: Building in city.buildings.values():
+		_add_building(b)
+	_work_timer = 0.0
 
 
 # ================================================================ Gebäude
@@ -77,7 +94,7 @@ func _remove_building(id: int) -> void:
 
 
 func _add_building(b: Building) -> void:
-	var key := b.sprite_key()
+	var key := b.sprite_key(Defs.view_turn)
 	var tex := Sprites.texture(key)
 	if tex == null:
 		push_warning("Sprite fehlt: " + key)
@@ -97,7 +114,7 @@ func _add_building(b: Building) -> void:
 ## Zerlegt ein Gebäudebild in Streifen mit passender Sortierposition.
 static func make_strips(tex: Texture2D, anchor: Vector2, sc: float, tile: Vector2i, s: int) -> Array:
 	var out := []
-	var top := Defs.tile_to_screen(Vector2(tile))
+	var top := Defs.iso(Defs.view_corner(Vector2(tile), s))
 	var w := float(tex.get_width())
 	var h := float(tex.get_height())
 	var count := 2 * s
@@ -135,6 +152,8 @@ func _base_modulate(b: Building) -> Color:
 		return tints[b.id]
 	if dim_others:
 		return Color(0.55, 0.55, 0.58)
+	if reached.has(b.id):
+		return Color(0.95, 1.12, 1.32)
 	if b.is_house():
 		# Kein Haus gleicht genau dem anderen: leicht andere Helligkeit und Wärme
 		var h := hash(Vector2i(b.x, b.y))
@@ -161,6 +180,20 @@ func set_tints(t: Dictionary, dim: bool) -> void:
 	_work_timer = 0.0
 
 
+## Hebt die Gebäude hervor, die das ausgewählte versorgt.
+func set_reached(list: Array) -> void:
+	var before := reached
+	reached = {}
+	for b: Building in list:
+		reached[b.id] = true
+	for id in before.merged(reached):
+		var b: Building = city.buildings.get(id)
+		if b == null or not _buildings.has(id) or id == highlight_id:
+			continue
+		for s: Sprite2D in _buildings[id]:
+			s.modulate = _base_modulate(b)
+
+
 func set_highlight(id: int) -> void:
 	if highlight_id != 0 and _buildings.has(highlight_id):
 		var hb: Building = city.buildings.get(highlight_id)
@@ -176,7 +209,7 @@ func set_highlight(id: int) -> void:
 # ================================================================ Feuer
 func _add_fire(b: Building) -> void:
 	var root := Node2D.new()
-	var top := Defs.tile_to_screen(Vector2(b.x, b.y))
+	var top := Defs.iso(Defs.view_corner(Vector2(b.x, b.y), b.size))
 	root.position = Vector2(top.x, top.y + b.size * STRIP + 2.0)
 	var spots := [Vector2(b.x + b.size * 0.5, b.y + b.size * 0.5)]
 	if b.size >= 2:
@@ -309,6 +342,12 @@ func _build_work(b: Building, sig: int) -> Dictionary:
 	return {"sig": sig, "nodes": nodes, "actors": acts}
 
 
+## Maßstab von Figuren und Stapeln; Schiffe und Waren behalten ihre Größe
+static func _figure_scale(key: String) -> float:
+	var small := key.begins_with("walker_") and key != "walker_ship" or key.begins_with("worker_")
+	return Sprites.scale_of(key) * (PEOPLE_SCALE if small else 1.0)
+
+
 func _sheet_sprite(key: String) -> Sprite2D:
 	var tex := Sprites.texture(key)
 	if tex == null:
@@ -316,17 +355,18 @@ func _sheet_sprite(key: String) -> Sprite2D:
 	var sp := Sprite2D.new()
 	sp.texture = tex
 	sp.centered = false
-	sp.scale = Vector2.ONE * Sprites.scale_of(key)
+	sp.scale = Vector2.ONE * _figure_scale(key)
 	sp.offset = -Sprites.anchor(key)
 	sp.region_enabled = Sprites.entry(key).has("frame")
 	add_child(sp)
 	return sp
 
 
-## Setzt einen Knoten an einen Ort im Gebäude und sortiert ihn vor dessen Bildstreifen ein.
+## Setzt einen Knoten an einen Ort im Gebäude (p in Blickfeldern ab der hinteren Ecke) und sortiert ihn vor dessen Bildstreifen ein.
 func _put_on(b: Building, node: Node2D, p: Vector2, z: float) -> void:
-	var at := Defs.tile_to_screen(Vector2(b.x, b.y) + p) - Vector2(0.0, z * Defs.TILE_Z)
-	var top := Defs.tile_to_screen(Vector2(b.x, b.y))
+	var corner := Defs.view_corner(Vector2(b.x, b.y), b.size)
+	var at := Defs.iso(corner + p) - Vector2(0.0, z * Defs.TILE_Z)
+	var top := Defs.iso(corner)
 	# Vor jeden Bildstreifen, den der Knoten (etwa 20 px breit) berührt
 	var closest := floorf(maxf(0.0, absf(at.x - top.x) - 10.0) / STRIP) * STRIP
 	var sort_y := top.y + b.size * STRIP - closest * 0.5 + 0.2 + (p.x + p.y) * 0.1
@@ -470,7 +510,7 @@ func _refresh_static(x: int, y: int) -> void:
 		old.queue_free()
 	var a := Sprites.anchor(key)
 	var sc := Sprites.scale_of(key)
-	var top := Defs.tile_to_screen(Vector2(x, y))
+	var top := Defs.iso(Defs.view_corner(Vector2(x, y), 1.0))
 	var sp := Sprite2D.new()
 	sp.texture = tex
 	sp.centered = false
@@ -559,14 +599,14 @@ func _process(delta: float) -> void:
 			sp.texture = tex
 			sp.centered = false
 			sp.region_enabled = true
-			sp.scale = Vector2.ONE * Sprites.scale_of(key)
+			sp.scale = Vector2.ONE * _figure_scale(key)
 			sp.offset = -Sprites.anchor(key)
 			sp.set_meta("key", key)
 			add_child(sp)
 			_walkers[w.id] = sp
 		elif sp.get_meta("key") != key:
 			sp.texture = Sprites.texture(key)
-			sp.scale = Vector2.ONE * Sprites.scale_of(key)
+			sp.scale = Vector2.ONE * _figure_scale(key)
 			sp.offset = -Sprites.anchor(key)
 			sp.set_meta("key", key)
 		_place_walker(sp, w, key)
@@ -597,9 +637,10 @@ func _place_walker(sp: Sprite2D, w: Walker, key: String) -> void:
 	var frames: int = e.frames
 	var frame := 0
 	if moving:
-		frame = int((w.anim + w.speed * w.pace * tick_frac) * 9.0) % frames
-	var row := 0 if w.dir == 0 or w.dir == 1 else 1
-	sp.flip_h = w.dir == 1 or w.dir == 2
+		frame = int((w.anim + w.speed * w.pace * tick_frac) * 9.0 / PEOPLE_SCALE) % frames
+	var dir := posmod(w.dir - Defs.view_turn, 4)
+	var row := 0 if dir == 0 or dir == 1 else 1
+	sp.flip_h = dir == 1 or dir == 2
 	sp.region_rect = Rect2(frame * fw, row * fh, fw, fh)
 	if sp.flip_h:
 		sp.offset.x = -(fw - Sprites.anchor(key).x)
