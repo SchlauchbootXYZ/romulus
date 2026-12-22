@@ -2,7 +2,7 @@
 
 Romulus ist ein isometrischer 2D-Städtebau in der römischen Antike, angelehnt an das klassische
 „Walker“-Genre (Versorgung über Figuren, die durch die Straßen laufen). Reines Sandbox-Spiel ohne
-Kampagne. Plattformen: Linux; macOS folgt später (Export-Preset vorhanden, wird derzeit nicht gebaut). Engine: Godot 4.8 (GDScript, Compatibility-Renderer).
+Kampagne. Plattformen: Linux, Windows und macOS. Engine: Godot 4.8 (GDScript, Compatibility-Renderer).
 
 ## Säulen
 

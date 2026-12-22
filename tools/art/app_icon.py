@@ -1,6 +1,6 @@
 """Programmsymbol für Romulus: Tempelfront im Lorbeerkranz.
 
-Erzeugt assets/ui/icon.png (1024 px), assets/ui/icon.icns (macOS) und
+Erzeugt assets/ui/icon.png (1024 px), assets/ui/icon.icns (macOS), assets/ui/icon.ico (Windows) und
 icon.png im Projektwurzelverzeichnis (Fenster- und Linux-Symbol).
 
 Aufruf: /opt/artenv/bin/python tools/art/app_icon.py
@@ -185,6 +185,8 @@ def main():
     out.resize((256, 256), Image.LANCZOS).save(os.path.join(ROOT, "icon.png"))
     out.save(os.path.join(ROOT, "assets", "ui", "icon.icns"),
              sizes=[(16, 16), (32, 32), (64, 64), (128, 128), (256, 256), (512, 512), (1024, 1024)])
+    out.save(os.path.join(ROOT, "assets", "ui", "icon.ico"),
+             sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
     print("Symbol geschrieben")
 
 
