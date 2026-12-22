@@ -97,6 +97,8 @@ func setup(h: Hud) -> void:
 
 func open() -> void:
 	visible = true
+	modulate.a = 0.0
+	create_tween().tween_property(self, "modulate:a", 1.0, 0.18)
 	if _tex == null:
 		_tex = load("res://assets/ui/world_map.jpg")
 		_set_view.call_deferred(1.35, _map_uv(Defs.maps[city.map_id].world_pos))
@@ -204,7 +206,7 @@ func _draw_map() -> void:
 	for p: String in ids:
 		var at := _to_screen(Defs.trade_cities[p].pos)
 		taken.append(Rect2(at - Vector2(8, 8), Vector2(16, 16)))
-	_label(Defs.maps[city.map_id].name, home, 16.0, 20, taken, HOME_COLOR, true, true)
+	_label(city.name, home, 16.0, 20, taken, HOME_COLOR, true, true)
 	for p: String in ids:
 		var info: Dictionary = Defs.trade_cities[p]
 		var pos := _to_screen(info.pos)
@@ -360,7 +362,7 @@ func _fill_panel() -> void:
 	_panel_body.add_child(d)
 	_panel_body.add_child(HSeparator.new())
 	if not trade.routes.has(_selected):
-		var l := UITheme.label("Von %s aus gibt es keinen Handelsweg nach %s." % [Defs.maps[city.map_id].name, info.name])
+		var l := UITheme.label("Von %s aus gibt es keinen Handelsweg nach %s." % [city.name, info.name])
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.custom_minimum_size.x = 350
 		_panel_body.add_child(l)

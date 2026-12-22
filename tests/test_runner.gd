@@ -319,6 +319,96 @@ func test_parks() -> void:
 	check(c.demolish(spot.x, spot.y) >= 0 and c.building_at(spot.x, spot.y) == null, "Baum wieder entfernt")
 
 
+func test_images_imported() -> void:
+	# Ein abgebrochener Import hinterlässt „valid=false“, das Bild fehlt dann im fertigen Spiel
+	var broken := []
+	for dir in ["res://assets/sprites", "res://assets/ui"]:
+		for f in DirAccess.get_files_at(dir):
+			if f.ends_with(".import") and "valid=false" in FileAccess.get_file_as_string(dir + "/" + f):
+				broken.append(f)
+	check(broken.is_empty(), "Alle Bilder sind eingelesen: %s" % [broken])
+
+
+func test_goals() -> void:
+	var c := City.create("tiber")
+	var rewards := []
+	c.goal_reached.connect(func(g): rewards.append(g.id))
+	Goals.update(c)
+	check(c.goal == 0 and Goals.current(c).id == "houses", "Eine leere Stadt beginnt mit dem ersten Ziel")
+	DemoBuilder.build(c, 3, true)
+	var before := c.treasury
+	c.step()
+	Goals.update(c)
+	check(rewards == ["houses"] and c.treasury == before + 100, "Erstes Ziel bringt genau eine Belohnung")
+	for i in 20:
+		Goals.update(c)
+	check(c.goal >= 5, "Weitere Ziele folgen der Reihe nach (%d)" % c.goal)
+	var d: Dictionary = JSON.parse_string(JSON.stringify(c.to_dict()))
+	check(City.from_dict(d).goal == c.goal, "Zielstand wird gespeichert")
+	d.erase("goal")
+	var old := City.from_dict(d)
+	check(old.goal == c.goal and old.treasury == c.treasury, "Alte Spielstände überspringen Erreichtes ohne Belohnung")
+	for g: Dictionary in Goals.LIST:
+		var p := Goals.progress(c, g.id)
+		check(int(p[1]) > 0 and p[0] <= p[1], "Fortschritt von „%s“ ist gültig" % g.name)
+		check(ResourceLoader.exists("res://assets/ui/icons/%s.svg" % g.icon), "Symbol von „%s“ vorhanden" % g.name)
+
+
+func test_city_name_and_saves() -> void:
+	var c := City.create("africa")
+	check(c.name == Defs.maps.africa.city, "Ohne Eingabe trägt die Stadt den Vorschlag der Karte")
+	c.name = "Nova Probe"
+	Game.city = c
+	c.tick = Defs.TICKS_PER_MONTH * 3
+	check(Game.has_unsaved_progress(), "Drei Monate ohne Speichern werden bemerkt")
+	Game.snapshot = Image.create(480, 270, false, Image.FORMAT_RGB8)
+	check(Game.save_game("test_probe") and not Game.has_unsaved_progress(), "Nach dem Speichern ist nichts offen")
+	Game.snapshot = null
+	var mine := Game.list_saves().filter(func(s): return s.file == "test_probe")
+	check(mine.size() == 1 and mine[0].map == "Nova Probe" and mine[0].map_id == "africa", "Spielstand nennt Stadt und Karte")
+	check(FileAccess.file_exists("user://saves/test_probe.sav.jpg"), "Spielstand hat ein Vorschaubild")
+	Game.delete_save("test_probe")
+	check(not FileAccess.file_exists("user://saves/test_probe.sav.jpg") and Game.list_saves().all(func(s): return s.file != "test_probe"), "Löschen entfernt auch das Bild")
+	for id in Defs.maps:
+		check(ResourceLoader.exists("res://assets/ui/map_%s.jpg" % id), "%s: Kartenbild vorhanden" % id)
+	Game.city = null
+
+
+func test_aqueduct() -> void:
+	var c := City.create("tiber")
+	DemoBuilder.build(c, 3, true)
+	var wheels := c.buildings_of_kind("waterworks").filter(func(b): return b.type == "waterwheel")
+	var fountains := c.buildings_of_kind("waterworks").filter(func(b): return b.type == "nymphaeum")
+	check(wheels.size() == 1 and fountains.size() == 1, "Beispielstadt hat eine Wasserleitung")
+	if fountains.is_empty():
+		return
+	var f: Building = fountains[0]
+	check(c.aqueducts.fed.has(f.id), "Wasser erreicht das Nymphäum")
+	var houses := c.buildings_in_reach(f, c.reach_of(f).field)
+	for h: Building in houses:
+		h.services.clear()
+	c.aqueducts.serve()
+	check(houses.size() > 3 and houses.all(func(h): return h.services.has("water")), "Häuser im Umkreis haben Wasser")
+	var again := City.from_dict(JSON.parse_string(JSON.stringify(c.to_dict())))
+	check(again.aqueducts.fed.has(f.id) and again.map.aqueducts == c.map.aqueducts, "Leitung übersteht Speichern und Laden")
+	# Ein fehlender Bogen legt das Nymphäum trocken
+	var tiles: Array = c.aqueducts.network(wheels[0]).tiles.keys()
+	var cut: Vector2i = tiles.filter(func(t): return not c.map.has_road(t.x, t.y))[0]
+	var crossing := tiles.filter(func(t): return c.map.has_road(t.x, t.y))
+	check(not crossing.is_empty() and c.map.is_free(cut.x, cut.y) == false, "Leitung quert eine Straße und belegt ihre Felder")
+	c.demolish(cut.x, cut.y)
+	check(not c.aqueducts.fed.has(f.id), "Unterbrochene Leitung führt kein Wasser")
+	check(c.aqueducts.place(cut.x, cut.y) and c.aqueducts.fed.has(f.id), "Repariert fließt es wieder")
+	# Entlang einer Straße darf keine Leitung stehen
+	var x: Vector2i = crossing[0]
+	for d: Vector2i in Walker.DIRS:
+		if c.map.has_road(x.x + d.x, x.y + d.y):
+			check(not c.aqueducts.can_place(x.x + d.x, x.y + d.y), "Kein Bogen entlang der Straße")
+			break
+	c.demolish(x.x, x.y)
+	check(c.map.has_road(x.x, x.y) and not c.aqueducts.has(x.x, x.y), "Abriss nimmt zuerst den Bogen, die Straße bleibt")
+
+
 func test_reach() -> void:
 	var c := City.create("tiber")
 	c.treasury = 50000
@@ -353,8 +443,12 @@ func test_view_turn() -> void:
 ## Jedes Gebäude hat in jeder Richtung ein Bild.
 func test_sprites_complete() -> void:
 	var missing := []
+	for m in 16:
+		for suffix in ["", "_w", "_s"]:
+			if not Sprites.has("aqueduct_%d%s" % [m, suffix]):
+				missing.append("aqueduct_%d%s" % [m, suffix])
 	for id: String in Defs.buildings:
-		if Defs.buildings[id].kind in ["road", "path", "plaza"]:
+		if Defs.buildings[id].kind in ["road", "path", "plaza", "aqueduct"]:
 			continue
 		for r in Building.turns(id):
 			for variant in 12:

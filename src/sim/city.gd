@@ -9,12 +9,15 @@ signal tiles_changed(rect: Rect2i)
 signal message(text: String, kind: String, tile: Vector2i)
 signal month_passed
 signal rank_changed(rank: int)
+signal goal_reached(goal: Dictionary)
 
 const T := CityMap.Terrain
 const DEFAULT_WAGE := 6
 const RECORD_KEYS := ["taxes", "exports", "gifts", "wages", "construction", "imports", "festivals"]
 
 var map_id: String = ""
+var name: String = ""                  ## vom Spieler gewählt, sonst der Name der Karte
+var goal: int = 0                      ## nächstes Ziel (siehe Goals)
 var map: CityMap
 var buildings: Dictionary = {}         ## id -> Building
 var walkers: Dictionary = {}           ## id -> Walker
@@ -41,6 +44,7 @@ var pop_history: Array = []            ## Bevölkerung je Monat (letzte 48)
 var rng := RandomNumberGenerator.new()
 var trade: Trade
 var walker_ai: WalkerAI
+var aqueducts: Aqueducts
 
 var road_grid := AStarGrid2D.new()
 var water_grid := AStarGrid2D.new()
@@ -54,6 +58,7 @@ var _labor_dirty := true
 static func create(p_map_id: String) -> City:
 	var c := City.new()
 	c.map_id = p_map_id
+	c.name = Defs.maps[p_map_id].city
 	c.map = MapGenerator.generate(p_map_id)
 	c.treasury = int(Defs.maps[p_map_id].start_money)
 	c.rng.seed = int(Defs.maps[p_map_id].seed) * 7 + 11
@@ -64,6 +69,7 @@ static func create(p_map_id: String) -> City:
 
 func _init_common() -> void:
 	walker_ai = WalkerAI.new(self)
+	aqueducts = Aqueducts.new(self)
 	if trade == null:
 		trade = Trade.new(self)
 	for god: String in Defs.gods:
@@ -93,6 +99,8 @@ func _init_common() -> void:
 				_apply_path_weight(x, y)
 			water_grid.set_point_solid(Vector2i(x, y), not map.is_water(x, y))
 	_recompute_roads()
+	aqueducts.recompute()
+	aqueducts.serve()
 
 
 func month_index() -> int:
@@ -260,6 +268,8 @@ func place(type: String, x: int, y: int, free := false, rot := -1) -> Building:
 	_desir_dirty = true
 	_labor_dirty = true
 	building_added.emit(b)
+	if b.kind == "waterworks":
+		aqueducts.recompute()
 	return b
 
 
@@ -346,6 +356,8 @@ func remove_building(b: Building, make_ruin := false) -> void:
 	_desir_dirty = true
 	_labor_dirty = true
 	building_removed.emit(b)
+	if b.kind == "waterworks":
+		aqueducts.recompute()
 	if make_ruin:
 		var site := {"type": b.type, "x": b.x, "y": b.y, "size": b.size, "rot": b.rot, "rot_fixed": b.rot_fixed,
 				"variant": b.variant, "side": b.side, "accept": b.accept.duplicate()}
@@ -448,7 +460,7 @@ func can_place_road(x: int, y: int) -> bool:
 		return false
 	if map.is_rock(x, y):
 		return false
-	return true
+	return map.aqueducts[i] == 0 or aqueducts.road_fits(x, y)
 
 
 ## Wege auf Wasser sind immer Brücken und kosten gleich viel.
@@ -520,6 +532,9 @@ func demolish(x: int, y: int) -> int:
 	if b:
 		remove_building(b)
 		return 0
+	if map.aqueducts[i] != 0:
+		aqueducts.remove(x, y)
+		return 0
 	if map.roads[i] != 0:
 		if Vector2i(x, y) == map.entry or Vector2i(x, y) == map.exit:
 			message.emit("Die Via am Kartenrand kann nicht abgerissen werden.", "warn", Vector2i(x, y))
@@ -586,6 +601,9 @@ func _recompute_roads() -> void:
 
 func _update_access(b: Building) -> void:
 	b.access = Vector2i(-1, -1)
+	if b.kind == "waterworks":
+		_face_road(b)
+		return
 	if b.kind in ["decoration", "ruin"]:
 		return
 	var reach := 2 if b.is_house() else 1
@@ -625,6 +643,7 @@ func step() -> void:
 	if tick % 10 == 0:
 		_update_buildings()
 	if tick % 30 == 0:
+		aqueducts.serve()
 		_update_houses()
 		_update_risks()
 	if tick % 60 == 0:
@@ -632,6 +651,7 @@ func step() -> void:
 			_update_labor()
 		_update_immigration()
 		trade.update()
+		Goals.update(self)
 	if _desir_dirty and tick % 20 == 0:
 		_update_desirability()
 	if tick % Defs.TICKS_PER_MONTH == 0:
@@ -992,6 +1012,8 @@ func _update_risks() -> void:
 			var info: Dictionary = b.levels()[b.level]
 			fire = info.fire
 			dmg = info.damage
+		if aqueducts.supplied.has(b.id):
+			fire *= Aqueducts.FIRE_FACTOR
 		b.fire_risk += fire * month_frac * rng.randf_range(0.5, 1.5)
 		b.damage += dmg * month_frac * rng.randf_range(0.5, 1.5)
 		if b.fire_risk >= 100.0:
@@ -1096,6 +1118,18 @@ func reach_of(b: Building) -> Dictionary:
 					if field[ty * n + tx] == 0:
 						field[ty * n + tx] = 130
 		return {"kind": "service", "field": field}
+	if b.type == "nymphaeum":
+		field.resize(n * n)
+		var r := b.rect().grow(Aqueducts.RADIUS).intersection(Rect2i(0, 0, n, n))
+		for ty in range(r.position.y, r.end.y):
+			for tx in range(r.position.x, r.end.x):
+				field[ty * n + tx] = 130
+		return {"kind": "service", "field": field}
+	if b.type == "waterwheel":
+		field.resize(n * n)
+		for t: Vector2i in aqueducts.network(b).tiles:
+			field[map.idx(t.x, t.y)] = 255
+		return {"kind": "service", "field": field}
 	var d: Array = b.def.get("desirability", [0, 0])
 	var value := int(d[0])
 	var reach := int(d[1])
@@ -1112,6 +1146,8 @@ func reach_of(b: Building) -> Dictionary:
 ## Gebäude, denen der Dienst von b in seinem Einzugsgebiet nützt
 func buildings_in_reach(b: Building, field: PackedByteArray) -> Array:
 	var all: bool = b.def.get("service", "") in ["fire", "repair"]
+	if b.type == "waterwheel":
+		return aqueducts.network(b).works.keys().filter(func(id): return id != b.id).map(func(id): return buildings[id])
 	return buildings.values().filter(func(o: Building) -> bool:
 		if o == b or o.kind in ["decoration", "ruin"] or not (all or o.is_house()):
 			return false
@@ -1302,7 +1338,7 @@ func to_dict() -> Dictionary:
 		wl.append(w.to_dict())
 	return {
 		"version": 1,
-		"map_id": map_id, "map": map.to_dict(), "buildings": bl, "walkers": wl,
+		"map_id": map_id, "name": name, "goal": goal, "map": map.to_dict(), "buildings": bl, "walkers": wl,
 		"next_id": next_id, "tick": tick, "treasury": treasury, "tax_rate": tax_rate, "wage": wage,
 		"sentiment": sentiment, "rank": rank, "labor_priority": labor_priority, "favor": favor,
 		"effects": effects, "festival_cooldown": festival_cooldown, "records": records,
@@ -1313,6 +1349,7 @@ func to_dict() -> Dictionary:
 static func from_dict(d: Dictionary) -> City:
 	var c := City.new()
 	c.map_id = d.map_id
+	c.name = d.get("name", Defs.maps[c.map_id].name)
 	c.map = CityMap.from_dict(d.map)
 	c.next_id = int(d.next_id)
 	c.tick = int(d.tick)
@@ -1344,4 +1381,8 @@ static func from_dict(d: Dictionary) -> City:
 	c._update_labor()
 	c._count_population()
 	c._update_desirability()
+	if d.has("goal"):
+		c.goal = int(d.goal)
+	else:
+		Goals.skip_reached(c)
 	return c

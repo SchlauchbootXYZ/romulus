@@ -11,6 +11,8 @@ var speed_index := 1
 var last_speed := 1
 var args := {}
 var main: Node = null          ## Wurzelknoten (src/main.gd)
+var snapshot: Image = null     ## Bild der Stadt für den nächsten Spielstand (siehe take_snapshot)
+var _saved_tick := 0
 
 
 func _ready() -> void:
@@ -35,16 +37,24 @@ func set_speed(i: int) -> void:
 
 
 # ---------------------------------------------------------------- Bildschirme
-func new_game(map_id: String) -> void:
-	var c := City.create(map_id)
-	c.message.emit("Willkommen in %s! Lege Straßen von der Via aus an und baue Wohnhäuser – Siedler warten schon." % Defs.maps[map_id].name, "info", c.map.entry)
-	speed_index = 1
-	main.start_city(c)
+func new_game(map_id: String, city_name := "") -> void:
+	var title: String = city_name if city_name != "" else Defs.maps[map_id].city
+	main.change_screen(title, func():
+		var c := City.create(map_id)
+		c.name = title
+		speed_index = 1
+		_saved_tick = 0
+		main.start_city(c)
+		c.message.emit("Willkommen in %s! Lege Straßen von der Via aus an und baue Wohnhäuser. Siedler warten schon." % title, "info", c.map.entry))
 
 
 func to_menu() -> void:
-	city = null
-	main.show_menu()
+	main.change_screen("", func(): main.show_menu())
+
+
+## Ist seit dem letzten Speichern mehr als ein Monat vergangen?
+func has_unsaved_progress() -> bool:
+	return city != null and city.tick - _saved_tick > Defs.TICKS_PER_MONTH
 
 
 # ---------------------------------------------------------------- Spielstände
@@ -61,8 +71,11 @@ func save_game(name: String) -> bool:
 		return false
 	f.store_string(JSON.stringify(city.to_dict()))
 	f.close()
+	_saved_tick = city.tick
+	if snapshot:
+		snapshot.save_jpg(_path(name) + ".jpg", 0.85)
 	var meta := {
-		"name": name, "map": Defs.maps[city.map_id].name, "date": city.date_text(),
+		"name": name, "map": city.name, "map_id": city.map_id, "date": city.date_text(),
 		"population": city.population, "saved": Time.get_datetime_string_from_system(false, true),
 		"unix": Time.get_unix_time_from_system(),
 	}
@@ -70,6 +83,31 @@ func save_game(name: String) -> bool:
 	if mf:
 		mf.store_string(JSON.stringify(meta))
 	return true
+
+
+## Merkt sich ein Bild der Stadtansicht: den Ausschnitt zwischen Meldungen, Zielen und Baumenü.
+func take_snapshot() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var img := get_viewport().get_texture().get_image()
+	var ui := Settings.effective_ui_scale()
+	var from := Vector2(545, 215) * ui
+	var room := Vector2(img.get_size()) - Vector2(Hud.SIDE_WIDTH + 10, 10) * ui - from
+	var w := minf(room.x, room.y * 16.0 / 9.0)
+	if w < 200.0:
+		return
+	img = img.get_region(Rect2i(from + Vector2((room.x - w) * 0.5, 0), Vector2(w, w * 9.0 / 16.0)))
+	img.resize(480, 270, Image.INTERPOLATE_LANCZOS)
+	snapshot = img
+
+
+func save_picture(save: Dictionary) -> Texture2D:
+	var path := "%s/%s.sav.jpg" % [SAVE_DIR, save.file]
+	if FileAccess.file_exists(path):
+		var img := Image.load_from_file(path)
+		if img:
+			return ImageTexture.create_from_image(img)
+	return load("res://assets/ui/map_%s.jpg" % save.get("map_id", "tiber"))
 
 
 func list_saves() -> Array:
@@ -91,6 +129,7 @@ func list_saves() -> Array:
 func delete_save(file: String) -> void:
 	DirAccess.remove_absolute("%s/%s.sav" % [SAVE_DIR, file])
 	DirAccess.remove_absolute("%s/%s.sav.meta" % [SAVE_DIR, file])
+	DirAccess.remove_absolute("%s/%s.sav.jpg" % [SAVE_DIR, file])
 
 
 func load_game(file: String) -> bool:
@@ -101,6 +140,8 @@ func load_game(file: String) -> bool:
 	var data: Variant = JSON.parse_string(f.get_as_text())
 	if not data is Dictionary:
 		return false
-	var c := City.from_dict(data)
-	main.start_city(c)
+	main.change_screen(data.get("name", Defs.maps[data.map_id].name), func():
+		var c := City.from_dict(data)
+		_saved_tick = c.tick
+		main.start_city(c))
 	return true

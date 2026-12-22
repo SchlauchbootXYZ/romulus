@@ -12,6 +12,20 @@
 		"desirability": [4, 2],
 		"desc": "Mit Travertin gepflasterter Platz. Lässt sich als Fläche aufziehen, auch über Straßen und Wege, ist begehbar und macht die Umgebung schöner."
 	},
+	"aqueduct": {
+		"name": "Aquädukt", "category": "water_health", "kind": "aqueduct", "size": 1, "cost": 8, "rank": 1,
+		"desc": "Leitet Wasser vom Schöpfwerk zum Nymphäum. Lässt sich als Strecke ziehen und führt auf Bögen quer über Straßen und Flüsse."
+	},
+	"waterwheel": {
+		"name": "Schöpfwerk", "category": "water_health", "kind": "waterworks", "size": 2, "cost": 120, "rank": 1,
+		"requires": "water_near", "desirability": [-1, 2], "fire": 0, "damage": 3,
+		"desc": "Ein Schöpfrad hebt Wasser aus Fluss, See oder Meer in den Aquädukt. Muss nahe am Wasser stehen und speist bis zu drei Nymphäen."
+	},
+	"nymphaeum": {
+		"name": "Nymphäum", "category": "water_health", "kind": "waterworks", "size": 2, "cost": 160, "rank": 1,
+		"desirability": [8, 4], "fire": 0, "damage": 2,
+		"desc": "Prächtiges Brunnenhaus am Aquädukt. Versorgt alle Häuser im Umkreis von 10 Feldern mit Wasser, ganz ohne Wasserträgerinnen, und senkt die Brandgefahr."
+	},
 	"house": {
 		"name": "Wohnhaus", "category": "housing", "kind": "house", "house_type": "pleb", "size": 2, "cost": 10,
 		"desc": "Bauplatz für Plebejer. Mit Wasser, Nahrung, Tempeln und Waren wächst das Haus vom Zelt zur Insula."

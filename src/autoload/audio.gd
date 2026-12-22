@@ -11,7 +11,7 @@ const AMBIENCE_DB := -6.0
 const FADE := 2.5
 const SILENCE := Vector2(6.0, 14.0)  ## Pause zwischen zwei Stücken
 const MIN_REPEAT := 0.09  ## gleicher Effekt höchstens so oft (Sekunden)
-const PITCH_VARY := {"click": 0.04, "build": 0.06, "road": 0.08, "demolish": 0.05, "coins": 0.05}
+const PITCH_VARY := {"click": 0.04, "hover": 0.05, "build": 0.06, "road": 0.08, "demolish": 0.05, "coins": 0.05}
 
 var _players: Array[AudioStreamPlayer] = []
 var _streams := {}

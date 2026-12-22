@@ -49,7 +49,7 @@ func _process(delta: float) -> void:
 
 ## Erklärt die eingefärbte Reichweite auf der Karte.
 func _reach_text(b: Building) -> String:
-	if hud.view.selected != b:
+	if hud.view.selected != b or b.type == "waterwheel":
 		return ""
 	var radius := int(b.def.get("desirability", [0, 0])[1])
 	match hud.view.reach.kind:
@@ -107,7 +107,7 @@ func _rebuild() -> void:
 	_body.add_child(HSeparator.new())
 	if b.burning > 0:
 		_warn("Das Gebäude brennt! Vigiles sind alarmiert.")
-	elif b.kind not in ["decoration", "ruin"] and not city.has_access(b):
+	elif b.kind not in ["decoration", "ruin", "waterworks"] and not city.has_access(b):
 		_warn("Keine Straße in Reichweite – das Gebäude kann nicht arbeiten.")
 	match b.kind:
 		"house":
@@ -124,6 +124,8 @@ func _rebuild() -> void:
 			_dock(b)
 		"ruin":
 			_ruin(b)
+		"waterworks":
+			_waterworks(b)
 	if b.needs_workers() > 0:
 		_workers(b)
 	if b.kind not in ["decoration", "ruin"]:
@@ -331,6 +333,25 @@ func _dock(b: Building) -> void:
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size.x = 380
 	_body.add_child(l)
+
+
+func _waterworks(b: Building) -> void:
+	var net := hud.city.aqueducts.network(b)
+	var fed := hud.city.aqueducts.fed
+	if b.type == "waterwheel":
+		var fountains: Array = net.works.keys().filter(func(id): return hud.city.buildings[id].type == "nymphaeum")
+		_row("Leitung", UITheme.plural(net.tiles.size(), "Bogen", "Bögen"))
+		_row("Gespeiste Nymphäen", "%d von %d" % [fountains.filter(func(id): return fed.has(id)).size(), fountains.size()])
+		if fountains.is_empty():
+			_warn("Noch kein Nymphäum angeschlossen. Ziehe einen Aquädukt vom Schöpfwerk in die Stadt.")
+	elif fed.has(b.id):
+		_row("Wasser", "fließt", UITheme.GOOD)
+		_row("Versorgte Häuser", str(hud.view.reached.size()))
+	else:
+		_row("Wasser", "trocken", UITheme.BAD)
+		var wheel: bool = net.works.keys().any(func(id): return hud.city.buildings[id].type == "waterwheel")
+		_warn("Das Schöpfwerk speist schon %d Nymphäen. Baue ein weiteres an die Leitung." % Aqueducts.FOUNTAINS_PER_WHEEL if wheel
+				else "Verbinde das Nymphäum über einen Aquädukt mit einem Schöpfwerk am Wasser.")
 
 
 func _ruin(b: Building) -> void:

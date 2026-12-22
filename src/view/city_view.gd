@@ -51,8 +51,13 @@ func setup(c: City) -> void:
 	marker.draw.connect(_draw_marker)
 	add_child(marker)
 	objects = ObjectLayer.new()
+	objects.shadows = Node2D.new()
+	add_child(objects.shadows)
 	add_child(objects)
 	objects.setup(c)
+	var sky := SkyLayer.new()
+	add_child(sky)
+	sky.setup(c.map.size)
 	ghosts = Node2D.new()
 	ghosts.z_index = 10
 	add_child(ghosts)
@@ -253,12 +258,30 @@ func _update_preview() -> void:
 				_plan_tiles.append([t, ok])
 			hint = "%s – %d Dn" % [Defs.building(tool).name, cost]
 			hint_ok = cost <= city.treasury and not (blocked and cost == 0)
+		"aqueduct":
+			var tiles := _road_path(drag_start if dragging else hover, hover)
+			var planned := {}
+			for t: Vector2i in tiles:
+				planned[t] = true
+			var price := int(Defs.building(tool).cost)
+			var cost := 0
+			for t: Vector2i in tiles:
+				if city.aqueducts.has(t.x, t.y):
+					continue
+				var ok := city.aqueducts.can_place(t.x, t.y, planned)
+				if ok:
+					cost += price
+				_plan.append({"type": tool, "x": t.x, "y": t.y, "ok": ok and cost <= city.treasury, "mask": city.aqueducts.mask(t.x, t.y, planned)})
+			hint = "%s – %d Dn" % [Defs.building(tool).name, cost]
+			hint_ok = cost > 0 and cost <= city.treasury
+			if _plan.any(func(e): return not e.ok and city.map.has_road(e.x, e.y)):
+				hint += " · nur quer über gerade Straßen"
 		"demolish":
 			var r := _rect(drag_start if dragging else hover, hover)
 			for y in range(r.position.y, r.end.y):
 				for x in range(r.position.x, r.end.x):
 					var i := city.map.idx(x, y)
-					if city.map.occupant[i] != 0 or city.map.roads[i] != 0 or city.map.trees[i] != 0:
+					if city.map.occupant[i] != 0 or city.map.roads[i] != 0 or city.map.trees[i] != 0 or city.map.aqueducts[i] != 0:
 						_plan_tiles.append([Vector2i(x, y), false])
 			hint = "Abreißen / Roden" if not _plan_tiles.is_empty() else ""
 		_:
@@ -309,7 +332,7 @@ func _ghost_rot(o: Vector2i) -> int:
 
 func _access_preview(type: String, o: Vector2i) -> bool:
 	var def := Defs.building(type)
-	if def.kind == "decoration":
+	if def.kind in ["decoration", "waterworks"]:
 		return true
 	var s := int(def.size)
 	var reach := 2 if def.kind == "house" else 1
@@ -363,6 +386,7 @@ func _apply() -> void:
 			Audio.play("click")
 		return
 	var built := 0
+	var before := city.treasury
 	match tool:
 		"road":
 			for e in _plan_tiles:
@@ -376,6 +400,10 @@ func _apply() -> void:
 			for e in _plan_tiles:
 				if e[1] and city.place_plaza(e[0].x, e[0].y):
 					built += 1
+		"aqueduct":
+			for e in _plan:
+				if e.ok and city.aqueducts.place(e.x, e.y):
+					built += 1
 		"demolish":
 			for e in _plan_tiles:
 				if city.demolish(e[0].x, e[0].y) >= 0:
@@ -385,8 +413,30 @@ func _apply() -> void:
 				if e.ok and city.place(e.type, e.x, e.y, false, turn):
 					built += 1
 	if built > 0:
-		Audio.play({"demolish": "demolish", "road": "road", "path": "road", "plaza": "road"}.get(tool, "build"))
+		Audio.play({"demolish": "demolish", "road": "road", "path": "road", "plaza": "road", "aqueduct": "road"}.get(tool, "build"))
+		_float_cost(before - city.treasury)
 	_update_preview()
+
+
+## Lässt die Baukosten vom Bauplatz aufsteigen.
+func _float_cost(cost: int) -> void:
+	if cost <= 0:
+		return
+	var l := UITheme.label("−%s Dn" % UITheme.money(cost), "", 22)
+	l.theme = UITheme.get_dark_theme()
+	l.add_theme_font_override("font", UITheme.bold_font)
+	l.add_theme_color_override("font_color", UITheme.GOLD_LIGHT)
+	l.add_theme_color_override("font_outline_color", Color(0.12, 0.05, 0.03, 0.9))
+	l.add_theme_constant_override("outline_size", 6)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.z_index = 20
+	l.scale = Vector2.ONE / camera.zoom.x
+	l.position = Defs.tile_to_screen(Vector2(hover) + Vector2(0.5, 0.5)) - Vector2(40, 70) / camera.zoom.x
+	add_child(l)
+	var tw := l.create_tween()
+	tw.tween_property(l, "position:y", l.position.y - 46.0 / camera.zoom.x, 1.1).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.45).set_delay(0.65)
+	tw.tween_callback(l.queue_free)
 
 
 ## Startblick: Schwerpunkt der Bebauung, sonst ein Stück von der Via ins Land hinein
@@ -448,6 +498,8 @@ func _ghost_key(e: Dictionary) -> String:
 	var rot := (int(e.get("rot", 0)) + Defs.view_turn) % 4 if Building.turns(type) > 1 else 0
 	var suffix := Building.turn_suffix(rot)
 	match type:
+		"aqueduct":
+			return ObjectLayer.aqueduct_key(e.mask, false)
 		"house":
 			return "house_pleb_4_0" + suffix   # zeigt, wohin sich das Haus wendet
 		"villa":

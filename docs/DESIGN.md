@@ -103,6 +103,21 @@ von 2 Feldern um den Walker erhält Zugang zum Dienst für 1,5 Monate.
 | Bauschutz | Baumeisterei (1×1) | Baumeister (setzt Verfall zurück) |
 | Steuern | Forum (2×2) | Steuereintreiber |
 
+## Aquädukt
+
+- Ein **Schöpfwerk** (2×2, am Wasser) speist die Bogenleitung, ein **Nymphäum** (2×2) am anderen Ende verteilt das Wasser.
+- Die Leitung verbindet sich mit benachbarten Bögen und Bauwerken. Eine Straße darf sie nur gerade überqueren,
+  Fels und Gebäude nicht. Fehlt ein Bogen, fällt alles dahinter trocken; die Karte zeigt trockene Rinnen ohne Wasser.
+- Ein Schöpfwerk versorgt bis zu 3 Nymphäen.
+- Ein Nymphäum versorgt alle Häuser im Umkreis von 10 Feldern ohne Walker und halbiert dort die Brandgefahr.
+- Abriss nimmt über einer Straße zuerst den Bogen, die Straße bleibt.
+
+## Ziele
+
+Eine feste Folge von 16 Aufgaben (`src/sim/goals.gd`) führt durch den Aufbau. Immer ist nur eine offen; ist sie erfüllt,
+schickt Rom die Belohnung (100 bis 2.000 Dn, Einnahmeart „Geschenke“) und die nächste erscheint. Spielstände von vor
+dieser Funktion überspringen Erreichtes ohne Belohnung.
+
 ## Wirtschaft
 
 Waren in Einheiten, Karren tragen 10 Einheiten.
@@ -162,7 +177,7 @@ Mercur: bessere Preise), niedrige Gunst Zorn (z. B. Vulcanus: Brände, Neptun: v
 | Rang | Bevölkerung | Neu verfügbar |
 |---|---|---|
 | Castrum | 0 | Grundversorgung, Weizen/Gemüse, Holz, Ton, Töpferei, Tempel des Ceres und Jupiter |
-| Vicus | 150 | Oliven, Ölpresse, Schule, Statue, weitere Tempel |
+| Vicus | 150 | Aquädukt, Schöpfwerk, Nymphäum, Oliven, Ölpresse, Schule, Statue, weitere Tempel |
 | Oppidum | 500 | Wein, Kelterei, Schreinerei, Theater, Thermen, Schweinezucht, Hafen, Villa |
 | Municipium | 1200 | Bibliothek, Erz, Schmiede, Marmor, große Statue |
 | Colonia | 2500 | Amphitheater, Senat |
@@ -207,6 +222,16 @@ kein Handel, Import oder Export (mit Mindestvorrat).
 * Große Gebäude werden zur korrekten Tiefensortierung in Streifen von einem halben Feld zerlegt.
 * Overlays färben Gebäude (rot schlecht … grün gut) und dunkeln die übrigen ab; nur die Attraktivität
   wird als Bodenfärbung mit weicher Sättigung (tanh) gezeigt.
+
+## Startbildschirm und Übergänge
+
+- Titelbild (`tools/art/keyart.py`) aus denselben Modellen wie das Spiel, mit langsamer Kamerafahrt, Vögeln, Licht und Staub.
+- „Weiterspielen“ zeigt den jüngsten Spielstand mit Bild, Name, Einwohnern und Datum.
+- Die Stadt erhält beim Gründen einen eigenen Namen; vorgeschlagen wird `city` aus `data/maps.json`.
+- Zu jedem Spielstand gehört ein Vorschaubild (`<name>.sav.jpg`), aufgenommen vor dem Öffnen des Menüs.
+- Jeder Wechsel läuft über den Ladebildschirm (`Main.change_screen`). Er zeigt einen zufälligen Ratschlag.
+- Beim Verlassen fragt das Spiel nach, wenn mehr als ein Monat nicht gespeichert ist.
+- Ein Rangaufstieg hält das Spiel an und zeigt die neu freigeschalteten Gebäude.
 
 ## Klang
 

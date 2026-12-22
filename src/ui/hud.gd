@@ -39,6 +39,8 @@ var minimap: Minimap
 var advisors: AdvisorWindow
 var world: WorldMap
 var menu: GameMenu
+var goals: GoalPanel
+var rank_window: RankWindow
 var _stat_timer := 0.0
 
 
@@ -49,7 +51,6 @@ func setup(s: GameScreen) -> void:
 	layer = 10
 	root = Control.new()
 	root.theme = UITheme.get_theme()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 	_apply_scale()
@@ -77,12 +78,18 @@ func setup(s: GameScreen) -> void:
 	_status.offset_bottom = -6
 	_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_status)
+	goals = GoalPanel.new()
+	root.add_child(goals)
+	goals.setup(self)
 	advisors = AdvisorWindow.new()
 	root.add_child(advisors)
 	advisors.setup(self)
 	world = WorldMap.new()
 	root.add_child(world)
 	world.setup(self)
+	rank_window = RankWindow.new()
+	root.add_child(rank_window)
+	rank_window.setup(self)
 	menu = GameMenu.new()
 	root.add_child(menu)
 	menu.setup(self)
@@ -91,7 +98,9 @@ func setup(s: GameScreen) -> void:
 	view.building_clicked.connect(func(b): info.show_building(b))
 	view.hover_changed.connect(_on_hover)
 	city.message.connect(messages.add)
-	city.rank_changed.connect(func(_r): _fill_build_list())
+	city.rank_changed.connect(func(r):
+		_fill_build_list()
+		rank_window.open(r))
 	Game.speed_changed.connect(func(_s): _update_speed_buttons())
 	_select_category("housing")
 	_update_stats()
@@ -111,7 +120,7 @@ func _rescale() -> void:
 
 
 func is_modal_open() -> bool:
-	return (advisors and advisors.visible) or (world and world.visible) or (menu and menu.visible)
+	return (advisors and advisors.visible) or (world and world.visible) or (menu and menu.visible) or (rank_window and rank_window.visible)
 
 
 # ================================================================ Kopfleiste
@@ -127,7 +136,7 @@ func _build_top_bar() -> void:
 	h.add_child(UITheme.symbol("admin", 38, UITheme.GOLD_LIGHT))
 	var title := UITheme.vbox(-3)
 	title.alignment = BoxContainer.ALIGNMENT_CENTER
-	title.add_child(UITheme.label(Defs.maps[city.map_id].name, "Heading", 18))
+	title.add_child(UITheme.label(city.name, "Heading", 18))
 	_rank = UITheme.label("", "Small")
 	title.add_child(_rank)
 	h.add_child(title)
@@ -425,7 +434,7 @@ func _fill_build_list() -> void:
 		h.offset_right = -4
 		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var unlocked := city.is_unlocked(id)
-		var icon := _icon_rect(_surface_icon(id), Vector2(66, 52)) if id in SURFACES else UITheme.thumb(_thumb_key(id), Vector2(66, 52))
+		var icon := _icon_rect(_surface_icon(id), Vector2(66, 52)) if id in SURFACES else UITheme.thumb(thumb_key(id), Vector2(66, 52))
 		if not unlocked:
 			icon.material = _locked_material()
 		h.add_child(icon)
@@ -467,8 +476,10 @@ static func _cost(row: Control, icon_name: String, text: String, color := UIThem
 	row.add_child(l)
 
 
-func _thumb_key(id: String) -> String:
+static func thumb_key(id: String) -> String:
 	match id:
+		"aqueduct":
+			return "aqueduct_5_w"
 		"house":
 			return "house_pleb_3_0"
 		"villa":
@@ -510,6 +521,8 @@ func _on_hover(t: Vector2i) -> void:
 		parts = ["Brücke" if city.map.is_water(t.x, t.y) else {CityMap.PLAZA: "Platz", CityMap.PATH: "Feldweg"}.get(city.map.roads[i], "Straße")]
 	elif city.map.trees[i] != 0:
 		parts.append("Bäume")
+	if city.map.aqueducts[i] != 0:
+		parts.push_front("Aquädukt (%s)" % ("Wasser fließt" if city.map.aqueducts[i] == Aqueducts.WET else "trocken"))
 	var f := city.map.fertility[i]
 	if f > 0 and b == null:
 		parts.append("Fruchtbarkeit %d %%" % roundi(f / 2.55))
@@ -555,12 +568,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("overlay_next"):
 		_choose_overlay((_overlay_index + 1) % _overlay_menu.item_count)
 	elif event.is_action_pressed("quicksave"):
+		Game.take_snapshot()
 		if Game.save_game("schnellspeicher"):
 			messages.add("Spiel gespeichert.", "info", Vector2i(-1, -1))
 	elif event.is_action_pressed("quickload"):
 		Game.load_game("schnellspeicher")
 	elif event.is_action_pressed("cancel"):
-		if menu.visible:
+		if rank_window.visible:
+			rank_window.close()
+		elif menu.visible:
 			menu.hide()
 		elif advisors.visible:
 			advisors.hide()

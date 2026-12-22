@@ -1,0 +1,229 @@
+"""Wasserversorgung: Aquädukt in allen Anschlussformen, Schöpfwerk und Nymphäum.
+
+Ein Aquädukt-Feld kennt seine Nachbarn als Bitmaske: 1 = +x, 2 = +y, 4 = -x, 8 = -y (Reihenfolge wie Walker.DIRS).
+Je Maske entstehen drei Bilder: aqueduct_<m> (trocken), aqueduct_<m>_w (Wasser in der Rinne) und
+aqueduct_<m>_s (nur der Schlagschatten; er liegt im Spiel flach unter allen Objekten).
+"""
+import math
+import random
+
+import bpy
+
+import lib
+from buildings import figure, limb
+from houses import potted_plant
+
+HALF = 0.13          # halbe Mauerdicke
+TOP = 1.06           # Unterkante der Wasserrinne
+DIRS = [(1, 0), (0, 1), (-1, 0), (0, -1)]
+
+
+def arch_wall(place, u0, u1, open0, open1, spring, z1, half, material, seg=16):
+    """Mauerscheibe von u0 bis u1 mit Rundbogenöffnung open0..open1; place(u, d, z) setzt Punkte ins Modell."""
+    r = (open1 - open0) / 2
+    c = (open0 + open1) / 2
+    arc = [(c - math.cos(math.pi * i / seg) * r, spring + math.sin(math.pi * i / seg) * r) for i in range(seg + 1)]
+    # Pfeiler links und rechts, darüber ein Streifen je Bogenabschnitt: nur Vierecke, damit nichts flimmert
+    quads = [[(u0, 0), (open0, 0), (open0, spring), (u0, spring)], [(open1, 0), (u1, 0), (u1, spring), (open1, spring)],
+             [(u0, spring), (open0, spring), (open0, z1), (u0, z1)], [(open1, spring), (u1, spring), (u1, z1), (open1, z1)]]
+    for (a, b) in zip(arc, arc[1:]):
+        quads.append([a, b, (b[0], z1), (a[0], z1)])
+    v, f = [], []
+
+    def face(pts):
+        f.append(tuple(range(len(v), len(v) + len(pts))))
+        v.extend(pts)
+    for q in quads:
+        if q[1][0] - q[0][0] < 1e-6:
+            continue
+        face([place(u, half, z) for (u, z) in q])
+        face([place(u, -half, z) for (u, z) in reversed(q)])
+    # Laibung, Pfeilerinnenseiten, Stirnseiten, Oberseite
+    inner = [(open0, 0)] + arc + [(open1, 0)]
+    for (a, b) in zip(inner, inner[1:]):
+        if abs(a[0] - b[0]) + abs(a[1] - b[1]) > 1e-6:
+            face([place(a[0], half, a[1]), place(b[0], half, b[1]), place(b[0], -half, b[1]), place(a[0], -half, a[1])])
+    for u in (u0, u1):
+        face([place(u, -half, 0), place(u, half, 0), place(u, half, z1), place(u, -half, z1)])
+    face([place(u0, -half, z1), place(u1, -half, z1), place(u1, half, z1), place(u0, half, z1)])
+    lib.mesh("arch_wall", v, f, material)
+    # Keilsteine als leicht vorstehender Ring auf beiden Seiten
+    for side in (1, -1):
+        for i in range(0, seg, 2):
+            a0, a1 = math.pi * (i + 0.06) / seg, math.pi * (i + 1.94) / seg
+            r2 = r + 0.055
+            pts = [(c - math.cos(a0) * r, spring + math.sin(a0) * r), (c - math.cos(a1) * r, spring + math.sin(a1) * r),
+                   (c - math.cos(a1) * r2, spring + math.sin(a1) * r2), (c - math.cos(a0) * r2, spring + math.sin(a0) * r2)]
+            if r2 > (u1 - u0) / 2 + 0.01:
+                continue
+            v = [place(u, side * (half + 0.012), z) for (u, z) in pts] + [place(u, side * (half - 0.004), z) for (u, z) in pts]
+            lib.mesh("voussoir", v, [(0, 1, 2, 3), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], lib.M()["travertine"])
+
+
+def placer(d):
+    dx, dy = d
+    return lambda u, w, z: (0.5 + dx * u - dy * w, 0.5 + dy * u + dx * w, z)
+
+
+def bar(place, u0, u1, w0, w1, z0, z1, material, bevel=0.0):
+    a, b = place(u0, w0, z0), place(u1, w1, z1)
+    lib.box(min(a[0], b[0]), min(a[1], b[1]), z0, max(a[0], b[0]), max(a[1], b[1]), z1, material, bevel=bevel)
+
+
+def channel(place, u0, u1, M, wet, half=HALF):
+    """Gesims und offene Rinne"""
+    bar(place, u0, u1, -half - 0.035, half + 0.035, TOP - 0.02, TOP + 0.035, M["travertine"])
+    bar(place, u0, u1, -half, half, TOP + 0.03, TOP + 0.075, M["stone"])
+    for s in (1, -1):
+        bar(place, u0, u1, *sorted((s * half, s * (half - 0.045))), TOP + 0.03, TOP + 0.17, M["travertine"])
+    if wet:
+        bar(place, u0, u1, -half + 0.04, half - 0.04, TOP + 0.06, TOP + 0.135, M["water"])
+
+
+def aqueduct(mask, wet, M):
+    arms = [d for i, d in enumerate(DIRS) if mask >> i & 1]
+    if mask in (5, 10):
+        p = placer((1, 0) if mask == 5 else (0, 1))
+        arch_wall(p, -0.5, 0.5, -0.36, 0.36, 0.56, TOP, HALF, M["travertine"])
+        for s in (-1, 1):   # Kämpfergesims und Sockel an den halben Pfeilern
+            u = sorted((s * 0.5, s * 0.345))
+            bar(p, *u, -HALF - 0.02, HALF + 0.02, 0.52, 0.565, M["travertine"])
+            bar(p, *u, -HALF - 0.03, HALF + 0.03, 0, 0.09, M["stone"])
+        channel(p, -0.5, 0.5, M, wet)
+        return
+    c = HALF + 0.03
+    lib.box(0.5 - c, 0.5 - c, 0, 0.5 + c, 0.5 + c, TOP, M["travertine"])
+    lib.box(0.5 - c - 0.03, 0.5 - c - 0.03, 0, 0.5 + c + 0.03, 0.5 + c + 0.03, 0.09, M["stone"])
+    lib.box(0.5 - c - 0.02, 0.5 - c - 0.02, 0.6, 0.5 + c + 0.02, 0.5 + c + 0.02, 0.645, M["travertine"])
+    for d in arms:
+        p = placer(d)
+        arch_wall(p, c - 0.01, 0.5, c + 0.02, 0.40, 0.70, TOP, HALF, M["travertine"], seg=10)
+        bar(p, 0.385, 0.5, -HALF - 0.03, HALF + 0.03, 0, 0.09, M["stone"])
+        channel(p, 0.1, 0.5, M, wet)
+    # Verteilerbecken über dem Pfeiler; Wände nur dort, wo keine Rinne anschließt
+    e = HALF + 0.035
+    lib.box(0.5 - e, 0.5 - e, TOP - 0.02, 0.5 + e, 0.5 + e, TOP + 0.035, M["travertine"])
+    lib.box(0.5 - HALF, 0.5 - HALF, TOP + 0.03, 0.5 + HALF, 0.5 + HALF, TOP + 0.075, M["stone"])
+    if wet:
+        lib.box(0.5 - HALF + 0.02, 0.5 - HALF + 0.02, TOP + 0.06, 0.5 + HALF - 0.02, 0.5 + HALF - 0.02, TOP + 0.133, M["water"])
+    for d in DIRS:
+        if d not in arms:
+            bar(placer(d), HALF - 0.045, HALF, -HALF, HALF, TOP + 0.03, TOP + 0.17, M["travertine"])
+
+
+# ------------------------------------------------------------------ Schöpfwerk
+def wheel(cx, y, cz, r, M):
+    """Schöpfrad in der x-z-Ebene mit Speichen und Kästen"""
+    seg = 24
+    for dy in (-0.085, 0.085):
+        for i in range(seg):
+            a, b = math.tau * i / seg, math.tau * (i + 1) / seg
+            limb((cx + math.cos(a) * r, y + dy, cz + math.sin(a) * r), (cx + math.cos(b) * r, y + dy, cz + math.sin(b) * r), 0.022, M["wood"], 0.022)
+        for i in range(8):
+            a = math.tau * i / 8 + 0.2
+            limb((cx, y + dy, cz), (cx + math.cos(a) * r, y + dy, cz + math.sin(a) * r), 0.016, M["wood_light"], 0.016)
+    for i in range(16):
+        a = math.tau * i / 16
+        x, z = cx + math.cos(a) * r, cz + math.sin(a) * r
+        lib.box(x - 0.045, y - 0.1, z - 0.04, x + 0.045, y + 0.1, z + 0.04, M["wood_dark"])
+    limb((cx, y - 0.2, cz), (cx, y + 0.2, cz), 0.035, M["wood_dark"], 0.035)
+
+
+def waterwheel(rng, M):
+    lib.ground_plane(0, 0, 2, 2, M["travertine"])
+    # Turm mit Hochbecken
+    lib.box(0.22, 0.2, 0, 1.78, 0.98, 0.12, M["stone_dark"])
+    p = lambda u, w, z: (1.0 + u, 0.59 + w, z)
+    for (a, b) in [(-0.74, -0.25), (-0.25, 0.25), (0.25, 0.74)]:
+        arch_wall(p, a, b, a + 0.09, b - 0.09, 0.62, TOP, 0.34, M["travertine"])
+    lib.box(0.34, 0.33, 0.1, 1.66, 0.8, TOP - 0.05, M["stone_dark"])
+    lib.box(0.2, 0.19, TOP - 0.02, 1.8, 0.99, TOP + 0.05, M["travertine"])
+    for (x0, y0, x1, y1) in [(0.24, 0.23, 1.76, 0.31), (0.24, 0.87, 1.76, 0.95), (0.24, 0.23, 0.32, 0.95), (1.68, 0.23, 1.76, 0.95)]:
+        lib.box(x0, y0, TOP + 0.04, x1, y1, TOP + 0.2, M["travertine"])
+    lib.box(0.3, 0.29, TOP + 0.04, 1.7, 0.89, TOP + 0.145, M["water"])
+    # Becken und Rad davor
+    for (x0, y0, x1, y1) in [(0.14, 1.08, 1.86, 1.17), (0.14, 1.71, 1.86, 1.8), (0.14, 1.08, 0.23, 1.8), (1.77, 1.08, 1.86, 1.8)]:
+        lib.box(x0, y0, 0, x1, y1, 0.19, M["travertine"])
+    lib.box(0.2, 1.14, 0.01, 1.8, 1.74, 0.13, M["water"])
+    wheel(1.0, 1.42, 0.74, 0.62, M)
+    for y in (1.21, 1.63):   # Lagerböcke
+        for s in (-1, 1):
+            limb((1.0 + s * 0.24, y, 0.05), (1.0, y, 0.78), 0.028, M["wood"], 0.028)
+    # Zulauf: hölzerne Rinne vom Rad zum Hochbecken
+    lib.box(0.86, 0.9, TOP + 0.16, 1.14, 1.34, TOP + 0.19, M["wood_light"])
+    for x in (0.86, 1.115):
+        lib.box(x, 0.9, TOP + 0.17, x + 0.025, 1.34, TOP + 0.25, M["wood"])
+    lib.box(0.89, 0.9, TOP + 0.18, 1.11, 1.33, TOP + 0.215, M["water"])
+    potted_plant(0.1, 1.9, M)
+    potted_plant(1.9, 1.9, M)
+
+
+# ------------------------------------------------------------------ Nymphäum
+def jet(x, y, z, reach, drop, M, r=0.012):
+    """Wasserstrahl nach vorn (+y)"""
+    pts = [(x, y + reach * t, z + 0.05 * math.sin(math.pi * t) - drop * t * t) for t in (0, 0.2, 0.4, 0.6, 0.8, 1.0)]
+    for (a, b) in zip(pts, pts[1:]):
+        limb(a, b, r, M["cloth_white"], r)
+
+
+def nymphaeum(rng, M):
+    lib.ground_plane(0, 0, 2, 2, M["travertine"])
+    lib.box(0.1, 0.08, 0, 1.9, 1.72, 0.07, M["marble"])
+    # Schauwand mit drei Nischen
+    lib.box(0.18, 0.14, 0.05, 1.82, 0.32, 1.2, M["marble"])
+    p = lambda u, w, z: (1.0 + u, 0.40 + w, z + 0.05)
+    for (a, b, spring) in [(-0.82, -0.3, 0.68), (-0.3, 0.3, 0.72), (0.3, 0.82, 0.68)]:
+        arch_wall(p, a, b, a + 0.1, b - 0.1, spring, 1.15, 0.09, M["plaster_red"])
+    for (x, s, metal) in [(0.44, 0.95, "marble"), (1.0, 1.2, "bronze"), (1.56, 0.95, "marble")]:
+        lib.box(x - 0.09, 0.32, 0.05, x + 0.09, 0.5, 0.42, M["marble"])
+        figure(x, 0.41, 0.42, M, metal, s=s, arm=x == 1.0)
+    for x in (0.2, 0.7, 1.3, 1.8):
+        lib.column(x, 0.6, 0.3, 0.86, 0.05, M["marble"])
+        lib.box(x - 0.075, 0.52, 0.05, x + 0.075, 0.68, 0.3, M["marble"])
+    lib.box(0.08, 0.1, 1.16, 1.92, 0.7, 1.26, M["marble"])
+    lib.box(0.05, 0.07, 1.25, 1.95, 0.73, 1.30, M["travertine"])
+    # Aufsatz mit Giebel, dahinter das Wasser der Leitung
+    lib.box(0.2, 0.14, 1.28, 1.8, 0.24, 1.36, M["marble"])
+    lib.box(0.2, 0.44, 1.28, 1.8, 0.52, 1.36, M["marble"])
+    lib.box(0.22, 0.22, 1.28, 1.78, 0.46, 1.33, M["water"])
+    lib.mesh("pediment", [(0.6, 0.73, 1.29), (1.4, 0.73, 1.29), (1.0, 0.73, 1.52), (0.6, 0.58, 1.29), (1.4, 0.58, 1.29), (1.0, 0.58, 1.52)],
+             [(0, 1, 2), (5, 4, 3), (0, 2, 5, 3), (1, 4, 5, 2)], M["marble"])
+    lib.box(0.93, 0.725, 1.335, 1.07, 0.745, 1.42, M["gold"])
+    # Oberes und unteres Becken
+    for (x0, y0, x1, y1, z) in [(0.22, 0.66, 1.78, 0.92, 0.36), (0.14, 0.92, 1.86, 1.62, 0.22)]:
+        w = 0.06
+        for q in [(x0, y0, x1, y0 + w), (x0, y1 - w, x1, y1), (x0, y0, x0 + w, y1), (x1 - w, y0, x1, y1)]:
+            lib.box(q[0], q[1], 0.05, q[2], q[3], z, M["marble"])
+        lib.box(x0 + 0.03, y0 + 0.03, 0.05, x1 - 0.03, y1 - 0.03, z - 0.045, M["water"])
+    for x in (0.44, 0.72, 1.0, 1.28, 1.56):
+        jet(x, 0.88, 0.335, 0.2, 0.17, M)
+    for x in (0.44, 1.0, 1.56):
+        jet(x, 0.52, 0.56 if x != 1.0 else 0.6, 0.2, 0.27, M, 0.009)
+    for (x, y) in [(0.16, 1.84), (1.84, 1.84), (1.0, 1.84)]:
+        potted_plant(x, y, M)
+
+
+# ------------------------------------------------------------------ Ausgabe
+def render_all(out_dir, manifest, only=None):
+    lib.set_resolution(3)
+    lib.set_variant(0)
+    M = lib.M()
+    for mask in range(16):
+        key = "aqueduct_%d" % mask
+        if only and not key.startswith(only):
+            continue
+        for suffix, wet in (("", False), ("_w", True)):
+            lib.clear()
+            aqueduct(mask, wet, M)
+            anchor, sz = lib.render(out_dir + key + suffix + ".webp", (1, 1), shadow=False)
+            manifest.add(key + suffix, key + suffix + ".webp", anchor, sz, [1, 1])
+        for ob in bpy.data.collections[lib.ASSET_COLLECTION].objects:
+            ob.visible_camera = False
+        anchor, sz = lib.render(out_dir + key + "_s.webp", (1, 1))
+        manifest.add(key + "_s", key + "_s.webp", anchor, sz, [1, 1])
+    for key, fn in (("waterwheel", waterwheel), ("nymphaeum", nymphaeum)):
+        if only and not key.startswith(only):
+            continue
+        lib.clear()
+        fn(random.Random(5), M)
+        lib.render_turned(out_dir, manifest, key, 2)

@@ -17,6 +17,8 @@ var reached: Dictionary = {}        ## id -> true: vom ausgewählten Gebäude ve
 
 var _buildings: Dictionary = {}    ## id -> Array[Sprite2D]
 var _statics: Dictionary = {}      ## Feldindex -> Sprite2D
+var _aqueducts: Dictionary = {}    ## Feldindex -> [Bogen, Schatten]
+var shadows: Node2D                ## liegt unter allen Objekten
 var _walkers: Dictionary = {}      ## id -> Sprite2D
 var _fires: Dictionary = {}        ## id -> Node2D
 var _work: Dictionary = {}         ## id -> {sig, nodes, actors} (Arbeiter, Stapel, Rauch)
@@ -37,6 +39,8 @@ func setup(c: City) -> void:
 		_refresh_static(i % n, i / n)
 	for b: Building in city.buildings.values():
 		_add_building(b)
+	refresh_aqueducts()
+	city.aqueducts.changed.connect(refresh_aqueducts)
 	city.building_added.connect(_on_added)
 	city.building_removed.connect(_on_removed)
 	city.building_updated.connect(_on_updated)
@@ -55,13 +59,98 @@ func rebuild() -> void:
 		_refresh_static(i % n, i / n)
 	for b: Building in city.buildings.values():
 		_add_building(b)
+	for i in _aqueducts.keys():
+		_drop_aqueduct(i)
+	refresh_aqueducts()
 	_work_timer = 0.0
+
+
+# ================================================================ Aquädukt
+## Bild eines Leitungsfeldes in der aktuellen Blickrichtung; mask siehe Aqueducts.mask
+static func aqueduct_key(mask: int, wet: bool) -> String:
+	var k := Defs.view_turn
+	var m := (mask >> k | mask << (4 - k)) & 15
+	return "aqueduct_%d%s" % [m, "_w" if wet else ""]
+
+
+## Gleicht Bögen und Schatten mit dem Leitungsnetz ab; nur geänderte Felder werden neu gebaut.
+func refresh_aqueducts() -> void:
+	var m := city.map
+	for i in m.aqueducts.size():
+		if m.aqueducts[i] == 0:
+			if _aqueducts.has(i):
+				_drop_aqueduct(i)
+			continue
+		var x := i % m.size
+		var y := i / m.size
+		var key := aqueduct_key(city.aqueducts.mask(x, y), m.aqueducts[i] == Aqueducts.WET)
+		if _aqueducts.has(i):
+			if _aqueducts[i][0].get_meta("key") == key:
+				continue
+			_drop_aqueduct(i)
+		var top := Defs.iso(Defs.view_corner(Vector2(x, y), 1.0))
+		var parts := []
+		for k: String in [key, key.trim_suffix("_w") + "_s"]:
+			var sp := Sprite2D.new()
+			var sc := Sprites.scale_of(k)
+			sp.texture = Sprites.texture(k)
+			sp.centered = false
+			sp.scale = Vector2(sc, sc)
+			sp.position = Vector2(top.x, top.y + STRIP * 0.5)
+			sp.offset = -Sprites.anchor(k) - Vector2(0.0, STRIP * 0.5 / sc)
+			sp.set_meta("key", key)
+			parts.append(sp)
+		add_child(parts[0])
+		shadows.add_child(parts[1])
+		_aqueducts[i] = parts
+
+
+func _drop_aqueduct(i: int) -> void:
+	for sp: Node in _aqueducts[i]:
+		sp.queue_free()
+	_aqueducts.erase(i)
 
 
 # ================================================================ Gebäude
 func _on_added(b: Building) -> void:
 	_add_building(b)
 	_refresh_around(b.rect())
+	if b.kind != "ruin":
+		_raise(b)
+
+
+## Ein neues Gebäude senkt sich in einer Staubwolke auf seinen Bauplatz.
+func _raise(b: Building) -> void:
+	for s: Sprite2D in _buildings.get(b.id, []):
+		var rest := s.offset
+		s.offset = rest - Vector2(0, 26.0 / s.scale.y)
+		var tw := s.create_tween()
+		tw.tween_property(s, "offset", rest, 0.34).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	_dust(b.rect())
+
+
+func _dust(r: Rect2i) -> void:
+	var p := CPUParticles2D.new()
+	p.texture = _smoke_tex_light
+	p.one_shot = true
+	p.explosiveness = 0.9
+	p.amount = 10 + 8 * r.size.x
+	p.lifetime = 0.9
+	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	p.emission_rect_extents = Vector2(r.size.x * STRIP * 0.8, r.size.x * STRIP * 0.25)
+	p.direction = Vector2(0, -1)
+	p.spread = 80.0
+	p.gravity = Vector2(0, 12)
+	p.initial_velocity_min = 14.0
+	p.initial_velocity_max = 44.0
+	p.scale_amount_min = 0.35
+	p.scale_amount_max = 0.8
+	p.color_ramp = _ramp([Color(0.83, 0.72, 0.56, 0.0), Color(0.83, 0.72, 0.56, 0.6), Color(0.86, 0.78, 0.64, 0.0)])
+	p.z_index = 2
+	p.position = Defs.tile_to_screen(Vector2(r.position) + Vector2(r.size) * 0.5) + Vector2(0, r.size.x * 6.0)
+	p.finished.connect(p.queue_free)
+	add_child(p)
+	p.emitting = true
 
 
 func _on_removed(b: Building) -> void:
@@ -480,7 +569,7 @@ func _refresh_static(x: int, y: int) -> void:
 	var m := city.map
 	var i := m.idx(x, y)
 	var key := ""
-	if m.occupant[i] == 0 and m.roads[i] == 0:
+	if m.occupant[i] == 0 and m.roads[i] == 0 and m.aqueducts[i] == 0:
 		if m.trees[i] > 0:
 			key = "tree_%s_%d" % [m.tree_style, m.trees[i]]
 		else:

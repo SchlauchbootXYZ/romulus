@@ -5,17 +5,22 @@ var current: Node
 var _frames := 0
 var _shot_path := ""
 var _shot_frames := 90
+var _loading: LoadingScreen
 
 
 func _ready() -> void:
 	Game.main = self
 	_shot_path = Game.arg("screenshot")
 	_shot_frames = int(Game.arg("frames", "90"))
+	_loading = LoadingScreen.new()
+	add_child(_loading)
 	var scene := Game.arg("scene", "menu")
 	if scene == "menu" or scene == "maps":
 		show_menu()
 		if scene == "maps":
 			current._maps_page()
+		elif Game.args.has("page"):
+			current.call("_%s_page" % Game.arg("page"))
 	else:
 		_start_scripted()
 
@@ -25,6 +30,11 @@ func _replace(n: Node) -> void:
 		current.queue_free()
 	current = n
 	add_child(n)
+
+
+## Blendet auf den Ladebildschirm, wechselt mit work den Bildschirm und blendet wieder auf.
+func change_screen(title: String, work: Callable) -> void:
+	_loading.run(title, work)
 
 
 func show_menu() -> void:
@@ -63,6 +73,8 @@ func _start_scripted() -> void:
 					break
 	start_city(c)
 	var gs: GameScreen = current
+	if Game.args.has("clean"):
+		gs.hud.root.hide()
 	if Game.args.has("collapse"):
 		c.remove_building(_find_building(c, Game.arg("collapse")), true)
 	if Game.args.has("camera"):
@@ -93,6 +105,8 @@ func _start_scripted() -> void:
 		gs.hud.world.open()
 		if Game.args.has("world_zoom"):
 			gs.hud.world._set_view.call_deferred(float(Game.arg("world_zoom")), Vector2(0.52, 0.42))
+	if Game.args.has("rankup"):
+		gs.hud.rank_window.open(int(Game.arg("rankup")))
 	if Game.args.has("menu"):
 		gs.hud.menu.open()
 		match Game.arg("menu"):

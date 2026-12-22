@@ -16,6 +16,9 @@ func setup(c: City) -> void:
 	add_child(view)
 	view.setup(c)
 	view.camera.edge_scroll = Settings.edge_scroll
+	if Game.args.is_empty():
+		# aus der Höhe heranschweben, sobald der Ladebildschirm weicht
+		view.camera.fly_in()
 	hud = Hud.new()
 	add_child(hud)
 	hud.setup(self)
@@ -23,6 +26,7 @@ func setup(c: City) -> void:
 	Audio.set_ambience(true)
 	c.month_passed.connect(func():
 		if Settings.autosave and c.month_index() % 12 == 0:
+			Game.take_snapshot()
 			Game.save_game("Autosave"))
 
 
