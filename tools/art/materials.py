@@ -336,7 +336,7 @@ def leaf_cards(color, name):
     tv = g.attr("tv")
     base = g.mix(g.rng(tv, 0.0, 0.6), tuple(x * 0.34 for x in c), c)
     base = g.mix(g.rng(tv, 0.6, 1.0, 0.0, 0.8), base, tuple(min(1.0, x * 1.75 + 0.02) for x in c))
-    base = g.mix(g.rng(g.noise(g.pos, 5.0), 0.52, 0.78, 0.0, 0.35), base, lin((0.62, 0.60, 0.27)))
+    base = g.mix(g.rng(g.noise(g.pos, 5.0), 0.52, 0.78, 0.0, 0.2), base, lin((0.58, 0.58, 0.26)))
     m = g.finish(base, None, rough=0.62, spec=0.25, grime=0.35, ground=0.0)
     # Licht scheint durch die Blätter
     tr = g.nodes.new("ShaderNodeBsdfTranslucent")
@@ -371,20 +371,36 @@ def stalks(low, high, name):
 
 
 def rock(color, name="rock", accent=None, cracks=0.55):
+    """Verwitterter Fels: Schichtung, feine Klüfte, Flechten; oben ausgeblichen, in Spalten dunkel."""
     g = Graph(name)
     c = lin(color)
     n = g.noise(g.pos, 6.0, 9.0, 0.66, 0.4)
-    layer = g.noise(g.scale(g.pos, (3.0, 3.0, 22.0)), 1.0, 5.0)
-    base = g.mix(g.rng(n, 0.3, 0.7), tuple(x * 0.55 for x in c), tuple(min(1.0, x * 1.28) for x in c))
-    base = g.shade(base, g.rng(layer, 0.3, 0.7, 0.82, 1.1))
-    crack = g.rng(g.voronoi(g.mix(0.12, g.pos, g.noise(g.pos, 5.0), "ADD"), 6.0, "DISTANCE_TO_EDGE"), 0.0, 0.05, 1.0, 0.0)
-    base = g.mix(g.math("MULTIPLY", crack, cracks), base, g.shade(base, 0.35))
+    fine = g.noise(g.pos, 34.0, 7.0, 0.72)
+    layer = g.noise(g.scale(g.pos, (2.2, 2.2, 26.0)), 1.0, 6.0, 0.6, 0.5)
+    base = g.mix(g.rng(n, 0.3, 0.7), tuple(x * 0.66 for x in c), tuple(min(1.0, x * 1.22) for x in c))
+    base = g.shade(base, g.rng(layer, 0.32, 0.68, 0.80, 1.10))
+    base = g.shade(base, g.rng(fine, 0.3, 0.7, 0.80, 1.14))
+    # Klüfte folgen verzerrtem Rauschen statt einem Zellmuster
+    w = g.math("ABSOLUTE", g.math("SUBTRACT", g.noise(g.scale(g.pos, (1.0, 1.0, 0.6)), 5.0, 6.0, 0.62, 1.2), 0.5))
+    crack = g.math("MULTIPLY", g.rng(w, 0.0, 0.018, 1.0, 0.0), g.rng(n, 0.40, 0.55))
+    base = g.mix(g.math("MULTIPLY", crack, cracks), base, g.shade(base, 0.40))
     if accent:
-        base = g.mix(g.rng(g.noise(g.pos, 9.0, 6.0), 0.54, 0.62, 0.0, 0.7), base, lin(accent))
+        base = g.mix(g.rng(g.noise(g.pos, 7.0, 7.0, 0.65), 0.50, 0.66, 0.0, 0.7), base, lin(accent))
     else:
-        base = g.mix(g.rng(g.noise(g.pos, 5.0, 7.0, 0.7), 0.58, 0.68, 0.0, 0.5), base, lin((0.48, 0.50, 0.30)))
-    h = g.math("SUBTRACT", g.math("MULTIPLY", n, 2.2), g.math("MULTIPLY", crack, 0.5))
+        base = g.mix(g.rng(g.noise(g.pos, 8.0, 8.0, 0.72), 0.56, 0.66, 0.0, 0.45), base, lin((0.55, 0.54, 0.36)))
+    h = g.math("ADD", g.math("MULTIPLY", n, 1.6), g.math("ADD", g.math("MULTIPLY", fine, 0.7), g.math("MULTIPLY", layer, 0.7)))
+    h = g.math("SUBTRACT", h, g.math("MULTIPLY", crack, 0.6))
     return g.finish(base, h, 0.03, rough=0.92, grime=0.7, ground=0.3)
+
+
+def bark(color):
+    """Rinde: längs gefurcht, in den Furchen dunkel."""
+    g = Graph("bark")
+    c = lin(color)
+    f = g.noise(g.scale(g.pos, (34.0, 34.0, 5.0)), 1.0, 6.0, 0.65, 0.8)
+    base = g.mix(g.rng(f, 0.34, 0.66), tuple(x * 0.45 for x in c), tuple(min(1.0, x * 1.35) for x in c))
+    base = g.mix(g.rng(g.noise(g.pos, 9.0, 5.0), 0.55, 0.72, 0.0, 0.4), base, lin((0.45, 0.46, 0.30)))
+    return g.finish(base, f, 0.018, rough=0.95, grime=0.5, ground=0.3)
 
 
 def terracotta(color):

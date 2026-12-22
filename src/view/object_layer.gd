@@ -5,6 +5,8 @@ extends Node2D
 ## halben Feld Breite zerlegt, die jeweils an der vorderen Kante ihrer Grundfläche sortiert werden.
 
 const STRIP := 32.0
+## Sortierpunkt der Leitung: Feldmitte, knapp vor der Vorderkante eines Gebäudes direkt dahinter
+const AQUEDUCT_SORT := STRIP * 0.5 + 1.0
 const PEOPLE_SCALE := 0.78          ## Menschen und Tiere im Verhältnis zu den Häusern
 const FIRE_TINT := Color(0.55, 0.42, 0.36)
 
@@ -19,6 +21,7 @@ var _buildings: Dictionary = {}    ## id -> Array[Sprite2D]
 var _statics: Dictionary = {}      ## Feldindex -> Sprite2D
 var _aqueducts: Dictionary = {}    ## Feldindex -> [Bogen, Schatten]
 var shadows: Node2D                ## liegt unter allen Objekten
+var bridges: Node2D                ## Brücken: über den Schatten, unter den Figuren
 var _walkers: Dictionary = {}      ## id -> Sprite2D
 var _fires: Dictionary = {}        ## id -> Node2D
 var _work: Dictionary = {}         ## id -> {sig, nodes, actors} (Arbeiter, Stapel, Rauch)
@@ -26,6 +29,11 @@ var _work_timer := 0.0
 var _fire_tex: Texture2D
 var _smoke_tex: Texture2D
 var _smoke_tex_light: Texture2D
+
+
+const BRIDGE_LIFT := 0.22 * 39.2     ## Scheitelhöhe der Brücken in Pixeln (BRIDGE_TOP in waterworks.py)
+
+var _bridges: Dictionary = {}      ## Feldindex -> Sprite2D
 
 
 func setup(c: City) -> void:
@@ -52,6 +60,9 @@ func rebuild() -> void:
 	for sp: Node in _statics.values():
 		sp.queue_free()
 	_statics.clear()
+	for sp: Node in _bridges.values():
+		sp.queue_free()
+	_bridges.clear()
 	for id in _buildings.keys():
 		_remove_building(id)
 	var n := city.map.size
@@ -96,8 +107,8 @@ func refresh_aqueducts() -> void:
 			sp.texture = Sprites.texture(k)
 			sp.centered = false
 			sp.scale = Vector2(sc, sc)
-			sp.position = Vector2(top.x, top.y + STRIP * 0.5)
-			sp.offset = -Sprites.anchor(k) - Vector2(0.0, STRIP * 0.5 / sc)
+			sp.position = Vector2(top.x, top.y + AQUEDUCT_SORT)
+			sp.offset = -Sprites.anchor(k) - Vector2(0.0, AQUEDUCT_SORT / sc)
 			sp.set_meta("key", key)
 			parts.append(sp)
 		add_child(parts[0])
@@ -571,19 +582,22 @@ func _refresh_static(x: int, y: int) -> void:
 	var key := ""
 	if m.occupant[i] == 0 and m.roads[i] == 0 and m.aqueducts[i] == 0:
 		if m.trees[i] > 0:
-			key = "tree_%s_%d" % [m.tree_style, m.trees[i]]
+			key = "tree_%s_%d" % [m.tree_style, m.trees[i] + 6 * (_hash(x * 5, y * 3) % 2)]
 		else:
 			match m.terrain[i]:
 				CityMap.Terrain.ROCK:
-					key = "rock_rock_%d" % (1 + _hash(x, y) % 4)
+					key = _rock_key("rock", x, y)
 				CityMap.Terrain.ORE:
-					key = "rock_ore_%d" % (1 + _hash(x, y) % 4)
+					key = _rock_key("ore", x, y)
 				CityMap.Terrain.MARBLE:
-					key = "rock_marble_%d" % (1 + _hash(x, y) % 4)
-				CityMap.Terrain.SHALLOW, CityMap.Terrain.DEEP:
+					key = _rock_key("marble", x, y)
+				CityMap.Terrain.SHALLOW:
+					key = _shore_key(x, y)
+				CityMap.Terrain.DEEP:
 					pass
 				_:
 					key = _wayside_key(x, y)
+	_refresh_bridge(x, y)
 	var old: Sprite2D = _statics.get(i)
 	if key == "":
 		if old:
@@ -619,6 +633,102 @@ func _refresh_static(x: int, y: int) -> void:
 	_statics[i] = sp
 
 
+## Im Inneren eines Felsgebiets stehen Klippen, am Rand Blöcke und Geröll. Nicht jedes Feld trägt einen Fels.
+func _rock_key(kind: String, x: int, y: int) -> String:
+	var around := 0
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			if city.map.in_bounds(x + dx, y + dy) and city.map.is_rock(x + dx, y + dy):
+				around += 1
+	var h := _hash(x, y)
+	if around >= 8:
+		return "rock_%s_%d" % [kind, 5 + h % 6] if h / 7 % 5 < 4 else "rock_%s_%d" % [kind, 1 + h % 4]
+	return "rock_%s_%d" % [kind, 1 + h % 4] if h / 7 % 6 < 5 else ""
+
+
+## Schilf an Flüssen und Seen, Steine am Meeresstrand
+func _shore_key(x: int, y: int) -> String:
+	var land := 0
+	var sand := false
+	for d: Vector2i in Walker.DIRS:
+		var t := Vector2i(x, y) + d
+		if city.map.in_bounds(t.x, t.y) and not city.map.is_water(t.x, t.y):
+			land += 1
+			sand = sand or city.map.terrain[city.map.idx(t.x, t.y)] == CityMap.Terrain.SAND
+	var h := _hash(x * 5 + 3, y * 11 + 1)
+	if land == 0:
+		return ""
+	if sand:
+		return "prop_shore_%d" % (h / 100 % 3) if h % 100 < 16 else ""
+	return ("prop_reed_%d" % (h / 100 % 3) if h % 100 < 34 else "prop_shore_%d" % (h / 100 % 3) if h % 100 < 48 else "")
+
+
+# ================================================================ Brücken
+func is_bridge(x: int, y: int) -> bool:
+	return city.map.in_bounds(x, y) and city.map.roads[city.map.idx(x, y)] != 0 and city.map.is_water(x, y)
+
+
+## Verlauf einer Brücke auf einem Feld: [entlang y?, Teil], Teil: 0 einzeln, 1 beginnt, 2 Mitte, 3 endet (in Kartenrichtung)
+func _bridge_part(x: int, y: int) -> Array:
+	var m := city.map
+	var ways := Walker.DIRS.map(func(d): return m.in_bounds(x + d.x, y + d.y) and m.roads[m.idx(x + d.x, y + d.y)] != 0)
+	var along_y: bool = int(ways[1]) + int(ways[3]) > int(ways[0]) + int(ways[2])
+	var d := Vector2i(0, 1) if along_y else Vector2i(1, 0)
+	var after := is_bridge(x + d.x, y + d.y)
+	var before := is_bridge(x - d.x, y - d.y)
+	return [along_y, 2 if after and before else 1 if after else 3 if before else 0]
+
+
+func _refresh_bridge(x: int, y: int) -> void:
+	var i := city.map.idx(x, y)
+	if not is_bridge(x, y):
+		if _bridges.has(i):
+			_bridges[i].queue_free()
+			_bridges.erase(i)
+		return
+	var part := _bridge_part(x, y)
+	var turn := Defs.view_turn
+	# gedreht zeigt die Achse in die andere Richtung; ab einer halben Drehung vertauschen sich Anfang und Ende
+	var along_y: bool = part[0] != (turn % 2 == 1)
+	var dir := posmod((1 if part[0] else 0) - turn, 4)
+	var k: int = part[1] if dir < 2 else [0, 3, 2, 1][part[1]]
+	var key := "bridge_%s_%d" % ["y" if along_y else "x", k]
+	if _bridges.has(i):
+		if _bridges[i].get_meta("key") == key:
+			return
+		_bridges[i].queue_free()
+		_bridges.erase(i)
+	if Sprites.texture(key) == null:
+		return
+	var sp := Sprite2D.new()
+	var sc := Sprites.scale_of(key)
+	sp.texture = Sprites.texture(key)
+	sp.centered = false
+	sp.scale = Vector2(sc, sc)
+	sp.position = Defs.iso(Defs.view_corner(Vector2(x, y), 1.0))
+	sp.offset = -Sprites.anchor(key)
+	sp.set_meta("key", key)
+	bridges.add_child(sp)
+	_bridges[i] = sp
+
+
+## Höhe der Fahrbahn über dem Boden an einer Kartenposition, in Pixeln
+func _bridge_lift(p: Vector2) -> float:
+	var t := Vector2i(p.floor())
+	if not is_bridge(t.x, t.y):
+		return 0.0
+	var part := _bridge_part(t.x, t.y)
+	var u: float = p.y - t.y if part[0] else p.x - t.x
+	match part[1]:
+		0:
+			return BRIDGE_LIFT * sin(PI * u)
+		1:
+			return BRIDGE_LIFT * sin(PI * 0.5 * u)
+		3:
+			return BRIDGE_LIFT * sin(PI * 0.5 * (1.0 - u))
+	return BRIDGE_LIFT
+
+
 ## Büsche, Steine und Hausrat auf freien Feldern neben Straßen und Häusern; reine Zierde.
 func _wayside_key(x: int, y: int) -> String:
 	var h := _hash(x * 3 + 1, y * 7 + 5)
@@ -635,8 +745,16 @@ func _wayside_key(x: int, y: int) -> String:
 		return ["prop_barrels_0", "prop_amphorae_0", "prop_woodpile_0", "prop_crates_0", "prop_bush_1"][h / 100 % 5]
 	if (near_way or near_house) and h % 100 < 72:
 		return ["prop_tuft_0", "prop_tuft_1", "prop_bush_0", "prop_stones_0", "prop_flowers_0", "prop_tuft_2", "prop_bush_2", "prop_flowers_1", "prop_stones_1"][h / 100 % 9]
-	if h % 100 < 7:
-		return ["prop_tuft_0", "prop_tuft_1", "prop_stones_0", "prop_flowers_1", "prop_tuft_2"][h / 100 % 5]
+	if city.map.terrain[city.map.idx(x, y)] == CityMap.Terrain.SAND:
+		return "prop_dune_%d" % (h / 100 % 2) if h % 100 < 14 else ""
+	# Wildwuchs steht in Gruppen und wird zum Waldrand hin dichter
+	var near_wood := false
+	for d: Vector2i in Walker.DIRS:
+		near_wood = near_wood or (city.map.in_bounds(x + d.x, y + d.y) and city.map.terrain[city.map.idx(x + d.x, y + d.y)] == CityMap.Terrain.FOREST)
+	if near_wood and h % 100 < 46:
+		return ["prop_bush_0", "prop_tuft_1", "prop_bush_2", "prop_bush_1", "prop_tuft_2"][h / 100 % 5]
+	if h % 100 < (30 if _hash(x / 4 * 31 + 7, y / 4 * 17 + 3) % 5 == 0 else 6):
+		return ["prop_tuft_0", "prop_bush_0", "prop_flowers_0", "prop_tuft_1", "prop_stones_0", "prop_flowers_1", "prop_tuft_2", "prop_bush_2"][h / 100 % 8]
 	return ""
 
 
@@ -720,6 +838,7 @@ func _place_walker(sp: Sprite2D, w: Walker, key: String) -> void:
 	if w.role != "ship":
 		p += Vector2(-d.y, d.x) * 0.16
 	sp.position = Defs.tile_to_screen(p)
+	var lift := _bridge_lift(p) if w.role != "ship" else 0.0
 	var e := Sprites.entry(key)
 	var fw: float = e.frame[0]
 	var fh: float = e.frame[1]
@@ -735,3 +854,4 @@ func _place_walker(sp: Sprite2D, w: Walker, key: String) -> void:
 		sp.offset.x = -(fw - Sprites.anchor(key).x)
 	else:
 		sp.offset.x = -Sprites.anchor(key).x
+	sp.offset.y = -Sprites.anchor(key).y - lift / sp.scale.y

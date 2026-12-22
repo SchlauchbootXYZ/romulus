@@ -4,7 +4,7 @@ extends Node2D
 
 ## Reihenfolge wie im Shader; erzeugt von tools/art/ground.py
 const GROUND_LAYERS := ["grass", "meadow", "forest", "rock", "sand", "dry", "bed", "earth", "paving"]
-const MARGIN := 6.0
+const MARGIN := 26.0
 
 var city_map: CityMap
 var data_image: Image
@@ -13,6 +13,7 @@ var material_ref: ShaderMaterial
 var _poly: Polygon2D
 var _mask_a_tex: ImageTexture
 var _mask_b_tex: ImageTexture
+var _mask_c_tex: ImageTexture
 
 const MASK_SCALE := 4
 var _reach_tex: ImageTexture
@@ -78,7 +79,6 @@ func rebuild_masks() -> void:
 		var rock := t == T.ROCK or t == T.ORE or t == T.MARBLE
 		var forest := t == T.FOREST or city_map.trees[i] > 0
 		a[i * 4] = 255 if water else 0
-		a[i * 4 + 1] = 255 if t == T.DEEP else 0
 		a[i * 4 + 2] = 255 if t == T.SAND else 0
 		a[i * 4 + 3] = 255 if forest else 0
 		b[i * 4] = 255 if rock else 0
@@ -87,11 +87,30 @@ func rebuild_masks() -> void:
 		b[i * 4 + 3] = 128 + (127 if t == T.MARBLE else 0) - (128 if t == T.ORE else 0)
 	a = _blur(a, n)
 	b = _blur(b, n)
+	var depth := _water_depth()
+	for y in n:
+		for x in n:
+			var i := y * n + x
+			a[i * 4 + 1] = depth[i * 4]
+			# Schmale Bäche behalten ihre Breite, schräge Nachbarn verbinden sich
+			if city_map.is_water(x, y):
+				a[i * 4] = maxi(a[i * 4], 172)
+			elif x > 0 and y > 0 and x < n - 1 and y < n - 1 and (
+					city_map.is_water(x - 1, y) and (city_map.is_water(x, y - 1) or city_map.is_water(x, y + 1))
+					or city_map.is_water(x + 1, y) and (city_map.is_water(x, y - 1) or city_map.is_water(x, y + 1))):
+				a[i * 4] = maxi(a[i * 4], 118)
+	var open := PackedByteArray()
+	open.resize(n * n)
+	for i in n * n:
+		open[i] = depth[i * 4 + 1]
+	var img_c := Image.create_from_data(n, n, false, Image.FORMAT_R8, open)
 	var img_a := Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, a)
 	var img_b := Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, b)
 	img_a.resize(n * MASK_SCALE, n * MASK_SCALE, Image.INTERPOLATE_CUBIC)
 	img_b.resize(n * MASK_SCALE, n * MASK_SCALE, Image.INTERPOLATE_CUBIC)
 	if _mask_a_tex == null:
+		_mask_c_tex = ImageTexture.create_from_image(img_c)
+		material_ref.set_shader_parameter("mask_c", _mask_c_tex)
 		_mask_a_tex = ImageTexture.create_from_image(img_a)
 		_mask_b_tex = ImageTexture.create_from_image(img_b)
 		material_ref.set_shader_parameter("mask_a", _mask_a_tex)
@@ -99,6 +118,43 @@ func rebuild_masks() -> void:
 	else:
 		_mask_a_tex.update(img_a)
 		_mask_b_tex.update(img_b)
+		_mask_c_tex.update(img_c)
+
+
+## Kanal 0: Tiefe nach Abstand vom Ufer, Kanal 1: offenes Wasser (Meer oder See statt Fluss). Beide weich.
+func _water_depth() -> PackedByteArray:
+	const FAR := 90
+	var n := city_map.size
+	var dist := PackedInt32Array()
+	dist.resize(n * n)
+	for i in n * n:
+		var t := city_map.terrain[i]
+		dist[i] = FAR if t == CityMap.Terrain.SHALLOW or t == CityMap.Terrain.DEEP else 0
+	# Abstand in Zehntelfeldern: ein Durchlauf vorwärts, einer rückwärts
+	for pass_no in 2:
+		var s := 1 if pass_no == 0 else -1
+		for k in n * n:
+			var i := k if s == 1 else n * n - 1 - k
+			if dist[i] == 0:
+				continue
+			var x := i % n
+			var y := i / n
+			for o: Vector3i in [Vector3i(-s, 0, 10), Vector3i(0, -s, 10), Vector3i(-s, -s, 14), Vector3i(s, -s, 14)]:
+				var qx := x + o.x
+				var qy := y + o.y
+				if qx >= 0 and qy >= 0 and qx < n and qy < n:
+					dist[i] = mini(dist[i], dist[qy * n + qx] + o.z)
+	var out := PackedByteArray()
+	out.resize(n * n * 4)
+	for y in n:
+		for x in n:
+			var i := y * n + x
+			out[i * 4] = clampi((dist[i] - 10) * 255 / 80, 0, 255) if dist[i] > 0 else 0
+			if dist[i] >= 25:
+				for qy in range(maxi(0, y - 3), mini(n, y + 4)):
+					for qx in range(maxi(0, x - 3), mini(n, x + 4)):
+						out[(qy * n + qx) * 4 + 1] = 255
+	return _blur(_blur(out, n), n)
 
 
 ## Leichter 3×3-Weichzeichner (Gewichte 4-2-1), damit die Konturen rund werden.

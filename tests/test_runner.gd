@@ -329,6 +329,61 @@ func test_images_imported() -> void:
 	check(broken.is_empty(), "Alle Bilder sind eingelesen: %s" % [broken])
 
 
+func test_landscape() -> void:
+	var missing := []
+	var keys := []
+	for style in ["mixed", "pine", "palm"]:
+		for i in 12:
+			keys.append("tree_%s_%d" % [style, i + 1])
+	for kind in ["rock", "ore", "marble"]:
+		for i in 10:
+			keys.append("rock_%s_%d" % [kind, i + 1])
+	for axis in ["x", "y"]:
+		for part in 4:
+			keys.append("bridge_%s_%d" % [axis, part])
+	for kind in ["reed", "shore"]:
+		for i in 3:
+			keys.append("prop_%s_%d" % [kind, i])
+	for k: String in keys:
+		if not Sprites.has(k):
+			missing.append(k)
+	check(missing.is_empty(), "Landschaftsbilder vollständig: %s" % [missing])
+	# Wassertiefe wächst vom Ufer weg: das Meer wird tief, ein Fluss bleibt flacher, Land bleibt trocken
+	var deepest := {}
+	var dry_ok := true
+	for id in ["tiber", "campania"]:
+		var layer := TerrainLayer.new()
+		layer.city_map = MapGenerator.generate(id)
+		var m := layer.city_map
+		var depth := layer._water_depth()
+		deepest[id] = 0
+		for i in m.size * m.size:
+			deepest[id] = maxi(deepest[id], depth[i * 4])
+			if depth[i * 4] > 60 and not m.is_water(i % m.size, i / m.size):
+				dry_ok = false
+		layer.free()
+	check(dry_ok, "Land hat keine Wassertiefe")
+	check(deepest.campania > 200 and deepest.tiber > 40 and deepest.tiber < deepest.campania, "Meer tiefer als Fluss: %s" % [deepest])
+
+
+## Eine Leitung direkt vor einem Gebäude liegt vor jedem Bildstreifen, den sie berührt
+func test_aqueduct_sorting() -> void:
+	var tex := Sprites.texture("farm_vines_0")
+	var strips := ObjectLayer.make_strips(tex, Sprites.anchor("farm_vines_0"), Sprites.scale_of("farm_vines_0"), Vector2i(10, 10), 3)
+	var ok := not strips.is_empty()
+	for j in 3:
+		for tile: Vector2i in [Vector2i(13, 10 + j), Vector2i(10 + j, 13)]:
+			var top := Defs.iso(Vector2(tile))
+			for sp: Sprite2D in strips:
+				var x0 := sp.position.x
+				var x1 := x0 + sp.region_rect.size.x * sp.scale.x
+				if x1 > top.x - 31.0 and x0 < top.x + 31.0 and sp.position.y >= top.y + ObjectLayer.AQUEDUCT_SORT:
+					ok = false
+	for sp: Sprite2D in strips:
+		sp.free()
+	check(ok, "Leitung liegt vor dem Gebäude dahinter")
+
+
 func test_goals() -> void:
 	var c := City.create("tiber")
 	var rewards := []
@@ -438,6 +493,24 @@ func test_view_turn() -> void:
 		var front := Defs.to_view(Vector2(Defs.FRONTS[0])) - Defs.to_view(Vector2.ZERO)
 		check(Vector2i(front.round()) == Defs.FRONTS[k], "Gebäudeseite in Ansicht %d" % k)
 	Defs.view_turn = 0
+
+
+## Beim Drehen wandern auch die Brücken an ihre neue Stelle.
+func test_bridges_turn() -> void:
+	var c := City.create("tiber")
+	DemoBuilder.build(c, 4, true)
+	var view := CityView.new()
+	add_child(view)
+	view.setup(c)
+	var ok := not view.objects._bridges.is_empty()
+	for k in 4:
+		for i: int in view.objects._bridges:
+			var at := Defs.iso(Defs.view_corner(Vector2(i % c.map.size, i / c.map.size), 1.0))
+			ok = ok and view.objects._bridges[i].position.is_equal_approx(at)
+		view.turn_view(1)
+	view.free()
+	Defs.view_turn = 0
+	check(ok, "Brücken stehen in jeder Blickrichtung auf ihrem Feld")
 
 
 ## Jedes Gebäude hat in jeder Richtung ein Bild.

@@ -13,6 +13,8 @@ freies Spiel ohne Kampagne, für Linux, Windows und macOS.
 - **Lebendige Stadt**: Jede Versorgung ist sichtbar. Wasserträger, Priester, Marktfrauen,
   Vigiles, Steuereintreiber und Lastkarren laufen durch die Straßen. Ein Haus bekommt nur, was
   tatsächlich an seiner Tür vorbeikommt.
+- **Natürliche Landschaft**: Wälder mit Unterholz, Felsklippen, Bäche mit Kiesufer, Brandung und Meerestiefe,
+  steinerne Bogenbrücken, sanfte Hügel im warmen Abendlicht.
 - **Gärten und Parks**: sechs Baumarten, Hecken, Blumenbeete, Peristylgarten, Park und Heiliger Hain.
 - **Aquädukte**: Ein Schöpfwerk am Ufer hebt Wasser in die Bogenleitung. Sie überquert Straßen und speist Nymphäen,
   die ganze Viertel versorgen und Brände seltener machen.
@@ -51,6 +53,10 @@ freies Spiel ohne Kampagne, für Linux, Windows und macOS.
 | ![Weltkarte und Handel](docs/screenshots/weltkarte.jpg) | ![Berater](docs/screenshots/berater.jpg) |
 
 ![Nahansicht mit Tempel, Markt und Gärten](docs/screenshots/platz.jpg)
+
+![Küste in der Bucht von Neapolis](docs/screenshots/kueste.jpg)
+
+![Bach mit Steinbrücke und Schöpfwerk](docs/screenshots/bruecke.jpg)
 
 ![Aquädukt mit Nymphäum und Einzugsgebiet](docs/screenshots/aquaedukt.jpg)
 

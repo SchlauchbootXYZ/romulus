@@ -214,6 +214,13 @@ kein Handel, Import oder Export (mit Mindestvorrat).
   Pflaster), in Blender aus echten Halmen, Steinen und Blättern gerendert (`tools/art/ground.py`). Der Shader mischt sie nach
   Höhe, sodass Halme zwischen den Steinen stehen, und bricht die Wiederholung auf. Dazu kommen animiertes Wasser,
   Feldwege mit Karrenspuren und Plätze mit Randband.
+* Licht: warme Sonne von links, blaues Himmelslicht, AgX-Farbumsetzung für alle Bilder (`lib.init`). `grade.gdshader` stimmt
+  die Stadtansicht zuletzt leicht ab; die Oberfläche bleibt davon unberührt.
+* Gelände: sanfte Hügel sind reine Schattierung aus tiefem Rauschen, das Land bleibt für das Bauen eben.
+* Wasser: Tiefe folgt dem Abstand zum Ufer (`TerrainLayer._water_depth`). Flaches Wasser zeigt den Grund mit Lichtnetzen, Rot
+  verschwindet mit der Tiefe. An Meer und Seen läuft Brandung auf, Bäche haben Kiesufer, Schilf und Steine.
+* Bäume: zwölf Bilder je Landschaft mit Unterholz. Felsen: Blöcke am Rand, Klippen im Inneren eines Felsgebiets.
+* Brücken (`bridge_<Achse>_<Teil>` aus `waterworks.py`): Einzelbogen, Auffahrt, Mitte, Abfahrt. Figuren folgen der Wölbung.
 * Weltkarte: 6000 × 2856 px aus Natural Earth und echten Höhendaten (`tools/art/world_map.py`). Namen zeichnet das Spiel
   selbst, damit sie in jeder Zoomstufe scharf bleiben.
 * Oberfläche: Tafeln aus Marmor mit Bronzeleiste, Kopfleiste in pompejanischem Rot, Mäanderbänder; Texturen und

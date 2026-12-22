@@ -53,11 +53,24 @@ func setup(c: City) -> void:
 	objects = ObjectLayer.new()
 	objects.shadows = Node2D.new()
 	add_child(objects.shadows)
+	objects.bridges = Node2D.new()
+	objects.bridges.y_sort_enabled = true
+	add_child(objects.bridges)
 	add_child(objects)
 	objects.setup(c)
 	var sky := SkyLayer.new()
 	add_child(sky)
 	sky.setup(c.map.size)
+	# Farbstimmung nur über der Stadt; die Oberfläche liegt auf Ebenen darüber
+	var grade_layer := CanvasLayer.new()
+	grade_layer.layer = 1
+	var grade := ColorRect.new()
+	grade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	grade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	grade.material = ShaderMaterial.new()
+	grade.material.shader = load("res://src/view/grade.gdshader")
+	grade_layer.add_child(grade)
+	add_child(grade_layer)
 	ghosts = Node2D.new()
 	ghosts.z_index = 10
 	add_child(ghosts)
