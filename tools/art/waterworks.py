@@ -204,6 +204,75 @@ def nymphaeum(rng, M):
 
 
 # ------------------------------------------------------------------ Ausgabe
+# ------------------------------------------------------------------ Brücken
+BRIDGE_TOP = 0.22        # Scheitelhöhe der Fahrbahn; object_layer.gd hebt Figuren um denselben Verlauf an
+BRIDGE_HALF = 0.41
+
+
+def bridge_deck(part, u):
+    """Höhe der Fahrbahn: 0 Einzelfeld (Buckel), 1 Auffahrt, 2 Mitte, 3 Abfahrt."""
+    if part == 0:
+        return BRIDGE_TOP * math.sin(math.pi * u)
+    if part == 2:
+        return BRIDGE_TOP
+    return BRIDGE_TOP * math.sin(math.pi / 2 * (u if part == 1 else 1 - u))
+
+
+def bridge(part, along_y, M):
+    """Steinbrücke über ein Feld mit einem Bogen, gepflasterter Fahrbahn und Brüstung."""
+    lo, hi = {0: (0.20, 0.80), 1: (0.34, 0.94), 2: (0.12, 0.88), 3: (0.06, 0.66)}[part]
+    seg = 40
+    us = sorted(set([i / seg for i in range(seg + 1)] + [lo, hi]))
+
+    def place(u, d, z):
+        return (0.5 + d, u, z) if along_y else (u, 0.5 + d, z)
+
+    def under(u):
+        if u <= lo or u >= hi:
+            return -0.10
+        t = (u - lo) / (hi - lo) * 2 - 1
+        return (BRIDGE_TOP - 0.075) * math.sqrt(max(0.0, 1 - t * t))
+
+    def band(d0, d1, z0, z1, mat, name):
+        v, f = [], []
+        for u in us:
+            a, b = z0(u), max(z1(u), z0(u) + 0.002)
+            v += [place(u, d0, a), place(u, d1, a), place(u, d1, b), place(u, d0, b)]
+        for i in range(len(us) - 1):
+            k = i * 4
+            for j in range(4):
+                f.append((k + j, k + (j + 1) % 4, k + 4 + (j + 1) % 4, k + 4 + j))
+        f += [(0, 1, 2, 3), (len(v) - 4, len(v) - 3, len(v) - 2, len(v) - 1)]
+        lib.mesh(name, v, f, mat)
+    deck = lambda u: bridge_deck(part, u)
+    band(-BRIDGE_HALF, BRIDGE_HALF, under, deck, M["travertine"], "arch")
+    band(-BRIDGE_HALF + 0.05, BRIDGE_HALF - 0.05, deck, lambda u: deck(u) + 0.008, M["paving"], "deck")
+    for side in (-1, 1):
+        a, b = sorted((side * BRIDGE_HALF, side * (BRIDGE_HALF - 0.055)))
+        band(a, b, deck, lambda u: deck(u) + 0.075, M["travertine"], "parapet")
+        band(a - 0.012, b + 0.012, lambda u: deck(u) + 0.075, lambda u: deck(u) + 0.092, M["stone"], "coping")
+        # Gesims unter der Fahrbahn und Keilsteine um den Bogen
+        c = side * (BRIDGE_HALF + 0.008)
+        band(*sorted((c, side * (BRIDGE_HALF - 0.01))), lambda u: deck(u) - 0.022, deck, M["stone"], "cornice")
+        for i in range(13):
+            t0, t1 = math.pi * (i + 0.08) / 13, math.pi * (i + 0.92) / 13
+            mid, r = (lo + hi) / 2, (hi - lo) / 2
+            pts = []
+            for (t, q) in [(t0, 1.0), (t1, 1.0), (t1, 1.13), (t0, 1.13)]:
+                pts.append((mid - math.cos(t) * r * q, math.sin(t) * (BRIDGE_TOP - 0.075) * (q + (q - 1) * 0.6)))
+            if any(not 0 <= u <= 1 or z > deck(min(1, max(0, u))) - 0.02 for (u, z) in pts):
+                continue
+            v = [place(u, c + side * 0.004, z) for (u, z) in pts] + [place(u, side * (BRIDGE_HALF - 0.004), z) for (u, z) in pts]
+            lib.mesh("voussoir", v, [(0, 1, 2, 3), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], M["stone"])
+    # Wellenbrecher am Pfeiler zwischen zwei Bögen
+    for u in {0: (), 1: (1.0,), 2: (0.0, 1.0), 3: (0.0,)}[part]:
+        for side in (-1, 1):
+            w = 0.07
+            base = [(max(0, u - w), side * BRIDGE_HALF), (min(1, u + w), side * BRIDGE_HALF), (u, side * (BRIDGE_HALF + 0.12))]
+            v = [place(a, d, z) for z in (-0.05, 0.13) for (a, d) in base] + [place(u, side * BRIDGE_HALF, 0.18)]
+            lib.mesh("cutwater", v, [(0, 1, 4, 3), (1, 2, 5, 4), (2, 0, 3, 5), (3, 4, 6), (4, 5, 6), (5, 3, 6)], M["stone"])
+
+
 def render_all(out_dir, manifest, only=None):
     lib.set_resolution(3)
     lib.set_variant(0)
@@ -221,6 +290,17 @@ def render_all(out_dir, manifest, only=None):
             ob.visible_camera = False
         anchor, sz = lib.render(out_dir + key + "_s.webp", (1, 1))
         manifest.add(key + "_s", key + "_s.webp", anchor, sz, [1, 1])
+    lib.set_resolution(4)
+    for axis in "xy":
+        for part in range(4):
+            key = "bridge_%s_%d" % (axis, part)
+            if only and not key.startswith(only):
+                continue
+            lib.clear()
+            bridge(part, axis == "y", M)
+            anchor, sz = lib.render(out_dir + key + ".webp", (1, 1), shade=0.45)
+            manifest.add(key, key + ".webp", anchor, sz, [1, 1])
+    lib.set_resolution(3)
     for key, fn in (("waterwheel", waterwheel), ("nymphaeum", nymphaeum)):
         if only and not key.startswith(only):
             continue

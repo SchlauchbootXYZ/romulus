@@ -75,9 +75,10 @@ def init(samples=SAMPLES):
     scene.render.image_settings.color_mode = "RGBA"
     scene.render.image_settings.compression = 90
     scene.render.threads_mode = "AUTO"
-    scene.view_settings.view_transform = "Standard"
-    scene.view_settings.look = "None"
-    scene.view_settings.exposure = -0.1
+    # AgX rollt helle Flächen weich ab: Marmor und Putz behalten Zeichnung statt auszubrennen
+    scene.view_settings.view_transform = "AgX"
+    scene.view_settings.look = "AgX - Medium High Contrast"
+    scene.view_settings.exposure = 0.45
     scene.view_settings.gamma = 1.0
     # Kamera
     cam_data = bpy.data.cameras.new("cam")
@@ -88,9 +89,9 @@ def init(samples=SAMPLES):
     scene.camera = cam
     # Sonne von links oben
     sun_data = bpy.data.lights.new("sun", "SUN")
-    sun_data.energy = 3.6
-    sun_data.angle = math.radians(5)
-    sun_data.color = (1.0, 0.94, 0.82)
+    sun_data.energy = 4.6
+    sun_data.angle = math.radians(3.5)
+    sun_data.color = (1.0, 0.87, 0.68)
     sun = bpy.data.objects.new("sun", sun_data)
     sun.rotation_euler = (math.radians(30), 0, math.radians(-35))
     scene.collection.objects.link(sun)
@@ -98,8 +99,8 @@ def init(samples=SAMPLES):
     world = bpy.data.worlds.new("world")
     world.use_nodes = True
     bg = world.node_tree.nodes["Background"]
-    bg.inputs[0].default_value = (0.60, 0.70, 0.88, 1.0)
-    bg.inputs[1].default_value = 0.55
+    bg.inputs[0].default_value = (0.52, 0.68, 0.95, 1.0)
+    bg.inputs[1].default_value = 0.72
     scene.world = world
     coll = bpy.data.collections.new(ASSET_COLLECTION)
     scene.collection.children.link(coll)
@@ -190,11 +191,12 @@ def M():
         "plaster": mt.plaster((0.88, 0.80, 0.66)),
         "plaster_ochre": mt.plaster((0.85, 0.62, 0.37), "plaster_ochre"),
         "plaster_red": mt.plaster((0.72, 0.36, 0.26), "plaster_red"),
-        "plaster_white": mt.plaster((0.93, 0.89, 0.80), "plaster_white", damage=0.6),
+        "plaster_white": mt.plaster((0.90, 0.84, 0.73), "plaster_white", damage=0.6),
         "marble": mt.ashlar((0.93, 0.90, 0.84), "marble", 0.34, 0.17, vary=0.09, joint=0.004, veins=0.45, rough=0.4, spec=0.5, streaks=0.3),
         "travertine": mt.ashlar((0.85, 0.76, 0.61), "travertine", 0.25, 0.125, vary=0.17, pits=0.55),
         "stone": mt.ashlar((0.66, 0.60, 0.51), "stone", 0.17, 0.085, vary=0.32, joint=0.008, rough=0.9),
         "stone_dark": mt.ashlar((0.46, 0.42, 0.37), "stone_dark", 0.15, 0.08, vary=0.34, joint=0.008, rough=0.9),
+        "paving": mt.ashlar((0.72, 0.62, 0.48), "paving", 0.13, 0.10, vary=0.22, joint=0.007, rough=0.9),
         "plaster_rose": mt.plaster((0.86, 0.60, 0.48), "plaster_rose"),
         "plaster_yellow": mt.plaster((0.90, 0.74, 0.44), "plaster_yellow"),
         "plaster_grey": mt.plaster((0.76, 0.71, 0.62), "plaster_grey"),
@@ -205,7 +207,7 @@ def M():
         "wood": mt.wood((0.46, 0.31, 0.18)),
         "wood_light": mt.wood((0.66, 0.49, 0.30), "wood_light"),
         "wood_dark": mt.wood((0.29, 0.19, 0.11), "wood_dark", plank=0.045),
-        "straw": mt.straw((0.80, 0.65, 0.36)),
+        "straw": mt.straw((0.74, 0.60, 0.36)),
         "tiles": mt.roof_tiles((0.66, 0.35, 0.22)),
         "tiles_dark": mt.roof_tiles((0.55, 0.27, 0.18)),
         "bronze": mat("bronze", (0.55, 0.38, 0.18), rough=0.35, metallic=0.9, noise=0.35, scale=18),
@@ -217,9 +219,9 @@ def M():
         "foliage_light": mt.leaves((0.34, 0.42, 0.17), "foliage_light"),
         "foliage_dark": mt.leaves((0.17, 0.27, 0.12), "foliage_dark", 60.0),
         "foliage_olive": mt.leaves((0.36, 0.41, 0.27), "foliage_olive", 60.0),
-        "leaf_foliage": mt.leaf_cards((0.40, 0.53, 0.21), "leaf_foliage"),
-        "leaf_foliage_light": mt.leaf_cards((0.54, 0.62, 0.26), "leaf_foliage_light"),
-        "leaf_foliage_dark": mt.leaf_cards((0.25, 0.39, 0.18), "leaf_foliage_dark"),
+        "leaf_foliage": mt.leaf_cards((0.37, 0.49, 0.19), "leaf_foliage"),
+        "leaf_foliage_light": mt.leaf_cards((0.46, 0.56, 0.23), "leaf_foliage_light"),
+        "leaf_foliage_dark": mt.leaf_cards((0.27, 0.40, 0.18), "leaf_foliage_dark"),
         "leaf_foliage_olive": mt.leaf_cards((0.56, 0.62, 0.45), "leaf_foliage_olive"),
         "leaf_grass": mt.leaf_cards((0.45, 0.54, 0.22), "leaf_grass"),
         "leaf_cabbage": mt.leaf_cards((0.55, 0.70, 0.46), "leaf_cabbage"),
@@ -229,7 +231,7 @@ def M():
         "petal_white": mt.leaf_cards((0.96, 0.93, 0.86), "petal_white"),
         "petal_yellow": mt.leaf_cards((0.96, 0.78, 0.22), "petal_yellow"),
         "petal_violet": mt.leaf_cards((0.56, 0.32, 0.74), "petal_violet"),
-        "bark": mt.rock((0.36, 0.27, 0.19), "bark", accent=(0.26, 0.19, 0.13)),
+        "bark": mt.bark((0.42, 0.33, 0.24)),
         "soil": mt.earth((0.44, 0.32, 0.21), "soil", pebbles=0.35),
         "soil_dark": mt.earth((0.34, 0.25, 0.16), "soil_dark", pebbles=0.3),
         "dirt": mt.earth((0.65, 0.52, 0.35), "dirt", tufts=0.75, ragged=True),
@@ -242,11 +244,11 @@ def M():
         "skin": mat("skin", (0.78, 0.56, 0.40), rough=0.6, noise=0.04),
         "hair": mat("hair", (0.18, 0.12, 0.08), noise=0.1),
         "terracotta": mt.terracotta((0.72, 0.38, 0.22)),
-        "fire": mat("fire", (1.0, 0.5, 0.1), emission=((1.0, 0.45, 0.08), 6.0)),
+        "fire": mat("fire", (1.0, 0.5, 0.1), emission=((1.0, 0.36, 0.03), 2.4)),
         "black": mat("black", (0.05, 0.05, 0.05)),
         "rock": mt.rock((0.58, 0.54, 0.47)),
         "rock_ore": mt.rock((0.52, 0.38, 0.30), "rock_ore", accent=(0.62, 0.28, 0.16)),
-        "rock_marble": mt.rock((0.82, 0.79, 0.73), "rock_marble", accent=(0.92, 0.90, 0.86), cracks=0.22),
+        "rock_marble": mt.rock((0.80, 0.77, 0.70), "rock_marble", accent=(0.88, 0.85, 0.79), cracks=0.4),
     }
     for name, color in cloths.items():
         out[name] = mt.cloth(color, name)
@@ -879,7 +881,7 @@ def _cam_basis():
     return right, up, fwd
 
 
-def _soften_shadow(path, strength=0.68):
+def _soften_shadow(path, strength):
     """Hellt den Schlagschatten auf, damit er Nachbargebäude und Straßen nicht verschluckt."""
     px = np.array(Image.open(path).convert("RGBA"))
     shadow = (px[..., :3].max(axis=2) < 14) & (px[..., 3] < 252)
@@ -887,7 +889,7 @@ def _soften_shadow(path, strength=0.68):
     Image.fromarray(px, "RGBA").save(path)
 
 
-def render(out_path, footprint, shadow=True, margin=6, extra_bounds=None, catcher_pad=2.5):
+def render(out_path, footprint, shadow=True, margin=6, extra_bounds=None, catcher_pad=2.5, shade=0.62):
     """Rendert die aktuelle Szene. footprint = (w, h) in Feldern.
     Gibt den Anker zurück: Pixelposition der oberen Ecke der Grundfläche (Spielfeld 0,0)."""
     scene = bpy.context.scene
@@ -939,7 +941,7 @@ def render(out_path, footprint, shadow=True, margin=6, extra_bounds=None, catche
     scene.render.filepath = png
     bpy.ops.render.render(write_still=True)
     if shadow:
-        _soften_shadow(png)
+        _soften_shadow(png, shade)
     if png != out_path:
         from PIL import Image
         Image.open(png).save(out_path, quality=92, alpha_quality=100, method=5)

@@ -265,21 +265,21 @@ def grass(rng, m, lush=False):
     h = mid * 0.012 + fine * 0.003
     soil = np.array([0.33, 0.31, 0.15]) if not lush else np.array([0.26, 0.28, 0.12])
     relief(h, blend(np.broadcast_to(soil, (n, n, 3)), np.array([0.30, 0.36, 0.14]), smooth(mid, -0.6, 1.0)) * (1 + 0.10 * fine[..., None]), m)
-    dens = np.clip(0.94 + 0.12 * mid + 0.05 * big, 0.55, 1)
+    dens = np.clip(0.99 + 0.05 * mid + 0.03 * big, 0.80, 1)
     u, v = spread(rng, 560000 if lush else 520000, dens)
     k = len(u)
     patch = sample(big, u, v) + rng.normal(0, 0.5, k)
-    cool, warm, dry = (np.array(c) for c in (((0.30, 0.44, 0.13), (0.46, 0.55, 0.19), (0.70, 0.64, 0.33)) if not lush else ((0.24, 0.45, 0.12), (0.41, 0.58, 0.18), (0.62, 0.66, 0.30))))
+    cool, warm, dry = (np.array(c) for c in (((0.37, 0.47, 0.17), (0.45, 0.52, 0.20), (0.66, 0.62, 0.34)) if not lush else ((0.30, 0.46, 0.15), (0.38, 0.52, 0.18), (0.58, 0.62, 0.30))))
     tip = blend(np.broadcast_to(cool, (k, 3)), warm, smooth(patch, -1.2, 1.2))
-    straw = rng.random(k) < np.where(patch > 0.6, 0.20, 0.06) * (0.5 if lush else 1)
+    straw = rng.random(k) < np.where(patch > 0.6, 0.15, 0.08) * (0.5 if lush else 1)
     tip = np.where(straw[:, None], dry, tip) * (1 + rng.normal(0, 0.12, (k, 1)))
     ln = (0.070 if lush else 0.055) * (0.55 + 0.9 * rng.random(k)) * (1 + 0.25 * sample(mid, u, v))
-    blades(rng, u, v, h, ln, np.full(k, 0.0085), tip * 0.55, tip, m)
+    blades(rng, u, v, h, ln, np.full(k, 0.0085), tip * 0.70, tip, m)
     # einzelne höhere Büschel
     cu, cv = spread(rng, 700 if lush else 520, np.clip(0.4 + 0.5 * big, 0, 1))
     tu, tv = np.repeat(cu, 34) + rng.normal(0, 0.0016, len(cu) * 34), np.repeat(cv, 34) + rng.normal(0, 0.0016, len(cu) * 34)
-    c = np.repeat(tint(rng, len(cu), (0.36, 0.50, 0.15), 0.12, 0.02), 34, 0)
-    blades(rng, tu % 1, tv % 1, h, 0.10 * (0.6 + 0.6 * rng.random(len(tu))), np.full(len(tu), 0.009), c * 0.5, c * 1.08, m, 0.8)
+    c = np.repeat(tint(rng, len(cu), (0.39, 0.50, 0.18), 0.10, 0.02), 34, 0)
+    blades(rng, tu % 1, tv % 1, h, 0.10 * (0.6 + 0.6 * rng.random(len(tu))), np.full(len(tu), 0.009), c * 0.7, c * 1.06, m, 0.8)
     # Klee und Kräuter
     u, v = spread(rng, 26000 if lush else 12000, smooth(mid - 0.3 * big, 0.2, 1.4))
     leaves(rng, u, v, h, 0.024 + 0.018 * rng.random(len(u)), tint(rng, len(u), (0.28, 0.46, 0.17)), m, 0.05, 0.25, 0.8)
@@ -300,10 +300,10 @@ def forest(rng, m):
     n = 1000
     big, mid, fine = noise(n, 1, 8, 31), noise(n, 6, 40, 32), noise(n, 40, 300, 33)
     h = mid * 0.018 + fine * 0.004
-    moss = smooth(big + mid * 0.5, 0.3, 1.3)
-    relief(h, blend(np.broadcast_to(np.array([0.25, 0.18, 0.11]), (n, n, 3)), np.array([0.25, 0.32, 0.12]), moss) * (1 + 0.12 * fine[..., None]), m)
+    moss = smooth(big + mid * 0.6, -0.9, 1.1)
+    relief(h, blend(np.broadcast_to(np.array([0.30, 0.24, 0.14]), (n, n, 3)), np.array([0.27, 0.33, 0.14]), moss) * (1 + 0.12 * fine[..., None]), m)
     u, v = spread(rng, 60000, np.clip(0.95 - 0.7 * moss, 0.15, 1))
-    leaves(rng, u, v, h, 0.040 + 0.035 * rng.random(len(u)), np.clip(pick(rng, len(u), [(0.45, 0.29, 0.14), (0.56, 0.38, 0.18), (0.34, 0.22, 0.12), (0.62, 0.47, 0.24), (0.36, 0.36, 0.15)]) * (1 + rng.normal(0, 0.14, (len(u), 1))), 0, 1), m, 0.022, 0.45)
+    leaves(rng, u, v, h, 0.040 + 0.035 * rng.random(len(u)), np.clip(pick(rng, len(u), [(0.42, 0.31, 0.17), (0.50, 0.38, 0.20), (0.35, 0.26, 0.15), (0.54, 0.44, 0.24), (0.37, 0.38, 0.17)]) * (1 + rng.normal(0, 0.14, (len(u), 1))), 0, 1), m, 0.022, 0.45)
     # Zweige und Nadeln
     u, v = spread(rng, 26000)
     c = tint(rng, len(u), (0.42, 0.29, 0.17))
@@ -408,7 +408,7 @@ def earth(rng, m):
     big, mid, fine = noise(n, 1, 8, 81), noise(n, 6, 50, 82), noise(n, 50, 600, 83, 1.0)
     dents = noise(n, 26, 70, 84, 0.4)
     h = 0.010 * mid + 0.0016 * fine - 0.006 * smooth(dents, 1.0, 2.2)
-    c = blend(np.broadcast_to(np.array([0.55, 0.42, 0.27]), (n, n, 3)), np.array([0.74, 0.60, 0.42]), smooth(big * 0.5 + mid * 0.7, -1.3, 1.3))
+    c = blend(np.broadcast_to(np.array([0.61, 0.49, 0.33]), (n, n, 3)), np.array([0.70, 0.58, 0.41]), smooth(big * 0.5 + mid * 0.7, -1.6, 1.6))
     c = blend(c, np.array([0.44, 0.32, 0.20]), smooth(dents, 1.0, 2.2) * 0.4)
     relief(h, c * (1 + 0.06 * fine[..., None]), m)
     u, v = spread(rng, 26000, np.clip(0.45 - 0.35 * mid, 0.05, 1))
@@ -426,22 +426,22 @@ def earth(rng, m):
 def paving(rng, m):
     """Vieleckpflaster einer römischen Straße, abgefahren und mit Erde in den Fugen."""
     n = 1700
-    count = 33
+    count = 50
     e, ids = cells(n, count, 91, 0.40, 2)
     mid, fine = noise(n, 5, 40, 92), noise(n, 60, 700, 93, 1.0)
     chip = noise(n, 60, 200, 94, 0.6)
     r = np.random.default_rng(5).random((6, count * count))
     e = e + 0.0022 * chip
-    stone = smooth(e, 0.008, 0.050)
+    stone = smooth(e, 0.005, 0.030)
     yy, xx = np.meshgrid(np.arange(n) / n, np.arange(n) / n, indexing="ij")
     tilt = (np.sin(math.tau * (xx * 7 + r[0][ids])) * (r[1][ids] - 0.5) + np.sin(math.tau * (yy * 7 + r[2][ids])) * (r[3][ids] - 0.5)) * 0.012
-    dome = 0.012 * np.sqrt(np.clip(e / 0.12, 0, 1))
+    dome = 0.012 * np.sqrt(np.clip(e / 0.08, 0, 1))
     h = stone * (0.020 + 0.010 * r[4][ids] + dome + tilt + 0.0022 * fine) + (1 - stone) * (0.012 + 0.004 * fine) + 0.008 * mid
-    pal = np.array([(0.69, 0.57, 0.42), (0.65, 0.53, 0.38), (0.72, 0.61, 0.46), (0.66, 0.52, 0.37), (0.62, 0.52, 0.40)])
+    pal = np.array([(0.69, 0.60, 0.47), (0.64, 0.55, 0.43), (0.73, 0.64, 0.51), (0.67, 0.56, 0.42), (0.61, 0.54, 0.45)])
     c = pal[(r[5] * 4.999).astype(int)][ids] * (0.93 + 0.14 * r[1][ids])[..., None]
     c = c * (1 + 0.07 * fine + 0.05 * chip)[..., None]
-    c = blend(c, np.array([0.80, 0.70, 0.55]), smooth(e, 0.05, 0.16) * 0.22)
-    dirt = np.array([0.49, 0.36, 0.23]) * (1 + 0.08 * fine[..., None])
+    c = blend(c, np.array([0.80, 0.70, 0.55]), smooth(e, 0.03, 0.10) * 0.22)
+    dirt = np.array([0.53, 0.42, 0.29]) * (1 + 0.08 * fine[..., None])
     c = blend(dirt, c, stone)
     c = blend(c, np.array([0.60, 0.46, 0.31]), smooth(mid, 0.6, 2.2) * 0.45)
     relief(h, c, m)
@@ -456,9 +456,9 @@ def paving(rng, m):
 
 # Name -> (Funktion, mittlere Farbe im Spiel, Alpha ist Zufallswert statt Höhe)
 LAYERS = {
-    "grass": (grass, (0.427, 0.435, 0.212), False), "meadow": (meadow, (0.372, 0.440, 0.176), False), "forest": (forest, (0.300, 0.290, 0.150), False),
-    "rock": (rock, (0.520, 0.480, 0.410), False), "sand": (sand, (0.800, 0.700, 0.500), False), "dry": (dry, (0.620, 0.500, 0.320), False),
-    "bed": (bed, (0.500, 0.450, 0.330), False), "earth": (earth, (0.630, 0.490, 0.330), False), "paving": (paving, (0.660, 0.530, 0.390), True),
+    "grass": (grass, (0.440, 0.468, 0.222), False), "meadow": (meadow, (0.392, 0.468, 0.200), False), "forest": (forest, (0.315, 0.325, 0.165), False),
+    "rock": (rock, (0.570, 0.530, 0.460), False), "sand": (sand, (0.800, 0.700, 0.500), False), "dry": (dry, (0.620, 0.500, 0.320), False),
+    "bed": (bed, (0.580, 0.530, 0.400), False), "earth": (earth, (0.640, 0.525, 0.375), False), "paving": (paving, (0.665, 0.570, 0.445), True),
 }
 
 

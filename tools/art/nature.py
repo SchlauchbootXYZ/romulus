@@ -2,6 +2,7 @@
 import math
 import random
 import zlib
+import bmesh
 import lib
 import numpy as np
 from buildings import limb
@@ -20,34 +21,48 @@ def branches(rng, x, y, z0, z1, r, reach, M, count=5):
 
 
 def canopy(rng, cx, cy, cz, w, h, M, count=10, mats=("foliage", "foliage_dark"), blob_r=(0.12, 0.2)):
-    """Baumkrone aus Laubbüscheln, zwischen denen Lücken und Äste sichtbar bleiben."""
-    lib.blob(cx, cy, cz, w * 0.6, M[mats[-1]], rz=h * 0.6, disp=0.3, subdiv=2)
+    """Geschlossene Baumkrone: Laubbüschel auf einer unregelmäßigen Halbkugel, unten schattig, oben hell."""
+    sx, sy = rng.uniform(0.9, 1.1), rng.uniform(0.9, 1.1)
+    lib.blob(cx, cy, cz, w * 0.66, M[mats[-1]], rz=h * 0.62, disp=0.3, subdiv=2)
     for i in range(count):
-        a = i * 2.4 + rng.uniform(-0.3, 0.3)
-        d = math.sqrt((i + 0.6) / count) * w * 0.82
-        z = cz + (1 - (d / w) ** 2) * h * rng.uniform(0.35, 0.95) - h * 0.25
+        t = (i + 0.5) / count
+        el = math.asin(1 - 1.35 * t)
+        a = i * 2.4 + rng.uniform(-0.35, 0.35)
+        q = rng.uniform(0.62, 0.86)
         r = rng.uniform(*blob_r)
-        lib.blob(cx + math.cos(a) * d, cy + math.sin(a) * d, z, r, M[mats[i % len(mats)]], rz=r * rng.uniform(0.68, 0.85),
-                 disp=0.3, subdiv=2, seed=i)
+        lib.blob(cx + math.cos(a) * math.cos(el) * w * q * sx, cy + math.sin(a) * math.cos(el) * w * q * sy, cz + math.sin(el) * h * q,
+                 r, M[mats[i % len(mats)]], rz=r * rng.uniform(0.62, 0.8), disp=0.3, subdiv=2, seed=i)
+
+
+def undergrowth(rng, M, count=3, far=0.42, s=1.0):
+    """Sträucher, Farn und hohes Gras zwischen den Stämmen."""
+    for i in range(count):
+        a = rng.uniform(0, math.tau)
+        d = rng.uniform(0.24, far)
+        x, y, r = 0.5 + math.cos(a) * d, 0.5 + math.sin(a) * d, rng.uniform(0.06, 0.115) * s
+        lib.blob(x, y, r * 0.55, r, M[rng.choice(["foliage", "foliage_light", "foliage_dark"])], rz=r * 0.75, disp=0.3, subdiv=2, seed=i)
+        tufts(rng, x, y, 0.13, M, 26, 0.09)
 
 
 def umbrella_pine(rng, M, x=None, y=None, s=1.0):
     x = 0.5 + rng.uniform(-0.08, 0.08) if x is None else x
     y = 0.5 + rng.uniform(-0.08, 0.08) if y is None else y
-    h = rng.uniform(1.05, 1.35) * s
+    h = rng.uniform(0.95, 1.30) * s
     lean = (rng.uniform(-0.12, 0.12) * s, rng.uniform(-0.12, 0.12) * s)
-    limb((x, y, 0), (x + lean[0] * 0.4, y + lean[1] * 0.4, h * 0.55), 0.052 * s, M["bark"], 0.042 * s)
-    limb((x + lean[0] * 0.4, y + lean[1] * 0.4, h * 0.54), (x + lean[0], y + lean[1], h), 0.042 * s, M["bark"], 0.028 * s)
+    limb((x, y, 0), (x + lean[0] * 0.4, y + lean[1] * 0.4, h * 0.55), 0.048 * s, M["bark"], 0.038 * s)
+    limb((x + lean[0] * 0.4, y + lean[1] * 0.4, h * 0.54), (x + lean[0], y + lean[1], h), 0.038 * s, M["bark"], 0.024 * s)
     tx, ty = x + lean[0], y + lean[1]
-    w = rng.uniform(0.44, 0.54) * s
-    branches(rng, tx, ty, h * 0.86, h + 0.02, 0.022 * s, w * 0.62, M, 7)
-    lib.blob(tx, ty, h + 0.06 * s, w * 0.62, M["foliage_dark"], rz=0.075 * s, disp=0.2, subdiv=2)
-    for i in range(15):
-        a = i * 2.4 + rng.uniform(-0.3, 0.3)
-        d = math.sqrt((i + 0.4) / 15) * w * 0.86
-        r = rng.uniform(0.10, 0.15) * s
-        lib.blob(tx + math.cos(a) * d, ty + math.sin(a) * d, h + (0.13 - 0.10 * (d / w) ** 2) * s + rng.uniform(-0.01, 0.02), r,
-                 M["foliage"] if i % 3 == 0 else M["foliage_dark"], rz=r * 0.5, disp=0.3, subdiv=2, seed=i)
+    w = rng.uniform(0.46, 0.60) * s
+    branches(rng, tx, ty, h * 0.76, h + 0.04 * s, 0.020 * s, w * 0.72, M, 9)
+    # flacher Schirm aus vielen kleinen Nadelpolstern in zwei Lagen
+    lib.blob(tx, ty, h + 0.09 * s, w * 0.72, M["foliage_dark"], rz=0.085 * s, disp=0.25, subdiv=2)
+    n = 34
+    for i in range(n):
+        a = i * 2.4 + rng.uniform(-0.35, 0.35)
+        d = math.sqrt((i + 0.3) / n) * w * rng.uniform(0.86, 1.0)
+        r = rng.uniform(0.075, 0.115) * s
+        lib.blob(tx + math.cos(a) * d, ty + math.sin(a) * d, h + (0.20 - 0.17 * (d / w) ** 2) * s + rng.uniform(-0.02, 0.03) * s, r,
+                 M[("foliage", "foliage_dark", "foliage", "foliage_light", "foliage_dark")[i % 5]], rz=r * 0.62, disp=0.3, subdiv=2, seed=i)
     tufts(rng, x, y, 0.13 * s, M)
 
 
@@ -75,11 +90,11 @@ def oak(rng, M, x=None, y=None, s=1.0, mats=None):
     x = 0.5 + rng.uniform(-0.06, 0.06) if x is None else x
     y = 0.5 + rng.uniform(-0.06, 0.06) if y is None else y
     mats = rng.choice([("foliage", "foliage_light", "foliage"), ("foliage", "foliage", "foliage_dark")]) if mats is None else mats
-    h = rng.uniform(0.28, 0.38) * s
+    h = rng.uniform(0.22, 0.32) * s
     limb((x, y, 0), (x, y, 0.08 * s), 0.10 * s, M["bark"], 0.07 * s)
     limb((x, y, 0.05 * s), (x + rng.uniform(-0.03, 0.03), y + rng.uniform(-0.03, 0.03), h + 0.2 * s), 0.07 * s, M["bark"], 0.045 * s)
     branches(rng, x, y, h, h + 0.32 * s, 0.032 * s, 0.24 * s, M, 6)
-    canopy(rng, x, y, h + 0.40 * s, 0.42 * s, 0.34 * s, M, count=17, mats=mats, blob_r=(0.11 * s, 0.17 * s))
+    canopy(rng, x, y, h + 0.40 * s, rng.uniform(0.47, 0.56) * s, rng.uniform(0.36, 0.46) * s, M, count=44, mats=mats, blob_r=(0.085 * s, 0.135 * s))
     tufts(rng, x, y, 0.16 * s, M)
 
 
@@ -93,7 +108,7 @@ def olive_tree(rng, M, x=None, y=None, s=1.0):
     for side in (-1, 1):
         ex, ey = kx + math.cos(a + side) * 0.13 * s, ky + math.sin(a + side) * 0.13 * s
         limb((kx, ky, 0.15 * s), (ex, ey, 0.38 * s), 0.04 * s, M["bark"], 0.022 * s)
-        canopy(rng, ex, ey, 0.46 * s, 0.22 * s, 0.17 * s, M, count=7, mats=("foliage_olive",), blob_r=(0.08 * s, 0.12 * s))
+        canopy(rng, ex, ey, 0.46 * s, 0.26 * s, 0.21 * s, M, count=17, mats=("foliage_olive",), blob_r=(0.06 * s, 0.095 * s))
     tufts(rng, x, y, 0.13 * s, M, 40)
 
 
@@ -170,20 +185,51 @@ def bush(rng, M, x=0.5, y=0.5, s=1.0, petal=None):
             lib.scatter_leaves(bx, by, r * 0.68, r, r, r * 0.8, 0.020, M[petal], 0.9, 0.16, seed=i * 13)
 
 
-def rocks(rng, M, kind):
+def boulder(rng, cx, cy, cz, r, material, rz=None, planes=15, seed=0, sharp=1.0):
+    """Kantiger Fels: Kugel, von zufälligen Ebenen beschnitten; dazu feine Brüche und Schichtung."""
+    rz = r if rz is None else rz
+    g = np.random.default_rng(rng.randrange(1 << 30) + seed)
+    n = g.normal(size=(planes, 3)) * (1, 1, 0.8)
+    n /= np.linalg.norm(n, axis=1, keepdims=True)
+    d = g.uniform(0.62, 0.98, planes)
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=5, radius=1.0)
+    v = np.array([p.co[:] for p in bm.verts])
+    f = [[p.index for p in q.verts] for q in bm.faces]
+    bm.free()
+    cut = v @ n.T
+    rad = np.where(cut > 0.05, d / np.maximum(cut, 0.05), 9.0).min(axis=1)
+    rad = np.minimum(rad, 1.05)
+    # weiche Buckel, Schichtfugen und Splitter
+    ph = g.random(6) * 6.28
+    wob = np.sin(v[:, 0] * 5 + ph[0]) * np.sin(v[:, 1] * 6 + ph[1]) * np.sin(v[:, 2] * 5 + ph[2])
+    layer = np.abs(np.sin((v[:, 2] * rz + v[:, 0] * 0.22 * r) * 26 / max(rz, 0.12) * 0.3 + ph[3] + wob * 0.6))
+    rad = rad * (1 + 0.045 * wob - 0.055 * sharp * (layer < 0.16) + 0.008 * g.normal(size=len(v)))
+    p = v * rad[:, None] * (r, r, rz) + (cx, cy, cz)
+    p[:, 2] = np.maximum(p[:, 2], -0.03)
+    lib.mesh("boulder", [tuple(q) for q in p], f, material, smooth=False)
+
+
+def rocks(rng, M, kind, big):
+    """Felsgruppe auf einem Feld. big: hohe Klippe für das Innere eines Felsgebiets, sonst Blöcke und Geröll am Rand."""
     mat = {"rock": M["rock"], "ore": M["rock_ore"], "marble": M["rock_marble"]}[kind]
-    # Großer Hauptfels und kleinere Brocken, die das Feld weitgehend ausfüllen
-    lib.blob(0.5 + rng.uniform(-0.06, 0.06), 0.5 + rng.uniform(-0.06, 0.06), 0.12, rng.uniform(0.34, 0.42), mat,
-             rz=rng.uniform(0.32, 0.5), disp=0.8, subdiv=3, tex_scale=0.25)
-    for i in range(rng.randint(3, 5)):
-        a = rng.uniform(0, math.tau)
-        d = rng.uniform(0.25, 0.36)
-        r = rng.uniform(0.1, 0.18)
-        lib.blob(0.5 + math.cos(a) * d, 0.5 + math.sin(a) * d, r * 0.3, r, mat, rz=r * rng.uniform(0.6, 1.0),
-                 disp=0.8, subdiv=2, tex_scale=0.25)
-    if kind == "ore":
-        for i in range(4):
-            lib.blob(0.5 + rng.uniform(-0.35, 0.35), 0.5 + rng.uniform(-0.35, 0.35), 0.02, 0.05, M["rock_ore"], disp=0.5, subdiv=1)
+    if big:
+        for i in range(rng.randint(2, 3)):
+            boulder(rng, 0.5 + rng.uniform(-0.22, 0.22), 0.5 + rng.uniform(-0.22, 0.22), 0.10, rng.uniform(0.38, 0.55), mat, rng.uniform(0.38, 0.85), seed=i)
+        extra = 6
+    else:
+        boulder(rng, 0.5 + rng.uniform(-0.15, 0.15), 0.5 + rng.uniform(-0.15, 0.15), 0.05, rng.uniform(0.24, 0.36), mat, rng.uniform(0.20, 0.36))
+        extra = 9
+    for i in range(extra):
+        a, d = rng.uniform(0, math.tau), rng.uniform(0.28, 0.52)
+        r = rng.uniform(0.04, 0.13)
+        boulder(rng, 0.5 + math.cos(a) * d, 0.5 + math.sin(a) * d, r * 0.25, r, mat, r * rng.uniform(0.6, 0.95), 11, i, 0.4)
+    for i in range(5 if big else 7):
+        a, d = rng.uniform(0, math.tau), rng.uniform(0.30, 0.50)
+        x, y = 0.5 + math.cos(a) * d, 0.5 + math.sin(a) * d
+        tufts(rng, x, y, 0.06, M, 24, 0.08)
+        if i < 2 and kind != "ore":
+            lib.blob(x, y, 0.03, 0.06, M["foliage_olive"], rz=0.045, disp=0.3, subdiv=2, seed=i)
 
 
 def ruin(rng, M):
@@ -229,6 +275,24 @@ def prop(kind, rng, M):
             r = rng.uniform(0.02, 0.055)
             lib.blob(rng.uniform(-0.13, 0.13), rng.uniform(-0.12, 0.12), r * 0.3, r, M["rock"], rz=r * 0.7, disp=0.5, subdiv=2, seed=i)
         lib.stalks(-0.12, -0.12, 0.12, 0.12, 40, 0.06, g, rng, width=0.011)
+    elif kind == "reed":
+        # Schilf im flachen Wasser, dazwischen Rohrkolben
+        for i in range(rng.randint(3, 5)):
+            x, y = rng.uniform(-0.20, 0.20), rng.uniform(-0.20, 0.20)
+            lib.stalks(x - 0.06, y - 0.06, x + 0.06, y + 0.06, 46, rng.uniform(0.18, 0.32), M["leaf_grass"], rng, width=0.013)
+            for _ in range(3):
+                a, b, h = x + rng.uniform(-0.05, 0.05), y + rng.uniform(-0.05, 0.05), rng.uniform(0.24, 0.34)
+                limb((a, b, 0), (a, b, h), 0.004, M["leaf_grass"], 0.003)
+                limb((a, b, h - 0.05), (a, b, h), 0.010, M["wood_dark"], 0.009)
+    elif kind == "shore":
+        # vom Wasser rund geschliffene Steine
+        for i in range(8):
+            r = rng.uniform(0.025, 0.085)
+            boulder(rng, rng.uniform(-0.24, 0.24), rng.uniform(-0.18, 0.18), r * 0.2, r, M["rock"], r * 0.62, 9, i, 0.0)
+    elif kind == "dune":
+        for i in range(4):
+            x, y = rng.uniform(-0.2, 0.2), rng.uniform(-0.2, 0.2)
+            lib.stalks(x - 0.04, y - 0.04, x + 0.04, y + 0.04, 40, rng.uniform(0.09, 0.16), M["leaf_foliage_olive"], rng, width=0.009)
     elif kind == "barrels":
         for (x, y) in [(-0.05, -0.04), (0.07, 0.02)]:
             lib.cylinder(x, y, 0, 0.14, 0.052, M["wood"], seg=16)
@@ -250,7 +314,7 @@ def prop(kind, rng, M):
         sack(0.04, -0.09, M)
 
 
-PROPS = {"tuft": 3, "flowers": 2, "bush": 3, "stones": 2, "barrels": 1, "amphorae": 1, "woodpile": 1, "crates": 1}
+PROPS = {"tuft": 3, "flowers": 2, "bush": 3, "stones": 2, "reed": 3, "shore": 3, "dune": 2, "barrels": 1, "amphorae": 1, "woodpile": 1, "crates": 1}
 
 
 def render_all(out_dir, manifest, only=None):
@@ -258,23 +322,25 @@ def render_all(out_dir, manifest, only=None):
     lib.set_variant(0)
     M = lib.M()
     for style, funcs in TREES.items():
-        for i, fn in enumerate(funcs):
+        for i in range(2 * len(funcs)):  # zwei Wuchsformen je Baumart
             key = "tree_%s_%d" % (style, i + 1)
             if only and not key.startswith(only):
                 continue
             lib.clear()
-            fn(random.Random(zlib.crc32(key.encode())), M)
-            anchor, size = lib.render(out_dir + key + ".png", (1, 1))
-            manifest.add(key, key + ".png", anchor, size, [1, 1])
+            rng = random.Random(zlib.crc32(key.encode()))
+            funcs[i % len(funcs)](rng, M)
+            undergrowth(rng, M, rng.randint(1, 3) if style != "palm" else rng.randint(0, 2))
+            anchor, size = lib.render(out_dir + key + ".webp", (1, 1), shade=0.48)
+            manifest.add(key, key + ".webp", anchor, size, [1, 1])
     for kind in ["rock", "ore", "marble"]:
-        for i in range(4):
+        for i in range(10):  # 1-4 Rand, 5-10 Klippen
             key = "rock_%s_%d" % (kind, i + 1)
             if only and not key.startswith(only):
                 continue
             lib.clear()
-            rocks(random.Random(100 + i * 7 + len(kind)), M, kind)
-            anchor, size = lib.render(out_dir + key + ".png", (1, 1))
-            manifest.add(key, key + ".png", anchor, size, [1, 1])
+            rocks(random.Random(100 + i * 7 + len(kind)), M, kind, i >= 4)
+            anchor, size = lib.render(out_dir + key + ".webp", (1, 1), shade=0.5)
+            manifest.add(key, key + ".webp", anchor, size, [1, 1])
     for i in range(2):
         key = "ruin_%d" % (i + 1)
         if only and not key.startswith(only):

@@ -9,10 +9,12 @@ uniform sampler2DArray ground : filter_linear_mipmap, repeat_enable;
 uniform int view_turn = 0;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 // Weich interpolierte Gewichtsfelder (4-fache Auflösung):
-// mask_a: R Wasser, G tiefes Wasser, B Sand, A Wald
+// mask_a: R Wasser, G Wassertiefe nach Uferabstand, B Sand, A Wald
+// mask_c: offenes Wasser (Meer, See) im Gegensatz zu Flüssen
 // mask_b: R Fels (alle), G trockene Erde, B Fruchtbarkeit, A Felsfärbung (0.5 neutral, <0.5 Erz, >0.5 Marmor)
 uniform sampler2D mask_a : filter_linear, repeat_disable;
 uniform sampler2D mask_b : filter_linear, repeat_disable;
+uniform sampler2D mask_c : filter_linear, repeat_disable;
 uniform float map_size = 128.0;
 uniform bool show_grid = false;
 uniform int overlay_mode = 0;
@@ -154,9 +156,21 @@ vec3 plaza_slabs(vec2 p, float border, float medal, float weather) {
 	return col;
 }
 
-float box_sd(vec2 p, vec2 center, vec2 half_size) {
-	vec2 d = abs(p - center) - half_size;
-	return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
+// Richtung in Blickkoordinaten -> Kartenkoordinaten
+vec2 view_dir(vec2 d) {
+	return view_turn == 1 ? vec2(-d.y, d.x) : (view_turn == 2 ? -d : (view_turn == 3 ? vec2(d.y, -d.x) : d));
+}
+
+// Sanfte Hügel, nur für die Schattierung
+float hills(vec2 p) {
+	return textureLod(noise_tex, p * 0.0075, 3.6).b + 0.22 * textureLod(noise_tex, p * 0.026, 3.4).g;
+}
+
+// Wellenhöhe aus drei wandernden Rauschfeldern
+float waves(vec2 p, float tm) {
+	float w = texture(noise_tex, p * 0.085 + tm * vec2(0.0065, 0.0040)).g;
+	w += 0.55 * texture(noise_tex, p * 0.19 + tm * vec2(-0.0085, 0.0070)).b;
+	return w + 0.22 * texture(noise_tex, p * 0.52 + tm * vec2(0.014, -0.012)).r;
 }
 
 vec3 overlay_ramp(float v) {
@@ -203,7 +217,8 @@ void fragment() {
 		vec4 md = soil_at(L_MEADOW, uv, dx, dy, vary);
 		g = mix(g, md, over(fert, md.a));
 	}
-	vec3 col = g.rgb;
+	// etwas beruhigt, damit Gebäude und Wege sich klar abheben
+	vec3 col = mix(mix(vec3(0.440, 0.468, 0.222), vec3(0.392, 0.468, 0.200), fert), g.rgb, 0.80);
 
 	// trockene Erde (fruchtbare Stellen bleiben grünlich)
 	float dry_w = mb.g + n1 * 0.5;
@@ -233,40 +248,62 @@ void fragment() {
 		col = mix(col, rock, over(rock_w, t.a));
 	}
 
-	// Großflächige Helligkeitsvariation
-	col *= 0.9 + 0.2 * nz.a;
+	// Unter Bäumen liegt Schatten, auch schon am Waldrand
+	col *= 1.0 - 0.20 * smoothstep(0.15, 0.9, ma.a);
+
+	// Großflächig wechseln saftige und sonnengebleichte Stellen
+	float bleach = textureLod(noise_tex, p * 0.016 + 0.37, 3.0).a;
+	col *= mix(vec3(0.95, 0.98, 0.95), vec3(1.07, 1.03, 0.95), smoothstep(0.30, 0.70, bleach));
+
+	// Hügel: der Sonne zugewandte Hänge hell, abgewandte dunkler (die Sonne steht links)
+	vec2 sun = view_dir(vec2(-1.0, 0.0));
+	float slope = hills(p) - hills(p + sun * 2.4);
+	col *= 1.0 + clamp(slope * 1.3, -0.13, 0.13);
 
 	// Wasser
-	float ww = ma.r + n1 * 0.32 + n2 * 0.12;
-	if (ww > 0.2) {
-		float deep = smoothstep(0.25, 0.85, ma.g + n3 * 0.3);
+	float ww = ma.r + (n1 * 0.13 + n2 * 0.07) * smoothstep(0.1, 0.4, ma.r);
+	if (ww > 0.12) {
 		float tm = TIME * water_time_scale;
-		// Zwei wandernde Wellenfelder; aus ihrem Gefälle zur Sonne hin entstehen Licht und Schatten
-		vec2 wuv1 = p * 0.23 + vec2(tm * 0.016, tm * 0.009);
-		vec2 wuv2 = p * 0.41 - vec2(tm * 0.013, -tm * 0.015);
-		vec2 sun_step = vec2(-0.006, 0.008);
-		float w1 = texture(noise_tex, wuv1).g;
-		float w2 = texture(noise_tex, wuv2).b;
-		float lit = (w1 - texture(noise_tex, wuv1 + sun_step).g) + (w2 - texture(noise_tex, wuv2 + sun_step).b);
-		float ripple = texture(noise_tex, p * 1.35 + vec2(-tm * 0.05, tm * 0.03)).r - 0.5;
-		vec3 shallow_col = vec3(0.24, 0.50, 0.50);
-		vec3 deep_col = vec3(0.09, 0.26, 0.37);
-		vec3 wc = mix(shallow_col, deep_col, deep);
-		// Kies und Schlick schimmern im flachen Wasser durch, von den Wellen leicht verzerrt
-		vec3 bed = textureGrad(ground, vec3(uv + vec2(w1 - 0.5, w2 - 0.5) * 0.02, L_BED), dx, dy).rgb;
-		wc = mix(bed * vec3(0.62, 0.88, 0.84), wc, clamp(0.25 + 0.55 * smoothstep(0.5, 1.0, ma.r) + 0.4 * deep, 0.0, 1.0));
-		wc *= 0.94 + 0.16 * (w1 * 0.6 + w2 * 0.4);
-		wc *= 1.0 + clamp(lit * 1.5 + ripple * 0.14, -0.22, 0.30);
-		float sparkle = smoothstep(0.10, 0.20, lit + ripple * 0.10);
-		wc += vec3(0.30, 0.31, 0.27) * sparkle * 0.55;
-		float shore = smoothstep(0.47, 0.53, ww);
-		// Gischt am Ufer
-		float foam_band = smoothstep(0.47, 0.52, ww) * (1.0 - smoothstep(0.52, 0.60, ww));
-		float foam = foam_band * smoothstep(0.3, 0.65, texture(noise_tex, p * 0.6 + vec2(tm * 0.03, 0.0)).g);
-		wc = mix(wc, vec3(0.86, 0.90, 0.86), foam * 0.42);
-		// nasser Uferstreifen
-		col *= mix(1.0, 0.8, smoothstep(0.25, 0.47, ww));
-		col = mix(col, wc, shore);
+		float open = texture(mask_c, muv).r;
+		float beach = smoothstep(0.02, 0.25, ma.b);
+		// Uferstreifen aus Kies und feuchter Erde; die Böschung fällt zum Wasser hin ab
+		vec4 gravel = soil_at(L_BED, uv, dx, dy, vary);
+		col = mix(col, gravel.rgb * vec3(0.95, 0.90, 0.80), over(smoothstep(0.24, 0.46, ww) * (1.0 - beach), gravel.a) * 0.85);
+		float bank = texture(mask_a, (p + sun * 0.45) / map_size).r - ma.r;
+		col *= 1.0 + clamp(bank * 0.6, -0.14, 0.12) * smoothstep(0.12, 0.3, ww);
+		// Wellen schwappen an den Strand, der Sand dahinter bleibt nass
+		float lap = open * 0.022 * sin(tm * 0.8 + nz.b * 14.0);
+		float line = 0.5 + lap;
+		col *= mix(vec3(1.0), vec3(0.82, 0.78, 0.73), smoothstep(line - 0.20, line - 0.02, ww));
+
+		// k: Weg vom Ufer (0..1 auf den ersten ein bis zwei Feldern), d: Tiefe weiter draußen
+		float k = clamp((ww - line) / 0.46, 0.0, 1.0);
+		float d = clamp(ma.g + n3 * 0.10 * open, 0.0, 1.0);
+		float w0 = waves(p, tm);
+		float tilt = (w0 - waves(p + sun * 0.22, tm)) * 0.42;
+		// Grund, durch die Wellen verzerrt; Wasser verschluckt zuerst das Rot
+		vec2 wob = vec2(tilt, w0 - 0.9) * 0.03;
+		vec3 bed = textureGrad(ground, vec3(uv + wob, mix(L_BED, L_SAND, step(0.12, open))), dx, dy).rgb;
+		float thick = 0.10 + 0.75 * k + 3.4 * d;
+		vec3 trans = exp(-thick * vec3(2.3, 0.85, 0.80));
+		vec3 body = mix(vec3(0.20, 0.45, 0.42), vec3(0.055, 0.215, 0.315), smoothstep(0.02, 0.75, d));
+		body = mix(vec3(0.17, 0.33, 0.29), body, max(open, smoothstep(0.1, 0.3, d)));
+		// Lichtnetze am Grund
+		float net = 1.0 - abs(texture(noise_tex, p * 0.33 + tm * vec2(0.012, 0.008)).g + texture(noise_tex, p * 0.41 - tm * vec2(0.010, 0.011)).b - 1.0) * 5.0;
+		bed *= 0.92 + 0.35 * max(net, 0.0) * (1.0 - smoothstep(0.0, 0.25, d));
+		vec3 wc = bed * trans + body * (1.0 - trans);
+		// Himmel spiegelt sich auf den Wellenrücken, die Sonne blitzt auf den Kämmen
+		wc *= 1.0 + clamp(tilt * 1.6, -0.12, 0.14) * (0.35 + 0.65 * k);
+		wc = mix(wc, vec3(0.62, 0.76, 0.82), clamp(0.06 + tilt * 0.8, 0.0, 0.18) * k);
+		float glint = smoothstep(0.17, 0.27, tilt + 0.30 * (texture(noise_tex, p * 1.7 + tm * vec2(0.04, -0.03)).r - 0.5));
+		wc += vec3(0.34, 0.32, 0.25) * glint * k;
+		// Brandung: Schaumlinien laufen auf den Strand zu und lösen sich in Flecken auf
+		float lace = texture(noise_tex, p * 0.85 + vec2(tm * 0.02, 0.0)).g;
+		float roll = fract(k * 1.5 + tm * 0.055 + nz.g * 0.9);
+		float crest = smoothstep(0.13, 0.0, roll) * smoothstep(1.0, 0.45, k) * smoothstep(0.40, 0.62, lace) * open;
+		float rim = smoothstep(0.10, 0.0, k) * smoothstep(0.34, 0.58, lace) * (0.30 + 0.60 * open);
+		wc = mix(wc, vec3(0.93, 0.95, 0.91), clamp(crest * 0.75 + rim, 0.0, 0.85));
+		col = mix(col, wc, smoothstep(line - 0.012, line + 0.020, ww));
 	}
 
 	// Straßen und Plätze im aktuellen Feld
@@ -384,26 +421,6 @@ void fragment() {
 			road *= 0.93 + 0.09 * smoothstep(0.1, 0.45, min(edge, 0.5));
 			col = mix(col, earth, smoothstep(-0.12, 0.02, body));
 			col = mix(col, road, smoothstep(0.0, 0.05, body - stones.a * 0.16));
-		} else if (flags > 0.0 && flags < 4.0) {
-			float m = 0.16;
-			float sd = box_sd(l, vec2(0.5), vec2(0.5 - m));
-			float hw = 0.5 - m;
-			if (way_e) sd = min(sd, box_sd(l, vec2(0.75, 0.5), vec2(0.25 + 0.01, hw)));
-			if (way_w) sd = min(sd, box_sd(l, vec2(0.25, 0.5), vec2(0.25 + 0.01, hw)));
-			if (way_s) sd = min(sd, box_sd(l, vec2(0.5, 0.75), vec2(hw, 0.25 + 0.01)));
-			if (way_n) sd = min(sd, box_sd(l, vec2(0.5, 0.25), vec2(hw, 0.25 + 0.01)));
-			// Holzbrücke: Bohlen quer zur Laufrichtung
-			bool along_x = way_e || way_w;
-			float coord = along_x ? l.x : l.y;
-			float plank = fract(coord * 7.0);
-			vec3 wood = mix(vec3(0.42, 0.30, 0.19), vec3(0.55, 0.40, 0.25), hash12(vec2(floor(coord * 7.0), float(cell.x + cell.y * 131))));
-			wood *= 0.78 + 0.44 * texture(noise_tex, (along_x ? p.xy : p.yx) * vec2(3.1, 0.35)).r;
-			wood *= mix(0.55, 1.0, smoothstep(0.0, 0.12, min(plank, 1.0 - plank)));
-			float rail = smoothstep(-0.05, -0.015, sd);
-			wood = mix(wood, vec3(0.30, 0.21, 0.13), rail);
-			float shadow = smoothstep(0.08, 0.0, sd) * 0.45;
-			col *= 1.0 - shadow;
-			col = mix(col, wood, smoothstep(0.004, -0.004, sd));
 		}
 	}
 
@@ -443,8 +460,10 @@ void fragment() {
 
 	// Kartenrand
 	float edge_d = min(min(p.x, p.y), min(map_size - p.x, map_size - p.y));
-	col *= mix(0.75, 1.0, smoothstep(0.0, 2.5, edge_d));
-	col = mix(col, border_color.rgb, smoothstep(0.0, -1.5, edge_d));
+	// das Land läuft hinter der Grenze weiter und versinkt langsam im Dunst; ein feiner Strich zeigt die Grenze
+	col *= mix(0.62, 1.0, smoothstep(-1.2, 0.0, edge_d));
+	col = mix(col, vec3(0.93, 0.80, 0.52), 0.18 * smoothstep(0.07, 0.03, abs(edge_d)));
+	col = mix(col, border_color.rgb, smoothstep(-1.0, -22.0, edge_d + 3.0 * n3));
 
 	COLOR = vec4(col, 1.0);
 }
