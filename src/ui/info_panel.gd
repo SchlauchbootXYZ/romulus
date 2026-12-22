@@ -58,16 +58,25 @@ func _rebuild() -> void:
 	var city := hud.city
 	# Kopf
 	var head := UITheme.hbox(10)
-	head.add_child(UITheme.thumb(b.sprite_key(), Vector2(72, 60)))
+	head.add_child(UITheme.thumb(b.sprite_key(), Vector2(88, 72)))
 	var tv := UITheme.vbox(0)
 	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tv.add_child(UITheme.label(b.name(), "Title", 20))
 	tv.add_child(UITheme.label(_subtitle(b), "Small"))
 	head.add_child(tv)
-	var x := UITheme.button("✕", close, "FlatButton")
+	if Building.turns(b.type) > 1:
+		var turn := UITheme.icon_button("rotate", "Gebäude drehen (E oder Q)", func():
+			hud.view.rotate_tool(1)
+			_rebuild())
+		turn.custom_minimum_size = Vector2(34, 34)
+		turn.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		head.add_child(turn)
+	var x := UITheme.icon_button("close", "Schließen (Esc)", close)
+	x.custom_minimum_size = Vector2(34, 34)
 	x.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	head.add_child(x)
 	_body.add_child(head)
+	_body.add_child(UITheme.meander(true, 10))
 	var desc: String = b.def.get("desc", "")
 	if b.kind == "ruin":
 		desc = "Überreste von „%s“. Räume die Ruine mit dem Abriss-Werkzeug." % Defs.building(b.ruin_of).get("name", "Gebäude") if b.ruin_of != "" else "Überreste eines Gebäudes."
@@ -154,7 +163,7 @@ func _bar(caption: String, value: float, color: Color) -> void:
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var fill := StyleBoxFlat.new()
 	fill.bg_color = color
-	fill.set_corner_radius_all(2)
+	fill.set_corner_radius_all(5)
 	p.add_theme_stylebox_override("fill", fill)
 	h.add_child(p)
 	_body.add_child(h)

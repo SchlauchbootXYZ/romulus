@@ -25,7 +25,7 @@ func setup(h: Hud) -> void:
 	_proj = JSON.parse_string(FileAccess.get_file_as_string("res://assets/ui/world_map.json"))
 	_tex = load("res://assets/ui/world_map.jpg")
 	var bg := ColorRect.new()
-	bg.color = Color(0.06, 0.045, 0.035)
+	bg.color = Color(0.20, 0.12, 0.08)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	_canvas = Control.new()
@@ -36,11 +36,13 @@ func setup(h: Hud) -> void:
 	add_child(_canvas)
 	# Kopf
 	var head := PanelContainer.new()
+	head.theme = UITheme.get_dark_theme()
 	head.theme_type_variation = "Bar"
 	head.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	add_child(head)
 	var hh := UITheme.hbox(16)
 	head.add_child(hh)
+	hh.add_child(UITheme.symbol("world", 30, UITheme.GOLD_LIGHT))
 	hh.add_child(UITheme.label("Mare Nostrum", "Title", 26))
 	hh.add_child(UITheme.label("Handelsrouten der Provinz %s" % Defs.maps[city.map_id].region, "Small"))
 	hh.add_child(UITheme.spacer())
@@ -51,8 +53,8 @@ func setup(h: Hud) -> void:
 	# Stadtinfo
 	_panel = PanelContainer.new()
 	_panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
-	_panel.offset_left = -400
-	_panel.offset_top = 70
+	_panel.offset_left = -430
+	_panel.offset_top = 78
 	_panel.offset_right = -14
 	_panel.offset_bottom = -14
 	add_child(_panel)
@@ -85,7 +87,7 @@ func _process(delta: float) -> void:
 
 # ---------------------------------------------------------------- Projektion
 func _map_rect() -> Rect2:
-	var area := Rect2(Vector2(14, 64), _canvas.size - Vector2(14 + 414, 64 + 14))
+	var area := Rect2(Vector2(14, 78), _canvas.size - Vector2(14 + 444, 78 + 14))
 	var w: float = _proj.width
 	var h: float = _proj.height
 	var s := minf(area.size.x / w, area.size.y / h)
@@ -107,6 +109,9 @@ func _home() -> Vector2:
 # ---------------------------------------------------------------- Zeichnen
 func _draw_map() -> void:
 	var r := _map_rect()
+	_canvas.draw_rect(r.grow(9), UITheme.BRONZE)
+	_canvas.draw_rect(r.grow(7), UITheme.GOLD)
+	_canvas.draw_rect(r.grow(3), UITheme.RED)
 	_canvas.draw_texture_rect(_tex, r, false)
 	var home := _home()
 	var font := UITheme.title_font

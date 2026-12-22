@@ -13,6 +13,7 @@ const BAD_COLOR := Color(1.0, 0.25, 0.2, 0.45)
 const SEL_COLOR := Color(1.0, 0.85, 0.35, 0.9)
 
 var city: City
+var turn := -1                    ## Ausrichtung beim Bauen: 0..3, -1 = zur Straße hin
 var terrain: TerrainLayer
 var marker: Node2D
 var objects: ObjectLayer
@@ -36,6 +37,10 @@ func setup(c: City) -> void:
 	terrain = TerrainLayer.new()
 	add_child(terrain)
 	terrain.setup(c.map)
+	for b: Building in c.buildings.values():
+		terrain.set_lot(b.rect(), _lot_kind(b))
+	c.building_added.connect(func(b: Building): terrain.set_lot(b.rect(), _lot_kind(b)))
+	c.building_removed.connect(func(b: Building): terrain.set_lot(b.rect(), 0))
 	marker = Node2D.new()
 	marker.draw.connect(_draw_marker)
 	add_child(marker)
@@ -57,8 +62,34 @@ func setup(c: City) -> void:
 	terrain.set_grid(Settings.show_grid)
 
 
+static func _lot_kind(b: Building) -> int:
+	return 5 if b.def.get("category", "") == "parks" else 4
+
+
 # ================================================================ Werkzeuge
+## Dreht das Gebäude am Mauszeiger oder, ohne Werkzeug, das ausgewählte.
+func rotate_tool(step: int) -> void:
+	if tool == "":
+		if selected and Building.turns(selected.type) > 1:
+			city.rotate_building(selected, step)
+			objects.set_highlight(selected.id)
+			Audio.play("click", -6.0)
+		return
+	if Building.turns(tool) <= 1:
+		return
+	turn = posmod((turn if turn >= 0 else _plan_rot()) + step, Building.turns(tool))
+	Audio.play("click", -6.0)
+	_update_preview()
+
+
+## Ausrichtung, die das Gebäude am Mauszeiger gerade hat
+func _plan_rot() -> int:
+	return int(_plan[0].get("rot", 0)) if not _plan.is_empty() else 0
+
+
 func set_tool(t: String) -> void:
+	if t != tool:
+		turn = -1
 	tool = t
 	dragging = false
 	_update_preview()
@@ -201,7 +232,7 @@ func _update_preview() -> void:
 						if ok:
 							cost += int(def.cost)
 							count += 1
-						_plan.append({"type": tool, "x": x, "y": y, "ok": ok})
+						_plan.append({"type": tool, "x": x, "y": y, "ok": ok, "rot": _ghost_rot(Vector2i(x, y))})
 						x += s
 					y += s
 				hint = "%d × %s – %d Dn" % [count, def.name, cost]
@@ -209,16 +240,25 @@ func _update_preview() -> void:
 			else:
 				var o := _building_origin(tool, hover)
 				var chk := city.can_place(tool, o.x, o.y)
-				_plan.append({"type": tool, "x": o.x, "y": o.y, "ok": chk.ok, "side": chk.get("side", "")})
+				_plan.append({"type": tool, "x": o.x, "y": o.y, "ok": chk.ok, "side": chk.get("side", ""), "rot": _ghost_rot(o)})
 				hint = "%s – %d Dn" % [def.name, int(def.cost)]
 				hint_ok = chk.ok
 				if not chk.ok:
 					hint += " · " + chk.reason
 				elif not _access_preview(tool, o):
 					hint += " · keine Straße in der Nähe"
+			if Building.turns(tool) > 1:
+				hint += " · E/Q dreht"
 	_show_ghosts()
 	marker.queue_redraw()
 	placement_hint.emit(hint, hint_ok)
+
+
+## Ausrichtung in der Vorschau: von Hand gewählt oder wie beim Bau zur Straße hin
+func _ghost_rot(o: Vector2i) -> int:
+	if turn >= 0:
+		return turn
+	return city.auto_rot(tool, o.x, o.y)
 
 
 func _access_preview(type: String, o: Vector2i) -> bool:
@@ -296,7 +336,7 @@ func _apply() -> void:
 					built += 1
 		_:
 			for e in _plan:
-				if e.ok and city.place(e.type, e.x, e.y):
+				if e.ok and city.place(e.type, e.x, e.y, false, turn):
 					built += 1
 	if built > 0:
 		Audio.play({"demolish": "demolish", "road": "road", "path": "road", "plaza": "road"}.get(tool, "build"))
@@ -359,17 +399,21 @@ func _show_ghosts() -> void:
 
 func _ghost_key(e: Dictionary) -> String:
 	var type: String = e.type
+	var rot := int(e.get("rot", 0)) if Building.turns(type) > 1 else 0
+	var suffix := "_r%d" % rot if rot > 0 else ""
 	match type:
 		"house":
-			return "house_pleb_0_0"
+			return "house_pleb_4_0" + suffix   # zeigt, wohin sich das Haus wendet
 		"villa":
-			return "house_villa_0_0"
+			return "house_villa_1_0" + suffix
 		"farm_wheat", "farm_vegetables", "farm_olives", "farm_vines":
-			return type + "_4"
+			return type + ("_4_m" if rot % 2 == 1 else "_4")
+		_ when type in Defs.VARIED_SPRITES:
+			return type + "_0"
 		"fishing_wharf", "dock":
 			var side: String = e.get("side", "")
 			return "%s_%s" % [type, side if side != "" else "px"]
-	return type
+	return type + suffix
 
 
 func _draw_marker() -> void:

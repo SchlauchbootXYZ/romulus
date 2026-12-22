@@ -10,13 +10,19 @@ const KIND_COLOR := {
 	"house_down": Color(0.95, 0.75, 0.5), "warn": Color(1.0, 0.7, 0.35), "god": Color(0.9, 0.8, 1.0),
 }
 
+const KIND_ICON := {
+	"fire": "fire", "collapse": "demolish", "wrath": "gods", "blessing": "mood", "rank": "admin", "trade": "trade",
+	"house_down": "housing", "warn": "warn", "god": "religion", "info": "advisors",
+}
+
 var hud: Hud
 var history: Array = []
 
 
 func setup(h: Hud) -> void:
 	hud = h
-	position = Vector2(12, 58)
+	theme = UITheme.get_dark_theme()
+	position = Vector2(12, 74)
 	custom_minimum_size = Vector2(520, 0)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_theme_constant_override("separation", 4)
@@ -38,9 +44,18 @@ func add(text: String, kind: String, tile: Vector2i) -> void:
 	var l := Label.new()
 	l.text = text
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size.x = 480
-	l.add_theme_color_override("font_color", KIND_COLOR.get(kind, UITheme.INK))
-	p.add_child(l)
+	l.custom_minimum_size.x = 440
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tone: Color = KIND_COLOR.get(kind, UITheme.CREAM)
+	l.add_theme_color_override("font_color", tone)
+	var box := UITheme._box(UITheme.DARK, tone.darkened(0.15), 0, 5, 12.0)
+	box.border_width_left = 4
+	p.add_theme_stylebox_override("panel", box)
+	var row := UITheme.hbox(10)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(UITheme.symbol(KIND_ICON.get(kind, "advisors"), 22, tone))
+	row.add_child(l)
+	p.add_child(row)
 	p.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			if tile.x >= 0:

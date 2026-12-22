@@ -11,6 +11,8 @@ var y: int = 0
 var size: int = 1
 var kind: String = ""
 var variant: int = 0
+var rot: int = 0                  ## Ausrichtung 0..3 (siehe Defs.FRONTS)
+var rot_fixed := false            ## vom Spieler gedreht; sonst wendet sich das Gebäude zur Straße
 var side: String = ""             ## Wasserseite bei Ufergebäuden (px, py, nx, ny)
 
 var access := Vector2i(-1, -1)    ## Straßenfeld für Walker
@@ -128,24 +130,50 @@ func food_types() -> int:
 	return n
 
 
+## Wuchsstufe eines Feldes: 0 = frisch gepflügt … 4 = reif, 5 = Ernte
+func farm_stage() -> int:
+	var s := 0
+	for limit: float in Defs.FARM_STAGES:
+		if progress >= limit:
+			s += 1
+	return s
+
+
 ## Sprite-Schlüssel für die Darstellung
 func sprite_key() -> String:
 	if kind == "ruin":
 		return "ruin_%d" % (1 + (x + y) % 2)
 	if is_house():
 		var ht := "pleb" if house_type() == "pleb" else "villa"
-		var v := variant % 2 if level > 0 else 0
-		return "house_%s_%d_%d" % [ht, level, v]
+		if level == 0:
+			return "house_%s_0_0" % ht
+		return "house_%s_%d_%d%s" % [ht, level, variant % int(Defs.HOUSE_SKINS[ht]), _turn_suffix()]
 	if kind == "farm" and type.begins_with("farm_"):
-		return "%s_%d" % [type, clampi(int(progress / 20.0), 0, 4)]
+		return "%s_%d%s" % [type, farm_stage(), "_m" if rot % 2 == 1 else ""]
+	if type in Defs.VARIED_SPRITES:
+		return "%s_%d" % [type, variant % 2]
 	if side != "":
 		return "%s_%s" % [type, side]
-	return type
+	return type + _turn_suffix()
+
+
+func _turn_suffix() -> String:
+	return "_r%d" % rot if rot > 0 else ""
+
+
+## Zahl der unterscheidbaren Ausrichtungen (1 = nicht drehbar)
+static func turns(p_type: String) -> int:
+	var d := Defs.building(p_type)
+	if p_type.begins_with("farm_"):
+		return 2
+	if d.is_empty() or p_type in Defs.VARIED_SPRITES or d.get("requires", "") == "shore" or d.kind in ["road", "path", "plaza"]:
+		return 1
+	return 4
 
 
 func to_dict() -> Dictionary:
 	return {
-		"id": id, "type": type, "x": x, "y": y, "variant": variant, "side": side,
+		"id": id, "type": type, "x": x, "y": y, "variant": variant, "side": side, "rot": rot, "rot_fixed": rot_fixed,
 		"access": [access.x, access.y], "workers": workers, "fire": fire_risk, "damage": damage,
 		"burning": burning, "progress": progress, "stock": stock, "incoming": incoming,
 		"spawn_timer": spawn_timer, "fert": fertility_factor, "accept": accept,
@@ -162,6 +190,8 @@ static func from_dict(d: Dictionary) -> Building:
 		b.size = 1
 	b.variant = int(d.variant)
 	b.side = d.side
+	b.rot = int(d.get("rot", 0))
+	b.rot_fixed = bool(d.get("rot_fixed", false))
 	b.access = Vector2i(int(d.access[0]), int(d.access[1]))
 	b.workers = int(d.workers)
 	b.fire_risk = float(d.fire)

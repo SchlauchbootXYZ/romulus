@@ -87,6 +87,13 @@ func _start_scripted() -> void:
 		gs.hud.advisors.open(Game.arg("advisor"))
 	if Game.args.has("world"):
 		gs.hud.world.open()
+	if Game.args.has("menu"):
+		gs.hud.menu.open()
+		match Game.arg("menu"):
+			"settings":
+				gs.hud.menu._settings_page()
+			"save":
+				gs.hud.menu._save_page()
 	if Game.args.has("category"):
 		gs.hud._select_category(Game.arg("category"))
 	if Game.args.has("tool"):

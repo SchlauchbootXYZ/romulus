@@ -38,13 +38,15 @@ func _clear() -> void:
 
 func _main_page() -> void:
 	_clear()
-	var t := UITheme.label("Romulus", "Title", 34)
+	var wreath := UITheme.symbol("mood", 64, UITheme.ACCENT)
+	_content.add_child(wreath)
+	var t := UITheme.label("Romulus", "Title", 38)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_content.add_child(t)
 	var sub := UITheme.label("%s · %s" % [Defs.maps[hud.city.map_id].name, hud.city.date_text()], "Small")
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_content.add_child(sub)
-	_content.add_child(HSeparator.new())
+	_content.add_child(UITheme.meander(true, 20))
 	for e in [["Weiterspielen", hide], ["Spiel speichern", _save_page], ["Spiel laden", _load_page],
 			["Einstellungen", _settings_page], ["Hauptmenü", func(): Game.to_menu()], ["Beenden", func(): get_tree().quit()]]:
 		var b := UITheme.button(e[0], e[1], "BigButton")

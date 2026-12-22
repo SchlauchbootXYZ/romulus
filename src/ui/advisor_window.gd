@@ -17,14 +17,10 @@ func setup(h: Hud) -> void:
 	city = h.city
 	visible = false
 	set_anchors_preset(Control.PRESET_CENTER)
-	custom_minimum_size = Vector2(940, 640)
+	custom_minimum_size = Vector2(1010, 680)
 	var v := UITheme.vbox(8)
 	add_child(v)
-	var head := UITheme.hbox()
-	head.add_child(UITheme.label("Die Berater der Stadt", "Title", 24))
-	head.add_child(UITheme.spacer())
-	head.add_child(UITheme.button("✕", hide, "FlatButton"))
-	v.add_child(head)
+	v.add_child(UITheme.window_head("Die Berater der Stadt", "advisors", hide))
 	_tabs = TabContainer.new()
 	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(_tabs)
@@ -36,6 +32,7 @@ func setup(h: Hud) -> void:
 		page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		scroll.add_child(page)
 		_tabs.add_child(scroll)
+		_tabs.set_tab_icon(i, UITheme.icon(TABS[i]))
 		_pages[TABS[i]] = page
 	_tabs.tab_changed.connect(func(_i): _refresh())
 
@@ -105,7 +102,7 @@ func _meter(value: float, color: Color, width := 260.0) -> ProgressBar:
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var fill := StyleBoxFlat.new()
 	fill.bg_color = color
-	fill.set_corner_radius_all(2)
+	fill.set_corner_radius_all(5)
 	p.add_theme_stylebox_override("fill", fill)
 	return p
 
@@ -179,7 +176,7 @@ func _page_labor(page: VBoxContainer) -> void:
 	_text(page, "Arbeiter werden anteilig verteilt. Bevorzugte Bereiche werden zuerst voll besetzt – in der Reihenfolge, in der du sie markierst.", "Small")
 	var g := _table(page, 5)
 	for t in ["Bereich", "Bedarf", "Besetzt", "", "Vorrang"]:
-		_cell(g, t, UITheme.GOLD, true)
+		_cell(g, t, UITheme.ACCENT, true)
 	for cat in Defs.LABOR_CATEGORIES:
 		_cell(g, Defs.LABOR_NAMES[cat])
 		var need := int(city.labor_need.get(cat, 0))
@@ -256,14 +253,14 @@ func _page_finance(page: VBoxContainer) -> void:
 	_text(page, "%d %% der Bevölkerung werden von Steuereintreibern erfasst." % (roundi(100.0 * reg / pop) if pop > 0 else 0), "Small")
 	page.add_child(HSeparator.new())
 	var g := _table(page, 3)
-	_cell(g, "", UITheme.GOLD, true)
-	_cell(g, "Dieses Jahr", UITheme.GOLD, true)
-	_cell(g, "Letztes Jahr", UITheme.GOLD, true)
+	_cell(g, "", UITheme.ACCENT, true)
+	_cell(g, "Dieses Jahr", UITheme.ACCENT, true)
+	_cell(g, "Letztes Jahr", UITheme.ACCENT, true)
 	var rows := [["Einnahmen", ""], ["Steuern", "taxes"], ["Exporte", "exports"], ["Geschenke der Götter", "gifts"],
 			["Ausgaben", ""], ["Löhne", "wages"], ["Bauten & Routen", "construction"], ["Importe", "imports"], ["Feste", "festivals"]]
 	for r in rows:
 		if r[1] == "":
-			_cell(g, r[0], UITheme.GOLD, true)
+			_cell(g, r[0], UITheme.ACCENT, true)
 			_cell(g, "")
 			_cell(g, "")
 			continue
@@ -278,7 +275,7 @@ func _page_finance(page: VBoxContainer) -> void:
 	for k in ["wages", "construction", "imports", "festivals"]:
 		net_this -= int(city.records.this.get(k, 0))
 		net_last -= int(city.records.last.get(k, 0))
-	_cell(g, "Saldo", UITheme.GOLD, true)
+	_cell(g, "Saldo", UITheme.ACCENT, true)
 	_cell(g, UITheme.money(net_this), UITheme.GOOD if net_this >= 0 else UITheme.BAD, true)
 	_cell(g, UITheme.money(net_last), UITheme.GOOD if net_last >= 0 else UITheme.BAD, true)
 
@@ -304,7 +301,7 @@ func _page_population(page: VBoxContainer) -> void:
 	page.add_child(HSeparator.new())
 	var g := _table(page, 4)
 	for t in ["Wohnstufe", "Häuser", "Bewohner", "Platz"]:
-		_cell(g, t, UITheme.GOLD, true)
+		_cell(g, t, UITheme.ACCENT, true)
 	for ht in ["pleb", "patrician"]:
 		var levels := Defs.house_levels(ht)
 		for lvl in levels.size():
@@ -344,7 +341,7 @@ func _page_supply(page: VBoxContainer) -> void:
 	_text(page, "Die Stadt isst etwa %d Einheiten Nahrung im Jahr und erzeugt %d." % [roundi(food_need), roundi(food_prod)])
 	var g := _table(page, 4)
 	for t in ["Ware", "Im Lager", "Erzeugung / Jahr", "Handel"]:
-		_cell(g, t, UITheme.GOLD, true)
+		_cell(g, t, UITheme.ACCENT, true)
 	for good in Defs.all_goods:
 		var s := int(stock.get(good, 0))
 		var p := roundi(float(prod.get(good, 0.0)))

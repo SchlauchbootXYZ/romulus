@@ -1,7 +1,11 @@
-"""Wohnhäuser der Plebejer (2×2) und Villen der Patrizier (3×3)."""
+"""Wohnhäuser der Plebejer (2×2) und Villen der Patrizier (3×3).
+
+Jede Ausbaustufe hat sechs Grundrisse (Villen vier), jeder davon wird in vier Ausrichtungen gerendert. Die Häuser
+reichen bis an den Rand der Grundfläche, damit sie ohne Lücke an der Straße stehen; Fenster haben alle vier Seiten."""
 import math
 import random
 import lib
+import materials as mt
 
 
 def stakes(x0, y0, x1, y1, M):
@@ -101,236 +105,714 @@ def potted_plant(x, y, M):
     lib.blob(x, y, 0.1, 0.06, M["foliage"], disp=0.4, subdiv=2)
 
 
+# ------------------------------------------------------------------ Baukasten
+SKINS = 6
+VILLA_SKINS = 4
+FLOOR = 0.43
+
+
+class Look:
+    """Farben und Zufall eines Hauses."""
+
+    def __init__(self, rng, M, wall, roof="tiles", trim="stone"):
+        self.rng, self.M, self.wall, self.roof, self.trim = rng, M, wall, roof, trim
+
+
+def side_u(rect, side):
+    x0, y0, x1, y1 = rect
+    return (x0, x1) if side in ("+y", "-y") else (y0, y1)
+
+
+def side_xy(rect, side, u):
+    x0, y0, x1, y1 = rect
+    return {"+y": (u, y1), "-y": (u, y0), "+x": (x1, u), "-x": (x0, u)}[side]
+
+
+def facade(L, rect, z, sides=("+x", "+y", "-x", "-y"), w=0.095, h=0.15, pitch=0.33, gaps=(), miss=0.10):
+    """Fensterreihe auf den genannten Seiten; gaps = [(Seite, u0, u1)] bleibt frei (Türen, Läden)."""
+    for side in sides:
+        a, b = side_u(rect, side)
+        n = max(1, int((b - a) / pitch))
+        for i in range(n):
+            u = a + (b - a) * (i + 0.5) / n
+            if any(s == side and g0 - w < u < g1 + w for (s, g0, g1) in gaps) or L.rng.random() < miss:
+                continue
+            x, y = side_xy(rect, side, u)
+            lib.window(x, y, z, w, h * (0.9 + 0.2 * (L.rng.random() < 0.3)), side, L.M["wood_dark"])
+
+
+def block(L, x0, y0, x1, y1, floors=1, roof="gx", rh=None, wall=None, tiles=None, gaps=(), shop=False, h=None, windows=True):
+    """Baukörper mit Fenstern auf allen Seiten. roof: gx/gy Satteldach, hip Walmdach, flat Dachterrasse."""
+    M, r = L.M, (x0, y0, x1, y1)
+    wall = M[wall or L.wall]
+    tiles = M[tiles or L.roof]
+    H = h or (0.12 + floors * FLOOR)
+    if floors >= 2 and shop:
+        lib.box(x0, y0, 0, x1, y1, FLOOR, M["brick"])
+        lib.box(x0, y0, FLOOR, x1, y1, H, wall)
+        lib.box(x0 - 0.018, y0 - 0.018, FLOOR - 0.01, x1 + 0.018, y1 + 0.018, FLOOR + 0.025, M[L.trim])
+    else:
+        lib.walls(x0, y0, x1, y1, H, wall, rafters=roof != "flat")
+    if floors >= 3:
+        for f in range(2, floors):
+            z = f * FLOOR
+            lib.box(x0 - 0.012, y0 - 0.012, z, x1 + 0.012, y1 + 0.012, z + 0.022, M[L.trim])
+    if windows:
+        for f in range(floors):
+            if f == 0 and shop:
+                continue
+            facade(L, r, f * FLOOR + 0.19, gaps=gaps if f == 0 else (), w=0.095 if floors < 4 else 0.085, pitch=0.33 if floors < 4 else 0.30)
+    w, d = x1 - x0, y1 - y0
+    if roof == "gx":
+        lib.gable_roof(x0, y0, x1, y1, H, rh or d * 0.30, tiles, axis="x", over=0.06, gable_mat=wall)
+    elif roof == "gy":
+        lib.gable_roof(x0, y0, x1, y1, H, rh or w * 0.30, tiles, axis="y", over=0.06, gable_mat=wall)
+    elif roof == "hip":
+        lib.hip_roof(x0, y0, x1, y1, H, rh or min(w, d) * 0.26, tiles, over=0.06)
+    else:
+        terrace(L, r, H)
+    return H
+
+
+def terrace(L, r, H):
+    """Flachdach mit Brüstung und Dachgarten."""
+    M = L.M
+    x0, y0, x1, y1 = r
+    lib.box(x0 - 0.02, y0 - 0.02, H, x1 + 0.02, y1 + 0.02, H + 0.03, M["travertine"])
+    for (a, b, c, d) in [(x0, y0, x1, y0 + 0.035), (x0, y1 - 0.035, x1, y1), (x0, y0, x0 + 0.035, y1), (x1 - 0.035, y0, x1, y1)]:
+        lib.box(a, b, H + 0.03, c, d, H + 0.13, M[L.wall])
+        lib.box(a - 0.01, b - 0.01, H + 0.13, c + 0.01, d + 0.01, H + 0.15, M[L.trim])
+    for k in range(L.rng.randint(2, 4)):
+        plant(L.rng.uniform(x0 + 0.1, x1 - 0.1), L.rng.uniform(y0 + 0.1, y1 - 0.1), M, H + 0.03)
+    if x1 - x0 > 0.55 and y1 - y0 > 0.55:
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        for (a, b) in [(-1, -1), (1, -1), (-1, 1), (1, 1)]:
+            lib.box(cx + a * 0.2 - 0.012, cy + b * 0.2 - 0.012, H, cx + a * 0.2 + 0.012, cy + b * 0.2 + 0.012, H + 0.32, M["wood"], bevel=0)
+        z = H + 0.32
+        lib.mesh("awning", [(cx - 0.24, cy - 0.24, z + 0.03), (cx + 0.24, cy - 0.24, z + 0.03), (cx + 0.24, cy + 0.24, z - 0.02), (cx - 0.24, cy + 0.24, z - 0.02)],
+                 [(0, 1, 2, 3)], M[L.rng.choice(["canvas_red", "cloth_blue", "cloth_yellow", "cloth_green"])], recalc=False)
+
+
+def plant(x, y, M, z=0.0):
+    lib.cylinder(x, y, z, z + 0.06, 0.032, M["terracotta"], seg=12, r_top=0.042)
+    lib.blob(x, y, z + 0.11, 0.058, M["foliage"], disp=0.3, subdiv=2)
+
+
+def shops(L, rect, side, count):
+    """Tabernae: offene Läden mit Theke, Ware und Markise."""
+    M = L.M
+    a, b = side_u(rect, side)
+    n = (b - a) / count
+    for i in range(count):
+        u = a + n * (i + 0.5)
+        x, y = side_xy(rect, side, u)
+        w = min(0.19, n * 0.36)
+        lib.wall_box(x, y, -w, w, -0.05, 0.004, 0, 0.32, side, M["black"])
+        for q in (-w - 0.02, w):
+            lib.wall_box(x, y, q, q + 0.02, -0.01, 0.02, 0, 0.33, side, M["wood"])
+        lib.wall_box(x, y, -w - 0.03, w + 0.03, -0.01, 0.025, 0.32, 0.35, side, M["wood"])
+        lib.wall_box(x, y, -w, w * 0.35, -0.02, 0.035, 0, 0.13, side, M["wood_light"])
+        for k in range(4):
+            px, py = side_xy(rect, side, u - w * 0.8 + k * w * 0.32)
+            lib.blob(px, py, 0.15, 0.024, M[L.rng.choice(["terracotta", "cabbage_fruit", "cloth_yellow", "grape", "canvas"])], disp=0.1, subdiv=1)
+        if L.rng.random() < 0.75:
+            awning(L, rect, side, u, w + 0.03, 0.38)
+
+
+def awning(L, rect, side, u, w, z, depth=0.13):
+    v = []
+    s = 1 if side[0] == "+" else -1
+    for (du, d, dz) in [(-w, 0, 0), (w, 0, 0), (w, depth, -0.07), (-w, depth, -0.07)]:
+        x, y = side_xy(rect, side, u + du)
+        v.append((x, y + s * d, z + dz) if side[1] == "y" else (x + s * d, y, z + dz))
+    lib.mesh("awning", v, [(0, 1, 2, 3)], L.M[L.rng.choice(["canvas_red", "cloth_blue", "cloth_yellow", "cloth_green", "canvas"])], recalc=False)
+
+
+def front_door(L, rect, side, u, w=0.15, h=0.29):
+    x, y = side_xy(rect, side, u)
+    lib.door(x, y, w, h, side)
+
+
+def balcony(L, rect, side, u0, u1, z):
+    """Holzbalkon auf Kragbalken mit Geländer und Blumentöpfen."""
+    M = L.M
+    x, y = side_xy(rect, side, (u0 + u1) / 2)
+    w = (u1 - u0) / 2
+    d = 0.11
+    lib.wall_box(x, y, -w, w, 0, d, z, z + 0.025, side, M["wood"])
+    lib.wall_box(x, y, -w, w, d - 0.012, d, z + 0.13, z + 0.145, side, M["wood_dark"])
+    n = max(3, int(2 * w / 0.055))
+    for i in range(n + 1):
+        u = -w + 2 * w * i / n
+        lib.wall_box(x, y, u - 0.005, u + 0.005, d - 0.010, d - 0.002, z + 0.02, z + 0.135, side, M["wood"])
+    for u in (-w + 0.03, 0, w - 0.03):
+        lib.wall_box(x, y, u - 0.012, u + 0.012, 0, d * 0.8, z - 0.04, z, side, M["wood_dark"])
+    for k in range(L.rng.randint(1, 3)):
+        px, py = side_xy(rect, side, L.rng.uniform(u0 + 0.05, u1 - 0.05))
+        s = 1 if side[0] == "+" else -1
+        px, py = (px, py + s * d * 0.55) if side[1] == "y" else (px + s * d * 0.55, py)
+        lib.blob(px, py, z + 0.07, 0.036, M["foliage"], disp=0.2, subdiv=2)
+        lib.scatter_leaves(px, py, z + 0.08, 0.036, 0.036, 0.034, 0.014, M[L.rng.choice(["petal_red", "petal_pink", "petal_white"])], 0.9, 0.5, seed=k * 7)
+
+
+def ivy(L, rect, side, u, w, h):
+    """Wein oder Efeu an der Wand."""
+    x, y = side_xy(rect, side, u)
+    for k in range(7):
+        t = k / 6
+        z = h * (0.12 + 0.86 * t)
+        du = L.rng.uniform(-w, w) * (0.35 + 0.65 * t)
+        a, b = (x + du, y) if side[1] == "y" else (x, y + du)
+        rx, ry = (0.085, 0.022) if side[1] == "y" else (0.022, 0.085)
+        lib.scatter_leaves(a, b, z, rx, ry, 0.085, 0.022, L.M["leaf_foliage"], 0.7, 1.3, seed=k * 3 + int(u * 50))
+
+
+def chimney(L, x, y, z):
+    lib.box(x - 0.045, y - 0.045, z - 0.30, x + 0.045, y + 0.045, z, L.M["brick"])
+    lib.box(x - 0.055, y - 0.055, z, x + 0.055, y + 0.055, z + 0.02, L.M["stone"])
+
+
+def stairs(L, x0, y0, run, rise, w, M, axis="x"):
+    """Außentreppe."""
+    n = 7
+    for i in range(n):
+        a = i / n * run
+        h = rise * (i + 1) / n
+        if axis == "x":
+            lib.box(x0 + a, y0, 0, x0 + a + run / n, y0 + w, h, M["stone"], bevel=0.003)
+        else:
+            lib.box(x0, y0 + a, 0, x0 + w, y0 + a + run / n, h, M["stone"], bevel=0.003)
+
+
+def laundry(L, x0, y0, x1, y1, z=0.34):
+    M = L.M
+    for (x, y) in [(x0, y0), (x1, y1)]:
+        lib.box(x - 0.012, y - 0.012, 0, x + 0.012, y + 0.012, z + 0.02, M["wood"], bevel=0)
+    lib.mesh("line", [(x0, y0, z), (x1, y1, z), (x1, y1, z + 0.004), (x0, y0, z + 0.004)], [(0, 1, 2, 3)], M["canvas"], recalc=False)
+    n = 4
+    for i in range(n):
+        t0, t1 = (i + 0.15) / n, (i + 0.8) / n
+        d = L.rng.uniform(0.10, 0.17)
+        a = (x0 + (x1 - x0) * t0, y0 + (y1 - y0) * t0)
+        b = (x0 + (x1 - x0) * t1, y0 + (y1 - y0) * t1)
+        lib.mesh("cloth", [(a[0], a[1], z), (b[0], b[1], z), (b[0] + 0.01, b[1] + 0.01, z - d), (a[0] + 0.01, a[1] + 0.01, z - d)], [(0, 1, 2, 3)],
+                 M[["cloth_white", "canvas_red", "cloth_blue", "cloth_yellow", "cloth_white"][(i + L.rng.randint(0, 4)) % 5]], recalc=False)
+
+
+def patch(L, x0, y0, x1, y1):
+    """Gemüsebeet am Haus."""
+    M = L.M
+    lib.ground_plane(x0, y0, x1, y1, M["field"], z=0.004)
+    n = max(2, int((y1 - y0) / 0.12))
+    for r in range(n):
+        y = y0 + (y1 - y0) * (r + 0.5) / n
+        m = max(2, int((x1 - x0) / 0.11))
+        for i in range(m):
+            x = x0 + (x1 - x0) * (i + 0.5) / m
+            if r % 2:
+                lib.rosette(x, y, 0.055, M["leaf_cabbage"], L.rng, 12)
+            else:
+                lib.stalks(x - 0.03, y - 0.02, x + 0.03, y + 0.02, 12, 0.09, M["leaf_foliage"], L.rng, width=0.010)
+
+
+def clutter(L, spots):
+    """Hausrat vor der Tür."""
+    M = L.M
+    for (x, y) in spots:
+        k = L.rng.randrange(6)
+        if k == 0:
+            amphora(x, y, M)
+            amphora(x + 0.09, y + 0.02, M, 0.85)
+        elif k == 1:
+            sack(x, y, M)
+            sack(x + 0.08, y - 0.03, M)
+        elif k == 2:
+            crate(x, y, M, 0.05)
+        elif k == 3:
+            plant(x, y, M)
+        elif k == 4:
+            lib.cylinder(x, y, 0, 0.13, 0.05, M["wood"], seg=14)
+            lib.cylinder(x, y, 0.03, 0.04, 0.052, M["iron"], seg=14)
+            lib.cylinder(x, y, 0.10, 0.11, 0.052, M["iron"], seg=14)
+        else:
+            lib.box(x - 0.11, y - 0.035, 0.05, x + 0.11, y + 0.035, 0.07, M["wood_light"], bevel=0.003)
+            for q in (-0.08, 0.08):
+                lib.box(x + q - 0.012, y - 0.03, 0, x + q + 0.012, y + 0.03, 0.05, M["wood"], bevel=0)
+
+
+def little_tree(L, x, y, s=0.6):
+    import nature
+    k = L.rng.randrange(4)
+    if k == 0:
+        nature.olive_tree(L.rng, L.M, x, y, s)
+    elif k == 1:
+        nature.cypress(L.rng, L.M, x, y, 0.9 * s + 0.2, 0.08)
+    elif k == 2:
+        nature.oak(L.rng, L.M, x, y, s * 0.8)
+    else:
+        nature.blossom_tree(L.rng, L.M, x, y, s * 0.8, L.rng.choice(["petal_pink", "petal_white"]))
+
+
+def grass_edge(L, x0, y0, x1, y1, n=120):
+    lib.stalks(x0, y0, x1, y1, n, 0.05, L.M["leaf_grass"], L.rng, width=0.011)
+
+
+def look(rng, M, k, lvl):
+    walls = ["plaster_ochre", "plaster", "plaster_rose", "plaster_white", "plaster_red", "plaster_yellow", "plaster_grey"]
+    roofs = ["tiles", "tiles_light", "tiles_dark", "tiles", "tiles_brown", "tiles_light"]
+    return Look(rng, M, walls[(k * 2 + lvl) % len(walls)], roofs[(k + lvl) % len(roofs)], ["stone", "travertine"][k % 2])
+
+
 # ------------------------------------------------------------------ Plebejer
-def pleb_0(rng, M):
-    lib.ground_plane(0.12, 0.12, 1.88, 1.88, M["dirt"])
-    stakes(0.15, 0.15, 1.85, 1.85, M)
+def pleb_0(L, k):
+    M = L.M
+    lib.ground_plane(0.02, 0.02, 1.98, 1.98, M["dirt"])
+    stakes(0.12, 0.12, 1.88, 1.88, M)
     sign(1.7, 1.75, M)
 
 
-def pleb_1(rng, M):
-    lib.ground_plane(0.1, 0.1, 1.9, 1.9, M["dirt"])
-    cloth = lib.variant(["canvas", "canvas_red"])
-    tent(0.6, 0.65, 0.7, 0.55, 0.42, M, cloth)
-    tent(1.35, 1.25, 0.55, 0.7, 0.38, M, "canvas", axis="y")
-    campfire(1.35, 0.5, M)
-    sack(0.5, 1.5, M)
-    sack(0.62, 1.58, M)
-    amphora(0.3, 1.25, M)
+def pleb_1(L, k):
+    M, rng = L.M, L.rng
+    lib.ground_plane(0, 0, 2, 2, M["dirt"])
+    plans = [[(0.55, 0.6, 0.75, 0.6, "x"), (1.4, 1.25, 0.6, 0.75, "y")], [(1.35, 0.5, 0.75, 0.6, "x"), (0.55, 1.3, 0.6, 0.8, "y"), (1.5, 1.45, 0.5, 0.5, "x")],
+             [(0.95, 0.75, 1.1, 0.8, "x")], [(0.5, 0.5, 0.6, 0.6, "y"), (1.3, 0.55, 0.65, 0.55, "x"), (0.6, 1.4, 0.7, 0.55, "x")],
+             [(0.7, 0.9, 0.8, 1.1, "y"), (1.5, 0.5, 0.5, 0.55, "x")], [(1.3, 1.3, 0.8, 0.8, "x"), (0.45, 0.55, 0.55, 0.65, "y")]][k]
+    for i, (x, y, w, d, ax) in enumerate(plans):
+        tent(x, y, w, d, 0.40 + 0.06 * (max(w, d) > 0.75), M, ["canvas", "canvas_red", "canvas", "ochre_cloth", "canvas"][(i + k) % 5], ax)
+    fx, fy = [(1.35, 0.5), (0.7, 0.55), (1.1, 1.55), (1.3, 1.35), (1.35, 1.45), (1.35, 0.55)][k]
+    campfire(fx, fy, M)
+    clutter(L, [(0.35, 1.7), (1.75, 0.95), (0.2, 1.0), (1.2, 1.85)][k % 2:k % 2 + 3])
+    if k % 2:
+        laundry(L, 0.15, 1.75, 0.95, 1.85)
+    grass_edge(L, 0.0, 0.0, 2.0, 0.15)
+    grass_edge(L, 0.0, 0.0, 0.15, 2.0)
 
 
-def pleb_2(rng, M):
-    lib.ground_plane(0.08, 0.08, 1.92, 1.92, M["dirt"])
-    round_hut(0.6, 0.6, 0.36, M)
-    round_hut(1.35, 1.3, 0.3, M)
-    fence([(0.1, 1.1), (0.1, 1.9), (0.9, 1.9)], M)
-    campfire(1.4, 0.45, M)
-    amphora(0.35, 1.5, M)
+def pleb_2(L, k):
+    M = L.M
+    lib.ground_plane(0, 0, 2, 2, M["dirt"])
+    wall = ["mud", "stone", "mud", "wood", "mud", "stone"][k]
+    if k in (0, 2, 4):
+        for (x, y, r) in [[(0.55, 0.55, 0.40), (1.42, 1.30, 0.34)], None, [(0.95, 0.80, 0.52)], None, [(0.5, 1.3, 0.36), (1.35, 0.55, 0.40), (1.5, 1.45, 0.24)]][k]:
+            round_hut(x, y, r, M, wall)
+    else:
+        for (x0, y0, x1, y1, ax) in [None, [(0.15, 0.15, 1.25, 0.95, "gx"), (1.2, 1.05, 1.85, 1.8, "gy")], None, [(0.2, 0.3, 1.1, 1.6, "gy")], None,
+                                     [(0.6, 0.12, 1.88, 0.95, "gx"), (0.12, 1.15, 0.85, 1.88, "gy")]][k]:
+            block(L, x0, y0, x1, y1, 1, ax, 0.34, wall, "straw", h=0.36, windows=False)
+            front_door(L, (x0, y0, x1, y1), "+y", (x0 + x1) / 2, 0.13, 0.25)
+    if k % 2 == 0:
+        fence([(0.06, 1.0), (0.06, 1.94), (0.95, 1.94)], M)
+        campfire(1.35, 0.45 if k == 0 else 1.75, M)
+    else:
+        patch(L, 1.25, 0.2 if k == 3 else 1.1, 1.9, 1.0 if k == 3 else 1.85) if k != 1 else patch(L, 0.15, 1.2, 1.0, 1.85)
+    clutter(L, [(1.8, 1.85), (1.75, 0.2), (0.95, 1.7)])
+    grass_edge(L, 0.0, 0.0, 2.0, 0.12)
 
 
-def pleb_3(rng, M):
-    lib.ground_plane(0.06, 0.06, 1.94, 1.94, M["dirt"])
-    wall = lib.variant(["mud", "plaster_ochre"])
-    lib.walls(0.2, 0.2, 1.5, 1.2, 0.48, M[wall])
-    lib.gable_roof(0.2, 0.2, 1.5, 1.2, 0.48, 0.38, M["straw"], axis="x", gable_mat=M[wall])
-    door_y(0.85, 1.2, M)
-    windows_y(0.2, 1.5, 1.2, 0.26, 2, M)
-    windows_x(0.2, 1.2, 1.5, 0.26, 1, M)
-    fence([(0.1, 1.4), (0.1, 1.9), (1.9, 1.9), (1.9, 0.2)], M)
-    amphora(1.7, 1.5, M)
-    amphora(1.6, 1.6, M)
-    lib.blob(0.5, 1.6, 0.05, 0.12, M["foliage"], rz=0.08, disp=0.4)
+def pleb_3(L, k):
+    M = L.M
+    lib.ground_plane(0, 0, 2, 2, M["dirt"])
+    wall = ["mud", "plaster_ochre", "mud", "plaster_grey", "plaster_rose", "mud"][k]
+    roof = ["straw", "straw", "tiles_brown", "straw", "tiles_light", "straw"][k]
+
+    def b(x0, y0, x1, y1, ax, door="+y", h=0.50):
+        r = (x0, y0, x1, y1)
+        u = sum(side_u(r, door)) / 2
+        block(L, x0, y0, x1, y1, 1, ax, 0.36 if roof == "straw" else 0.24, wall, roof, gaps=[(door, u - 0.1, u + 0.1)], h=h)
+        front_door(L, r, door, u)
+        return r
+    if k == 0:
+        b(0.08, 0.08, 1.60, 1.10, "gx")
+        fence([(0.05, 1.3), (0.05, 1.95), (1.95, 1.95), (1.95, 0.2)], M)
+        patch(L, 0.15, 1.35, 0.95, 1.85)
+    elif k == 1:
+        b(0.08, 0.30, 0.98, 1.94, "gy")
+        b(0.98, 0.08, 1.92, 0.80, "gx", h=0.42)
+        laundry(L, 1.15, 1.05, 1.85, 1.45)
+    elif k == 2:
+        b(0.06, 0.95, 1.94, 1.94, "gx")
+        patch(L, 0.15, 0.12, 1.2, 0.75)
+        little_tree(L, 1.6, 0.45, 0.6)
+    elif k == 3:
+        b(0.08, 0.08, 1.08, 0.95, "gx")
+        b(1.02, 1.05, 1.94, 1.94, "gy", "-x", 0.46)
+        fence([(0.05, 1.15), (0.05, 1.95), (0.95, 1.95)], M)
+        lib.blob(0.4, 1.5, 0.05, 0.22, M["straw"], rz=0.24, disp=0.15, subdiv=3)
+    elif k == 4:
+        r = b(0.94, 0.06, 1.94, 1.94, "gy")
+        ivy(L, r, "-x", 0.7, 0.2, 0.48)
+        patch(L, 0.1, 0.15, 0.75, 1.0)
+        little_tree(L, 0.42, 1.45, 0.65)
+    else:
+        b(0.06, 0.06, 0.90, 1.35, "gy")
+        b(0.90, 0.06, 1.94, 0.86, "gx", h=0.44)
+        lib.cylinder(1.45, 1.4, 0, 0.13, 0.17, M["stone"], seg=18)
+        lib.cylinder(1.45, 1.4, 0.10, 0.135, 0.13, M["water"], seg=18)
+        fence([(0.05, 1.95), (1.95, 1.95), (1.95, 1.0)], M)
+    clutter(L, [(1.8, 1.8), (1.2, 1.82), (0.75, 1.75)][:2 + k % 2])
 
 
-def pleb_4(rng, M):
-    lib.ground_plane(0.05, 0.05, 1.95, 1.95, M["dirt"])
-    wall = lib.variant(["plaster_ochre", "plaster", "plaster_red"])
-    lib.walls(0.15, 0.15, 1.25, 1.75, 0.62, M[wall])
-    lib.walls(1.25, 0.15, 1.85, 0.95, 0.5, M[wall])
-    lib.gable_roof(0.15, 0.15, 1.25, 1.75, 0.62, 0.36, M["tiles"], axis="y", gable_mat=M[wall])
-    lib.gable_roof(1.25, 0.15, 1.85, 0.95, 0.5, 0.28, M["tiles"], axis="x", gable_mat=M[wall])
-    door_y(0.7, 1.75, M)
-    windows_y(0.15, 1.25, 1.75, 0.34, 2, M)
-    windows_x(0.15, 0.95, 1.85, 0.25, 2, M)
-    windows_x(0.95, 1.75, 1.25, 0.3, 1, M)
-    # Hof mit Pergola
-    lib.ground_plane(1.3, 1.0, 1.9, 1.9, M["travertine"], z=0.004)
-    potted_plant(1.75, 1.75, M)
-    potted_plant(1.45, 1.8, M)
-    amphora(1.8, 1.2, M)
+def pleb_4(L, k):
+    M = L.M
+    lib.ground_plane(0, 0, 2, 2, M["dirt"])
+    lib.ground_plane(0.9, 0.9, 2.0, 2.0, M["travertine"], z=0.004)
+
+    def b(x0, y0, x1, y1, floors, roof, door=None, u=None, **kw):
+        r = (x0, y0, x1, y1)
+        g = []
+        if door:
+            u = sum(side_u(r, door)) / 2 if u is None else u
+            g = [(door, u - 0.1, u + 0.1)]
+        H = block(L, x0, y0, x1, y1, floors, roof, gaps=g, **kw)
+        if door:
+            front_door(L, r, door, u)
+        return r, H
+    if k == 0:
+        b(0.04, 0.04, 1.14, 1.95, 1, "gy", "+y", h=0.64)
+        b(1.14, 0.04, 1.95, 0.95, 1, "gx", h=0.50)
+        plant(1.8, 1.8, M)
+        laundry(L, 1.3, 1.15, 1.9, 1.5)
+    elif k == 1:  # Hakenhof
+        b(0.04, 0.04, 0.80, 1.95, 1, "gy", "+x", 1.4)
+        b(0.80, 0.04, 1.95, 0.75, 1, "gx", h=0.50)
+        b(1.25, 1.15, 1.95, 1.95, 1, "hip", "+y", h=0.46, tiles="tiles_dark")
+        little_tree(L, 1.02, 1.05, 0.5)
+    elif k == 2:  # Straßenhaus mit Laden
+        r, H = b(0.04, 0.85, 1.96, 1.96, 1, "gx", "+y", 0.45, h=0.60)
+        shops(L, (1.0, 0.85, 1.9, 1.96), "+y", 2)
+        b(0.04, 0.04, 0.85, 0.85, 1, "hip", h=0.50)
+        little_tree(L, 1.45, 0.42, 0.65)
+    elif k == 3:  # halb zweigeschossig
+        r, H = b(0.04, 0.04, 1.05, 1.30, 2, "hip", "+y")
+        b(1.05, 0.04, 1.95, 1.05, 1, "gx", "+y", h=0.52)
+        ivy(L, r, "+x", 1.18, 0.06, 0.8)
+        patch(L, 0.1, 1.45, 0.85, 1.92)
+        plant(1.8, 1.8, M)
+    elif k == 4:
+        r, H = b(0.90, 0.04, 1.96, 1.96, 1, "gy", "+y", h=0.64)
+        b(0.04, 0.60, 0.90, 1.60, 1, "gx", "+y", h=0.48, tiles="tiles_brown")
+        ivy(L, r, "-x", 0.3, 0.2, 0.6)
+        fence([(0.05, 0.5), (0.05, 0.05), (0.85, 0.05)], M)
+    else:  # Dachterrasse
+        r, H = b(0.04, 0.70, 1.20, 1.96, 1, "flat", "+y", 0.4)
+        b(0.04, 0.04, 1.96, 0.70, 1, "gx", h=0.62)
+        stairs(L, 1.22, 0.75, 0.62, 0.55, 0.18, M, "y")
+        little_tree(L, 1.68, 1.45, 0.6)
+    clutter(L, [(1.75, 1.55), (1.35, 1.82)])
 
 
-def pleb_5(rng, M):
-    lib.ground_plane(0.04, 0.04, 1.96, 1.96, M["travertine"])
-    wall = lib.variant(["plaster", "plaster_ochre", "plaster_white"])
-    lib.box(0.12, 0.12, 0, 1.88, 1.4, 0.5, M["stone"])
-    lib.box(0.12, 0.12, 0.5, 1.88, 1.4, 1.0, M[wall])
-    lib.hip_roof(0.12, 0.12, 1.88, 1.4, 1.0, 0.38, M["tiles"])
-    door_y(0.6, 1.4, M, h=0.32)
-    windows_y(0.12, 1.88, 1.4, 0.62, 4, M)
-    windows_y(1.0, 1.88, 1.4, 0.18, 2, M)
-    windows_x(0.12, 1.4, 1.88, 0.62, 3, M)
-    windows_x(0.12, 1.4, 1.88, 0.18, 2, M)
-    # Balkon
-    lib.box(0.3, 1.4, 0.5, 1.2, 1.55, 0.54, M["wood"])
-    for i in range(6):
-        x = 0.32 + i * 0.17
-        lib.box(x, 1.53, 0.54, x + 0.02, 1.55, 0.7, M["wood"], bevel=0)
-    lib.box(0.3, 1.52, 0.7, 1.2, 1.56, 0.72, M["wood"], bevel=0)
-    potted_plant(1.6, 1.7, M)
-    potted_plant(1.8, 1.65, M)
+def pleb_5(L, k):
+    M = L.M
+    lib.ground_plane(0, 0, 2, 2, M["travertine"])
+    if k == 0:
+        r = (0.03, 0.03, 1.97, 1.45)
+        block(L, *r, 2, "hip", gaps=[("+y", 0.45, 0.75)])
+        front_door(L, r, "+y", 0.6)
+        balcony(L, r, "+y", 0.85, 1.75, FLOOR + 0.12)
+        plant(1.75, 1.75, M)
+        little_tree(L, 0.3, 1.75, 0.5)
+    elif k == 1:  # Turm und Flügel
+        r = (0.03, 0.03, 0.92, 1.0)
+        block(L, *r, 3, "hip", rh=0.24)
+        q = (0.92, 0.03, 1.97, 0.95)
+        block(L, *q, 2, "gx")
+        s = (0.03, 1.0, 0.85, 1.97)
+        block(L, *s, 1, "flat", gaps=[("+y", 0.3, 0.6)])
+        front_door(L, s, "+y", 0.44)
+        balcony(L, q, "+y", 1.1, 1.75, FLOOR + 0.1)
+        little_tree(L, 1.45, 1.55, 0.7)
+    elif k == 2:  # Straßenfront mit Läden
+        r = (0.03, 0.80, 1.97, 1.97)
+        block(L, *r, 2, "gx", shop=True)
+        shops(L, r, "+y", 3)
+        shops(L, r, "+x", 2)
+        block(L, 0.03, 0.03, 0.95, 0.80, 1, "hip")
+        laundry(L, 1.1, 0.2, 1.85, 0.6)
+    elif k == 3:  # Außentreppe
+        r = (0.03, 0.03, 1.30, 1.97)
+        block(L, *r, 2, "gy", gaps=[("+y", 0.4, 0.8)])
+        front_door(L, r, "+y", 0.6)
+        stairs(L, 1.32, 0.55, 0.85, FLOOR + 0.03, 0.18, M, "y")
+        lib.door(1.30, 1.52, 0.13, 0.27, "+x", z=FLOOR + 0.04)
+        balcony(L, r, "+x", 1.38, 1.85, FLOOR + 0.02)
+        ivy(L, r, "+y", 1.12, 0.10, 0.9)
+        plant(1.8, 0.3, M)
+        plant(1.85, 1.0, M)
+    elif k == 4:  # Hof mit Loggia
+        block(L, 0.03, 0.03, 1.97, 0.72, 2, "gx")
+        block(L, 0.03, 0.72, 0.70, 1.97, 2, "gy", rh=0.2)
+        lib.columns_row(0.85, 1.90, 1.92, 1.90, 5, 0, 0.42, 0.032, M["travertine"])
+        lib.columns_row(1.92, 0.85, 1.92, 1.68, 4, 0, 0.42, 0.032, M["travertine"])
+        lib.box(0.70, 1.84, 0.42, 1.97, 1.96, 0.48, M["travertine"])
+        lib.box(1.86, 0.72, 0.42, 1.97, 1.97, 0.48, M["travertine"])
+        lib.cylinder(1.3, 1.3, 0, 0.09, 0.16, M["marble"], seg=20)
+        lib.cylinder(1.3, 1.3, 0.06, 0.095, 0.13, M["water"], seg=20)
+        front_door(L, (0.03, 0.72, 0.70, 1.97), "+y", 0.36)
+    else:
+        r = (0.03, 0.03, 1.10, 1.97)
+        block(L, *r, 2, "gy", gaps=[("+y", 0.4, 0.75)])
+        front_door(L, r, "+y", 0.56)
+        q = (1.10, 0.55, 1.97, 1.97)
+        block(L, *q, 2, "flat", shop=True)
+        shops(L, q, "+y", 2)
+        shops(L, q, "+x", 2)
+        little_tree(L, 1.55, 0.27, 0.45)
+    clutter(L, [(1.88, 1.9)] if k in (0, 1) else [])
 
 
-def pleb_6(rng, M):
-    lib.ground_plane(0.02, 0.02, 1.98, 1.98, M["travertine"])
-    wall = lib.variant(["plaster_red", "plaster_ochre"])
-    x0, y0, x1, y1 = 0.08, 0.08, 1.92, 1.72
-    lib.box(x0, y0, 0, x1, y1, 0.42, M["brick"])
-    lib.box(x0, y0, 0.42, x1, y1, 1.5, M[wall])
-    lib.box(x0 - 0.02, y0 - 0.02, 0.42, x1 + 0.02, y1 + 0.02, 0.46, M["stone"])
-    lib.hip_roof(x0, y0, x1, y1, 1.5, 0.3, M["tiles"])
-    # Tabernae (Läden) im Erdgeschoss mit Markisen
-    for i in range(3):
-        cx = x0 + (x1 - x0) * (i + 0.5) / 3
-        lib.box(cx - 0.17, y1 - 0.01, 0, cx + 0.17, y1 + 0.015, 0.32, M["wood_dark"], bevel=0)
-        awn = rng.choice(["canvas_red", "canvas", "cloth_blue"])
-        lib.mesh("awning", [(cx - 0.2, y1, 0.36), (cx + 0.2, y1, 0.36), (cx + 0.2, y1 + 0.18, 0.28), (cx - 0.2, y1 + 0.18, 0.28)],
-                 [(0, 1, 2, 3)], M[awn], recalc=False)
-    for i in range(2):
-        cy = y0 + (y1 - y0) * (i + 0.5) / 2
-        lib.box(x1 - 0.01, cy - 0.17, 0, x1 + 0.015, cy + 0.17, 0.32, M["wood_dark"], bevel=0)
-    for z in [0.62, 0.95, 1.25]:
-        windows_y(x0, x1, y1, z, 5, M, w=0.09, h=0.15)
-        windows_x(y0, y1, x1, z, 4, M, w=0.09, h=0.15)
-    # Holzbalkon im ersten Stock
-    lib.box(x0 + 0.2, y1, 0.78, x1 - 0.2, y1 + 0.12, 0.81, M["wood"])
-    lib.box(x0 + 0.2, y1 + 0.1, 0.81, x1 - 0.2, y1 + 0.12, 0.92, M["wood"], bevel=0)
-    amphora(1.8, 1.88, M)
-    crate(0.2, 1.88, M, 0.06)
+def insula(L, k, floors):
+    """Mietshaus: Läden im Erdgeschoss, Wohnungen darüber."""
+    M = L.M
+    lib.ground_plane(0, 0, 2, 2, M["travertine"])
+    z = FLOOR
+
+    def b(x0, y0, x1, y1, fl, roof, sides="yx", n=(3, 3), **kw):
+        r = (x0, y0, x1, y1)
+        block(L, *r, fl, roof, shop=True, **kw)
+        if "y" in sides:
+            shops(L, r, "+y", n[0])
+        if "x" in sides:
+            shops(L, r, "+x", n[1])
+        if "Y" in sides:
+            shops(L, r, "-y", n[0])
+        if "X" in sides:
+            shops(L, r, "-x", n[1])
+        return r
+    if k == 0:  # geschlossener Block
+        r = b(0.03, 0.03, 1.97, 1.86, floors, "hip", "yxX", (4, 3), rh=0.30)
+        balcony(L, r, "+y", 0.3, 1.7, z * 2 + 0.06)
+        balcony(L, r, "+x", 0.4, 1.3, z * 2 + 0.06)
+        chimney(L, 0.5, 0.6, z * floors + 0.50)
+    elif k == 1:  # Winkelbau mit Hof
+        r = b(0.03, 0.03, 0.98, 1.97, floors, "gy", "y", (2, 3), rh=0.24)
+        q = b(0.98, 0.03, 1.97, 0.98, floors - 1, "gx", "x", (2, 2), rh=0.24)
+        balcony(L, r, "+y", 0.2, 0.8, z * 2 + 0.06)
+        balcony(L, q, "+y", 1.15, 1.8, z + 0.10)
+        little_tree(L, 1.5, 1.45, 0.75)
+        laundry(L, 1.15, 1.75, 1.85, 1.85)
+    elif k == 2:  # gestaffelt mit Dachterrasse
+        r = b(0.03, 0.03, 1.97, 1.05, floors, "gx", "xX", (3, 2), rh=0.26)
+        q = b(0.03, 1.05, 1.97, 1.94, floors - 1, "flat", "yx", (4, 2))
+        balcony(L, q, "+y", 0.2, 0.95, z + 0.10)
+        ivy(L, q, "+x", 1.5, 0.2, z * (floors - 1))
+    elif k == 3:  # zwei Häuser aneinander
+        r = b(0.03, 0.03, 1.06, 1.94, floors, "gy", "y", (2, 3), rh=0.24)
+        L.wall = {"plaster_ochre": "plaster_white", "plaster": "plaster_red", "plaster_rose": "plaster_yellow", "plaster_white": "plaster_rose",
+                  "plaster_red": "plaster", "plaster_yellow": "plaster_grey", "plaster_grey": "plaster_ochre"}[L.wall]
+        q = b(1.06, 0.03, 1.97, 1.76, floors - 1, "gy", "yx", (2, 3), rh=0.22, tiles="tiles_brown")
+        balcony(L, r, "+y", 0.25, 0.9, z * 2 + 0.06)
+        balcony(L, q, "+x", 0.4, 1.4, z + 0.10)
+        chimney(L, 0.35, 0.5, z * floors + 0.42)
+    elif k == 4:  # Arkade
+        r = b(0.03, 0.03, 1.97, 1.66, floors, "hip", "yx", (4, 3), rh=0.28)
+        lib.box(0.03, 1.66, 0.42, 1.97, 1.96, 0.47, M["travertine"])
+        lib.columns_row(0.12, 1.89, 1.88, 1.89, 6, 0.0, 0.42, 0.034, M["travertine"])
+        for i in range(4):
+            plant(0.3 + i * 0.45, 1.85, M, 0.47)
+        balcony(L, r, "+x", 0.3, 1.35, z * 2 + 0.06)
+    else:  # Hofhaus mit offener Mitte
+        r = b(0.03, 0.03, 1.97, 0.68, floors, "gx", "xY", (4, 1), rh=0.20)
+        q = b(0.03, 0.68, 0.68, 1.97, floors, "gy", "yX", (1, 3), rh=0.20)
+        s = b(0.68, 1.32, 1.97, 1.97, floors - 2 if floors > 3 else 1, "flat", "yx", (3, 1))
+        little_tree(L, 1.2, 1.0, 0.6)
+        balcony(L, q, "+y", 0.12, 0.6, z * 2 + 0.06)
 
 
-def pleb_7(rng, M):
-    lib.ground_plane(0.0, 0.0, 2.0, 2.0, M["travertine"])
-    wall = lib.variant(["plaster_ochre", "plaster_red", "plaster"])
-    x0, y0, x1, y1 = 0.06, 0.06, 1.94, 1.6
-    lib.box(x0, y0, 0, x1, y1, 0.45, M["brick"])
-    lib.box(x0, y0, 0.45, x1, y1, 1.95, M[wall])
-    for z in [0.45, 0.95, 1.45]:
-        lib.box(x0 - 0.02, y0 - 0.02, z, x1 + 0.02, y1 + 0.02, z + 0.04, M["stone"])
-    lib.hip_roof(x0, y0, x1, y1, 1.95, 0.28, M["tiles"])
-    # Arkade vor dem Haus
-    lib.box(x0, y1, 0.42, x1, 1.94, 0.48, M["stone"])
-    lib.columns_row(x0 + 0.08, 1.88, x1 - 0.08, 1.88, 6, 0.0, 0.42, 0.035, M["travertine"])
-    lib.columns_row(x1 - 0.06, y1 + 0.05, x1 - 0.06, 1.88, 2, 0.0, 0.42, 0.035, M["travertine"])
-    for i in range(4):
-        cx = x0 + (x1 - x0) * (i + 0.5) / 4
-        lib.box(cx - 0.13, y1 - 0.01, 0, cx + 0.13, y1 + 0.015, 0.34, M["wood_dark"], bevel=0)
-    for z in [0.62, 1.1, 1.6]:
-        windows_y(x0, x1, y1, z, 6, M, w=0.08, h=0.16)
-        windows_x(y0, y1, x1, z, 5, M, w=0.08, h=0.16)
-    # Dachgarten
-    for i in range(3):
-        potted_plant(0.4 + i * 0.5, 1.55, M)
-    lib.box(x1 - 0.3, y0 + 0.2, 1.95, x1 - 0.1, y0 + 0.4, 2.15, M["brick"])  # Kamin
+def pleb_6(L, k):
+    insula(L, k, 3)
+
+
+def pleb_7(L, k):
+    insula(L, (k + 2) % 6, 4)
 
 
 # ------------------------------------------------------------------ Patrizier
-def villa_0(rng, M):
-    lib.ground_plane(0.12, 0.12, 2.88, 2.88, M["dirt"])
-    stakes(0.15, 0.15, 2.85, 2.85, M)
+def villa_0(L, k):
+    M = L.M
+    lib.ground_plane(0.02, 0.02, 2.98, 2.98, M["dirt"])
+    stakes(0.12, 0.12, 2.88, 2.88, M)
     sign(2.7, 2.75, M)
     for (x, y) in [(0.8, 0.8), (1.0, 0.85), (0.9, 1.05)]:
         lib.box(x - 0.1, y - 0.07, 0, x + 0.1, y + 0.07, 0.12, M["marble"])
     lib.box(1.5, 1.4, 0, 2.0, 1.55, 0.05, M["wood_light"])
 
 
-def _atrium_house(x0, y0, x1, y1, h, wall, M):
+def atrium(L, x0, y0, x1, y1, h, door="+y"):
     """Rechteckiges Haus mit Atrium-Öffnung (Compluvium) und Wasserbecken."""
-    lib.walls(x0, y0, x1, y1, h, M[wall])
+    M = L.M
+    r = (x0, y0, x1, y1)
+    lib.walls(x0, y0, x1, y1, h, M[L.wall])
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     hw, hd = (x1 - x0) / 2, (y1 - y0) / 2
-    o = 0.1
-    rh = 0.32
-    # Vier nach innen geneigte Dachflächen um die Öffnung
-    ix0, ix1, iy0, iy1 = cx - hw * 0.3, cx + hw * 0.3, cy - hd * 0.3, cy + hd * 0.3
-    ox0, ox1, oy0, oy1 = x0 - o, x1 + o, y0 - o, y1 + o
-    z0 = h
-    v = [(ox0, oy0, z0), (ox1, oy0, z0), (ox1, oy1, z0), (ox0, oy1, z0),
-         (ix0, iy0, z0 + rh), (ix1, iy0, z0 + rh), (ix1, iy1, z0 + rh), (ix0, iy1, z0 + rh)]
-    faces = [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
-    lib.mesh("atrium_roof", v, faces, M["tiles"])
-    # Innenhof sichtbar
+    o, rh = 0.08, 0.30
+    ix0, ix1, iy0, iy1 = cx - hw * 0.34, cx + hw * 0.34, cy - hd * 0.34, cy + hd * 0.34
+    v = [(x0 - o, y0 - o, h), (x1 + o, y0 - o, h), (x1 + o, y1 + o, h), (x0 - o, y1 + o, h), (ix0, iy0, h + rh), (ix1, iy0, h + rh), (ix1, iy1, h + rh), (ix0, iy1, h + rh)]
+    lib.mesh("atrium_roof", v, [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], M[L.roof])
     lib.box(ix0, iy0, h - 0.02, ix1, iy1, h + 0.01, M["travertine"], bevel=0)
-    lib.box(cx - hw * 0.15, cy - hd * 0.15, h + 0.0, cx + hw * 0.15, cy + hd * 0.15, h + 0.02, M["water"], bevel=0)
+    lib.box(cx - hw * 0.17, cy - hd * 0.17, h, cx + hw * 0.17, cy + hd * 0.17, h + 0.02, M["water"], bevel=0)
+    u = sum(side_u(r, door)) / 2
+    facade(L, r, 0.26, gaps=[(door, u - 0.16, u + 0.16)], pitch=0.42)
+    front_door(L, r, door, u, 0.20, 0.36)
+    return r
 
 
-def villa_1(rng, M):
-    lib.ground_plane(0.06, 0.06, 2.94, 2.94, M["grass"])
-    wall = lib.variant(["plaster_white", "plaster", "plaster_ochre"])
-    _atrium_house(0.15, 0.15, 2.0, 2.1, 0.62, wall, M)
-    door_y(1.0, 2.1, M, w=0.2, h=0.36)
-    windows_x(0.15, 2.1, 2.0, 0.32, 3, M)
-    # Garten
-    fence([(2.1, 0.15), (2.85, 0.15), (2.85, 2.85), (0.15, 2.85), (0.15, 2.3)], M, h=0.12)
-    for (x, y) in [(2.5, 0.5), (2.5, 1.2), (2.5, 1.9)]:
-        lib.blob(x, y, 0.4, 0.09, M["foliage_dark"], rz=0.38, disp=0.3)
-        lib.cylinder(x, y, 0, 0.06, 0.02, M["bark"], seg=6)
-    lib.ground_plane(0.4, 2.3, 2.6, 2.6, M["travertine"], z=0.004)
-    potted_plant(0.6, 2.45, M)
-    potted_plant(1.6, 2.45, M)
+def green(L, x0, y0, x1, y1):
+    lib.ground_plane(x0, y0, x1, y1, L.M["lawn"], z=0.005)
+    lib.stalks(x0 + 0.02, y0 + 0.02, x1 - 0.02, y1 - 0.02, int(700 * (x1 - x0) * (y1 - y0)), 0.028, L.M["leaf_grass"], L.rng, width=0.010)
 
 
-def villa_2(rng, M):
-    lib.ground_plane(0.04, 0.04, 2.96, 2.96, M["travertine"])
-    wall = lib.variant(["plaster_white", "plaster_ochre"])
-    _atrium_house(0.1, 0.1, 1.9, 1.7, 0.7, wall, M)
-    # Seitenflügel
-    lib.walls(1.9, 0.1, 2.9, 0.75, 0.6, M[wall])
-    lib.gable_roof(1.9, 0.1, 2.9, 0.75, 0.6, 0.28, M["tiles"], axis="x", gable_mat=M[wall])
-    # Peristyl-Garten
-    lib.ground_plane(0.3, 1.9, 2.7, 2.8, M["grass"], z=0.005)
-    lib.columns_row(0.3, 2.82, 2.7, 2.82, 7, 0.0, 0.42, 0.03, M["marble"])
-    lib.columns_row(2.82, 0.9, 2.82, 2.7, 5, 0.0, 0.42, 0.03, M["marble"])
-    lib.box(0.25, 2.78, 0.42, 2.86, 2.88, 0.47, M["marble"])
-    lib.box(2.78, 0.85, 0.42, 2.88, 2.88, 0.47, M["marble"])
-    lib.box(1.2, 2.2, 0, 1.8, 2.5, 0.04, M["marble"])
-    lib.box(1.25, 2.25, 0.03, 1.75, 2.45, 0.045, M["water"], bevel=0)
-    door_y(1.0, 1.7, M, w=0.2, h=0.38)
-    windows_x(0.1, 1.7, 1.9, 0.35, 3, M)
-    windows_y(1.9, 2.9, 0.75, 0.3, 3, M)
-    for (x, y) in [(0.5, 2.3), (2.4, 2.3)]:
-        lib.blob(x, y, 0.38, 0.08, M["foliage_dark"], rz=0.35, disp=0.3)
+def pool(L, x0, y0, x1, y1):
+    lib.box(x0, y0, 0, x1, y1, 0.05, L.M["marble"])
+    lib.box(x0 + 0.05, y0 + 0.05, 0.04, x1 - 0.05, y1 - 0.05, 0.055, L.M["water"], bevel=0)
 
 
-def villa_3(rng, M):
-    lib.ground_plane(0.0, 0.0, 3.0, 3.0, M["travertine"])
-    wall = lib.variant(["plaster_white", "marble"])
-    # Hauptgebäude zweistöckig
-    lib.walls(0.08, 0.08, 2.0, 1.5, 1.15, M[wall])
-    lib.box(0.06, 0.06, 0.55, 2.02, 1.52, 0.6, M["marble"])
-    lib.hip_roof(0.08, 0.08, 2.0, 1.5, 1.15, 0.36, M["tiles"])
-    # Portikus mit Giebel
-    lib.box(0.4, 1.5, 0, 1.7, 1.9, 0.08, M["marble"])
-    lib.steps(0.4, 1.5, 1.7, 1.9, 0, 2, 0.04, 0.06, "+y", M["marble"])
-    lib.columns_row(0.5, 1.82, 1.6, 1.82, 5, 0.08, 0.72, 0.04, M["marble"])
-    lib.box(0.42, 1.5, 0.8, 1.68, 1.9, 0.88, M["marble"])
-    lib.gable_roof(0.42, 1.5, 1.68, 1.95, 0.88, 0.2, M["tiles"], axis="y", over=0.02, gable_mat=M["marble"])
-    windows_x(0.08, 1.5, 2.0, 0.3, 3, M)
-    windows_x(0.08, 1.5, 2.0, 0.78, 3, M)
-    # Seitenflügel mit Säulengang
-    lib.walls(2.0, 0.08, 2.92, 0.9, 0.65, M[wall])
-    lib.gable_roof(2.0, 0.08, 2.92, 0.9, 0.65, 0.26, M["tiles"], axis="x", gable_mat=M[wall])
-    # Garten mit Becken, Statuen und Zypressen
-    lib.ground_plane(2.05, 1.0, 2.95, 2.95, M["grass"], z=0.005)
-    lib.ground_plane(0.1, 2.0, 2.0, 2.95, M["grass"], z=0.005)
-    lib.box(2.2, 1.3, 0, 2.8, 2.6, 0.05, M["marble"])
-    lib.box(2.26, 1.36, 0.04, 2.74, 2.54, 0.055, M["water"], bevel=0)
-    for (x, y) in [(0.3, 2.3), (0.3, 2.75), (1.8, 2.75), (2.9, 1.05)]:
-        lib.blob(x, y, 0.42, 0.09, M["foliage_dark"], rz=0.4, disp=0.3)
-    for (x, y) in [(0.9, 2.5), (1.4, 2.5)]:
-        lib.box(x - 0.05, y - 0.05, 0, x + 0.05, y + 0.05, 0.12, M["marble"])
-        lib.cylinder(x, y, 0.12, 0.3, 0.025, M["bronze"], seg=8)
-        lib.sphere(x, y, 0.33, 0.03, M["bronze"])
+def colonnade(L, pts, h=0.42, pitch=0.36):
+    """Säulengang entlang eines Linienzugs."""
+    M = L.M
+    for (xa, ya), (xb, yb) in zip(pts, pts[1:]):
+        n = max(2, int(round(math.hypot(xb - xa, yb - ya) / pitch)) + 1)
+        lib.columns_row(xa, ya, xb, yb, n, 0.0, h, 0.03, M["marble"])
+        lib.box(min(xa, xb) - 0.05, min(ya, yb) - 0.05, h, max(xa, xb) + 0.05, max(ya, yb) + 0.05, h + 0.05, M["marble"])
+
+
+def bed(L, x0, y0, x1, y1):
+    """Blumenbeet mit Buchs."""
+    import buildings as bd
+    for (a, b, c, d) in [(x0, y0, x1, y0), (x1, y0, x1, y1), (x1, y1, x0, y1), (x0, y1, x0, y0)]:
+        bd.hedge(a, b, c, d, L.M, 0.07, 0.032)
+    lib.flowers(x0 + 0.03, y0 + 0.03, x1 - 0.03, y1 - 0.03, int(800 * (x1 - x0) * (y1 - y0)), 0.08, L.rng, L.rng.choice([["red", "white"], ["violet", "pink"], ["yellow", "white"]]), 0.024)
+
+
+def garden_wall(L, pts):
+    for (xa, ya), (xb, yb) in zip(pts, pts[1:]):
+        lib.box(min(xa, xb) - 0.03, min(ya, yb) - 0.03, 0, max(xa, xb) + 0.03, max(ya, yb) + 0.03, 0.24, L.M[L.wall])
+        lib.box(min(xa, xb) - 0.045, min(ya, yb) - 0.045, 0.24, max(xa, xb) + 0.045, max(ya, yb) + 0.045, 0.27, L.M["travertine"])
+
+
+def villa_1(L, k):
+    M = L.M
+    lib.ground_plane(0, 0, 3, 3, M["travertine"])
+    if k == 0:
+        atrium(L, 0.05, 0.05, 2.05, 2.15, 0.62)
+        green(L, 2.10, 0.05, 2.95, 2.95)
+        bed(L, 0.25, 2.45, 1.0, 2.75)
+        bed(L, 1.35, 2.45, 1.95, 2.75)
+        for y in (0.5, 1.3, 2.1):
+            little_tree(L, 2.5, y, 0.75)
+        garden_wall(L, [(2.96, 0.05), (2.96, 2.6)])
+    elif k == 1:
+        atrium(L, 0.05, 0.95, 2.95, 2.95, 0.60)
+        green(L, 0.05, 0.05, 2.95, 0.9)
+        pool(L, 1.0, 0.25, 2.0, 0.65)
+        little_tree(L, 0.45, 0.45, 0.8)
+        little_tree(L, 2.5, 0.45, 0.8)
+        garden_wall(L, [(0.04, 0.9), (0.04, 0.04), (2.96, 0.04), (2.96, 0.9)])
+    elif k == 2:
+        atrium(L, 0.95, 0.05, 2.95, 1.95, 0.62)
+        block(L, 0.05, 0.05, 0.95, 1.4, 1, "gy", h=0.52)
+        green(L, 0.05, 2.0, 2.95, 2.95)
+        bed(L, 0.3, 2.25, 1.2, 2.7)
+        bed(L, 1.8, 2.25, 2.7, 2.7)
+        little_tree(L, 0.5, 1.72, 0.6)
+    else:
+        atrium(L, 0.05, 0.05, 1.95, 2.95, 0.62)
+        block(L, 1.95, 0.05, 2.95, 0.85, 1, "gx", h=0.52)
+        green(L, 2.0, 0.95, 2.95, 2.95)
+        pool(L, 2.2, 1.5, 2.75, 2.3)
+        little_tree(L, 2.5, 1.2, 0.6)
+        little_tree(L, 2.5, 2.65, 0.6)
+    clutter(L, [(1.2, 2.88)] if k == 0 else [])
+
+
+def villa_2(L, k):
+    M = L.M
+    lib.ground_plane(0, 0, 3, 3, M["travertine"])
+    if k == 0:
+        atrium(L, 0.05, 0.05, 1.9, 1.75, 0.70)
+        block(L, 1.9, 0.05, 2.95, 0.80, 1, "gx", h=0.60)
+        green(L, 0.3, 1.95, 2.7, 2.8)
+        colonnade(L, [(0.15, 2.88), (2.88, 2.88), (2.88, 0.95)])
+        pool(L, 1.15, 2.15, 1.85, 2.55)
+        little_tree(L, 0.6, 2.3, 0.65)
+        little_tree(L, 2.35, 2.3, 0.65)
+    elif k == 1:
+        atrium(L, 0.05, 1.10, 1.85, 2.95, 0.72)
+        block(L, 0.05, 0.05, 2.95, 0.72, 1, "gx", h=0.62)
+        block(L, 2.25, 0.72, 2.95, 2.2, 1, "gy", h=0.56)
+        green(L, 1.95, 2.3, 2.95, 2.95)
+        colonnade(L, [(2.12, 0.86), (2.12, 2.1)])
+        bed(L, 2.1, 2.45, 2.8, 2.8)
+        little_tree(L, 1.99, 0.95, 0.4)
+    elif k == 2:
+        r = (0.05, 0.05, 1.30, 1.9)
+        block(L, *r, 2, "gy", gaps=[("+y", 0.5, 0.9)])
+        front_door(L, r, "+y", 0.68, 0.20, 0.36)
+        atrium(L, 1.30, 0.05, 2.95, 1.75, 0.66)
+        green(L, 0.2, 2.05, 2.8, 2.85)
+        colonnade(L, [(0.12, 2.0), (0.12, 2.88), (2.88, 2.88), (2.88, 1.9)])
+        for x in (0.6, 1.5, 2.4):
+            little_tree(L, x, 2.45, 0.6)
+    else:
+        block(L, 0.05, 0.05, 2.95, 0.80, 1, "gx", h=0.68)
+        block(L, 0.05, 0.80, 0.80, 2.95, 1, "gy", h=0.62)
+        block(L, 2.20, 0.80, 2.95, 2.95, 1, "gy", h=0.62)
+        front_door(L, (0.05, 0.05, 2.95, 0.80), "+y", 1.5, 0.22, 0.38)
+        green(L, 0.95, 1.05, 2.05, 2.75)
+        colonnade(L, [(0.95, 0.95), (0.95, 2.88), (2.05, 2.88), (2.05, 0.95)])
+        pool(L, 1.25, 1.45, 1.75, 2.3)
+
+
+def villa_3(L, k):
+    M = L.M
+    import buildings as bd
+    lib.ground_plane(0, 0, 3, 3, M["travertine"])
+    if k % 2:
+        L.wall = "marble"
+
+    def portico(x0, x1, y):
+        lib.box(x0, y, 0, x1, y + 0.40, 0.08, M["marble"])
+        lib.steps(x0, y, x1, y + 0.40, 0, 2, 0.04, 0.06, "+y", M["marble"])
+        lib.columns_row(x0 + 0.1, y + 0.32, x1 - 0.1, y + 0.32, 5, 0.08, 0.72, 0.04, M["marble"])
+        lib.box(x0 + 0.02, y, 0.8, x1 - 0.02, y + 0.4, 0.88, M["marble"])
+        lib.gable_roof(x0 + 0.02, y, x1 - 0.02, y + 0.45, 0.88, 0.2, M[L.roof], axis="y", over=0.02, gable_mat=M["marble"])
+        lib.door((x0 + x1) / 2, y, 0.24, 0.42, "+y", z=0.08)
+
+    def statue(x, y):
+        lib.box(x - 0.06, y - 0.06, 0, x + 0.06, y + 0.06, 0.16, M["marble"])
+        bd.figure(x, y, 0.16, M, "bronze" if k % 2 else "marble", s=1.0)
+    if k in (0, 2):
+        r = (0.05, 0.05, 2.0, 1.5) if k == 0 else (1.0, 0.05, 2.95, 1.5)
+        block(L, *r, 2, "hip", rh=0.34, gaps=[("+y", r[0] + 0.3, r[2] - 0.3)], h=1.15)
+        portico(r[0] + 0.35, r[2] - 0.30, 1.5)
+        q = (2.0, 0.05, 2.95, 0.90) if k == 0 else (0.05, 0.05, 1.0, 0.90)
+        block(L, *q, 1, "gx", h=0.65)
+        green(L, 0.08, 2.05, 2.92, 2.95)
+        gx = 2.05 if k == 0 else 0.08
+        green(L, gx, 1.0, gx + 0.87, 2.05)
+        pool(L, gx + 0.15, 1.25, gx + 0.72, 2.45)
+        for x in ((0.35, 1.75) if k == 0 else (1.3, 2.7)):
+            statue(x, 2.35)
+            little_tree(L, x, 2.72, 0.5)
+    elif k == 1:
+        r = (0.55, 0.05, 2.45, 1.35)
+        block(L, *r, 2, "hip", rh=0.34, gaps=[("+y", 0.9, 2.1)], h=1.15)
+        portico(0.95, 2.05, 1.35)
+        block(L, 0.05, 0.25, 0.55, 2.4, 1, "gy", h=0.60)
+        block(L, 2.45, 0.25, 2.95, 2.4, 1, "gy", h=0.60)
+        green(L, 0.65, 1.95, 2.35, 2.95)
+        pool(L, 1.1, 2.1, 1.9, 2.6)
+        bed(L, 0.12, 2.55, 0.85, 2.85)
+        bed(L, 2.15, 2.55, 2.88, 2.85)
+    else:
+        atrium(L, 0.05, 0.05, 1.75, 1.75, 0.78)
+        r = (1.75, 0.05, 2.95, 1.25)
+        block(L, *r, 2, "hip", rh=0.30, h=1.10)
+        balcony(L, r, "+y", 1.95, 2.75, FLOOR + 0.14)
+        green(L, 0.2, 1.95, 2.8, 2.8)
+        colonnade(L, [(0.12, 1.95), (0.12, 2.88), (2.88, 2.88), (2.88, 1.45)])
+        pool(L, 1.0, 2.15, 2.0, 2.6)
+        statue(0.6, 2.4)
+        statue(2.4, 2.4)
 
 
 PLEB = [pleb_0, pleb_1, pleb_2, pleb_3, pleb_4, pleb_5, pleb_6, pleb_7]
@@ -338,25 +820,21 @@ VILLA = [villa_0, villa_1, villa_2, villa_3]
 
 
 def render_all(out_dir, manifest, only=None):
-    lib.set_resolution(4)
-    M = lib.M()
-    for lvl, fn in enumerate(PLEB):
-        for var in range(1 if lvl == 0 else 2):
-            key = "house_pleb_%d_%d" % (lvl, var)
-            if only and not key.startswith(only):
-                continue
-            lib.clear()
-            lib.set_variant(var)
-            fn(random.Random(lvl * 31 + var * 7 + 3), M)
-            anchor, size = lib.render(out_dir + key + ".png", (2, 2))
-            manifest.add(key, key + ".png", anchor, size, [2, 2])
-    for lvl, fn in enumerate(VILLA):
-        for var in range(1 if lvl == 0 else 2):
-            key = "house_villa_%d_%d" % (lvl, var)
-            if only and not key.startswith(only):
-                continue
-            lib.clear()
-            lib.set_variant(var)
-            fn(random.Random(lvl * 53 + var * 11 + 5), M)
-            anchor, size = lib.render(out_dir + key + ".png", (3, 3))
-            manifest.add(key, key + ".png", anchor, size, [3, 3])
+    lib.set_resolution(3)
+    M = dict(lib.M())
+    M["ochre_cloth"] = mt.cloth((0.80, 0.56, 0.32), "ochre")
+    for name, levels, size, skins in (("pleb", PLEB, 2, SKINS), ("villa", VILLA, 3, VILLA_SKINS)):
+        for lvl, fn in enumerate(levels):
+            for k in range(1 if lvl == 0 else skins):
+                key = "house_%s_%d_%d" % (name, lvl, k)
+                if only and not key.startswith(only):
+                    continue
+                lib.clear()
+                lib.set_variant(k)
+                rng = random.Random(lvl * 31 + k * 7 + size)
+                fn(look(rng, M, k, lvl + size), k)
+                if lvl == 0:
+                    anchor, sz = lib.render(out_dir + key + ".webp", (size, size))
+                    manifest.add(key, key + ".webp", anchor, sz, [size, size])
+                else:
+                    lib.render_turned(out_dir, manifest, key, size)

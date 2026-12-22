@@ -4,6 +4,8 @@ extends RefCounted
 
 const BLOCK := 6
 const GAP := BLOCK + 1
+## Womit 1×1-Zellen aufgefüllt werden
+const GREEN := ["garden", "plant_cypress", "flowerbed", "garden", "plant_almond", "plant_oak", "garden", "plant_pine"]
 
 
 static func build(city: City, blocks := 3, rich := false) -> Rect2i:
@@ -51,18 +53,19 @@ static func build(city: City, blocks := 3, rich := false) -> Rect2i:
 static func _plan(blocks: int, rich: bool) -> Array:
 	# Zellen 0..8 (3×3 à 2×2 Felder); die Mitte (4) hat keinen Straßenanschluss → Schmuck
 	var plans := [
-		["house", "house", "house", "well", "garden", "house", "house", "house", "house"],
+		["house", "house", "house", "well", "rose_garden", "house", "house", "house", "house"],
 		["house", "market", "house", "temple_ceres", "garden", "house", "house", "prefecture", "house"],
 		["granary", "", "house", "", "", "house", "house", "house", "house"],
 		["house", "doctor", "house", "forum", "plaza", "plaza", "house", "house", "house"],
 		["warehouse", "", "house", "", "", "pottery", "house", "engineer", "house"],
 		["house", "house", "house", "temple_jupiter", "statue", "house", "house", "well", "house"],
-		["house", "well", "house", "school", "garden", "market", "house", "house", "house"],
+		["house", "well", "house", "school", "rose_garden", "market", "house", "house", "house"],
 		["house", "house", "house", "house", "statue", "house", "house", "prefecture", "house"],
 		["house", "doctor", "house", "well", "garden", "house", "house", "engineer", "house"],
 	]
 	if rich:
 		plans[7] = ["theater", "", "house", "", "", "house", "house", "baths", ""]
+		plans[8] = ["house", "doctor", "house", "park", "", "house", "", "", "engineer"]
 	var out := []
 	for i in blocks * blocks:
 		out.append(plans[i % plans.size()])
@@ -94,7 +97,7 @@ static func _fill_block(city: City, ox: int, oy: int, cells: Array) -> void:
 		for dy in 2:
 			for dx in 2:
 				if cx + dx != px or cy + dy != py:
-					city.place("garden", cx + dx, cy + dy, true)
+					city.place(GREEN[(cx + dx * 3 + (cy + dy) * 5) % GREEN.size()], cx + dx, cy + dy, true)
 
 
 static func _find_area(city: City, size: int) -> Rect2i:

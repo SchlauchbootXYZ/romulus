@@ -11,12 +11,15 @@ freies Spiel ohne Kampagne, für Linux (macOS folgt später).
 - **Lebendige Stadt**: Jede Versorgung ist sichtbar. Wasserträger, Priester, Marktfrauen,
   Vigiles, Steuereintreiber und Lastkarren laufen durch die Straßen. Ein Haus bekommt nur, was
   tatsächlich an seiner Tür vorbeikommt.
+- **Gärten und Parks**: sechs Baumarten, Hecken, Blumenbeete, Peristylgarten, Park und Heiliger Hain.
 - **Häuser wachsen sichtbar** vom Zelt bis zur großen Insula. Für Patrizier gibt es eigene Villen.
   Jede Stufe verlangt mehr: Wasser, Nahrung, Tempel, Keramik, Medicus, Theater, Schule, Thermen
-  und eine schöne Umgebung.
+  und eine schöne Umgebung. Jede Stufe gibt es in vielen Bauformen, und alle Gebäude lassen sich drehen.
+- **Sichtbare Arbeit**: Felder reifen und werden geerntet, Handwerker arbeiten vor ihren Werkstätten,
+  Waren stapeln sich und fahren auf Karren durch die Stadt.
 - **Wirtschaftskreisläufe**: Farmen, Fischer, Holzfäller, Tongruben, Marmorbrüche und Eisenminen,
   Werkstätten für Keramik, Olivenöl, Wein, Möbel und Waffen. Lager und Kornspeicher, Märkte mit Einkäufern.
-  44 Gebäude, 15 Waren.
+  56 Gebäude und Anlagen, 15 Waren.
 - **Sechs Gottheiten** (Jupiter, Ceres, Neptun, Venus, Merkur, Vulcanus) mit Gunst, Segen, Zorn
   und Festen.
 - **Risiken**: Brände mit Funkenflug und baufällige Gebäude, die einstürzen.
@@ -39,7 +42,11 @@ freies Spiel ohne Kampagne, für Linux (macOS folgt später).
 | ![Hauptmenü](docs/screenshots/hauptmenue.jpg) | ![Kartenwahl](docs/screenshots/kartenwahl.jpg) |
 | ![Weltkarte und Handel](docs/screenshots/weltkarte.jpg) | ![Berater](docs/screenshots/berater.jpg) |
 
-![Nahansicht mit Platz und Feldweg](docs/screenshots/platz.jpg)
+![Nahansicht mit Tempel, Markt und Gärten](docs/screenshots/platz.jpg)
+
+![Gärten und Parks](docs/screenshots/bauen.jpg)
+
+![Felder in verschiedenen Reifestufen](docs/screenshots/felder.jpg)
 
 ![Overlay Attraktivität](docs/screenshots/overlay.jpg)
 
@@ -71,6 +78,7 @@ Spielstände und Einstellungen liegen unter `~/.local/share/godot/app_userdata/R
 | Leertaste / P | Pause |
 | + / − | Tempo (×1 bis ×8) |
 | R / F | Straße / Feldweg bauen |
+| E / Q | Gebäude vor dem Bauen oder ausgewähltes Gebäude drehen |
 | Entf / X | Abriss |
 | Tab | nächstes Overlay |
 | M | Weltkarte |
@@ -88,7 +96,7 @@ Spielstände und Einstellungen liegen unter `~/.local/share/godot/app_userdata/R
 5. **Tempel** für die Götter, später Werkstätten, Medicus, Schule, Theater und Thermen.
 6. Überschüsse über die **Weltkarte** verkaufen und fehlende Waren einführen.
 
-Die Berater (Schaltflächen in der oberen Leiste) zeigen jederzeit, woran es fehlt. Ein Klick auf
+Die Berater (Schaltfläche rechts unten oder die Werte in der oberen Leiste) zeigen jederzeit, woran es fehlt. Ein Klick auf
 ein Haus verrät, was es für die nächste Stufe braucht.
 
 ## Entwicklung
@@ -114,7 +122,7 @@ die Vorlagen für Linux statt des gesamten Archivs (1,3 GB); mit `--macos` kommt
 | `src/ui` | Menüs, HUD, Infofenster, Berater, Weltkarte |
 | `src/autoload` | Spieldaten, Einstellungen, Sprites, Audio, Spielzustand |
 | `data` | Spielwerte als JSON (Gebäude, Waren, Häuser, Ränge, Götter, Handel, Karten) |
-| `tools/art` | Blender- und Python-Pipeline für Gebäude, Figuren, Natur, Symbole und Weltkarte |
+| `tools/art` | Blender- und Python-Pipeline für Gebäude, Figuren, Natur, Oberfläche (`ui.py`), Symbole und Weltkarte |
 | `tools/audio` | Synthese der Musik und Klangeffekte |
 | `tests` | Simulationstests (Wachstum, Speichern/Laden, Feuer, Handel, Götter …) |
 | `docs/DESIGN.md` | Design-Dokument mit allen Regeln und Werten |
