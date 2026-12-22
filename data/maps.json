@@ -3,7 +3,7 @@
 		"name": "Tal des Tiberis",
 		"city": "Tiberina", "region": "Latium", "difficulty": "Leicht", "order": 0,
 		"desc": "Ein breiter Fluss schlängelt sich durch fruchtbare Auen. Wälder an den Rändern, Ton am Ufer, Rom ist nah. Der ideale Ort für eine erste Kolonie.",
-		"size": 128, "seed": 31415, "generator": "river", "start_money": 8000,
+		"size": 128, "seed": 31415, "generator": "river", "start_money": 5500, "start_materials": { "timber": 150, "stone": 110, "clay": 60 },
 		"world_pos": [12.2, 42.35],
 		"partners": { "roma": "land", "capua": "land", "aquileia": "land", "lugdunum": "land",
 		              "massilia": "sea", "carthago": "sea", "syracusae": "sea", "athenae": "sea", "alexandria": "sea", "gades": "sea" }
@@ -12,7 +12,7 @@
 		"name": "Bucht von Neapolis",
 		"city": "Vesuvia", "region": "Campania", "difficulty": "Mittel", "order": 1,
 		"desc": "Eine sonnige Küste unter einem schlafenden Vulkan. Die Asche hat den Boden fruchtbar gemacht, der Hafen öffnet die Welt – aber der Platz ist knapp.",
-		"size": 128, "seed": 2718, "generator": "coast", "start_money": 6500,
+		"size": 128, "seed": 2718, "generator": "coast", "start_money": 4500, "start_materials": { "timber": 130, "stone": 90, "clay": 50 },
 		"world_pos": [14.25, 40.83],
 		"partners": { "roma": "land", "capua": "land", "aquileia": "land",
 		              "syracusae": "sea", "athenae": "sea", "carthago": "sea", "alexandria": "sea", "massilia": "sea", "antiochia": "sea", "tarraco": "sea" }
@@ -21,7 +21,7 @@
 		"name": "Provincia Africa",
 		"city": "Leptis Nova", "region": "Africa Proconsularis", "difficulty": "Schwer", "order": 2,
 		"desc": "Trockenes Land zwischen Wüste und Meer. Nur entlang des Wadis und um die Oase gedeiht Getreide, doch die Felsen bergen Marmor und Erz.",
-		"size": 128, "seed": 1618, "generator": "desert", "start_money": 5000,
+		"size": 128, "seed": 1618, "generator": "desert", "start_money": 3600, "start_materials": { "timber": 120, "stone": 90, "clay": 40 },
 		"world_pos": [9.4, 36.3],
 		"partners": { "carthago": "land", "alexandria": "land",
 		              "roma": "sea", "syracusae": "sea", "gades": "sea", "massilia": "sea", "athenae": "sea", "antiochia": "sea", "tarraco": "sea", "byzantium": "sea" }

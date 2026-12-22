@@ -258,7 +258,7 @@ func _page_finance(page: VBoxContainer) -> void:
 	_cell(g, "Dieses Jahr", UITheme.ACCENT, true)
 	_cell(g, "Letztes Jahr", UITheme.ACCENT, true)
 	var rows := [["Einnahmen", ""], ["Steuern", "taxes"], ["Exporte", "exports"], ["Geschenke der Götter", "gifts"],
-			["Ausgaben", ""], ["Löhne", "wages"], ["Bauten & Routen", "construction"], ["Importe", "imports"], ["Feste", "festivals"]]
+			["Ausgaben", ""], ["Löhne", "wages"], ["Instandhaltung", "upkeep"], ["Bauten & Routen", "construction"], ["Importe", "imports"], ["Feste", "festivals"]]
 	for r in rows:
 		if r[1] == "":
 			_cell(g, r[0], UITheme.ACCENT, true)
@@ -273,7 +273,7 @@ func _page_finance(page: VBoxContainer) -> void:
 	for k in ["taxes", "exports", "gifts"]:
 		net_this += int(city.records.this.get(k, 0))
 		net_last += int(city.records.last.get(k, 0))
-	for k in ["wages", "construction", "imports", "festivals"]:
+	for k in ["wages", "upkeep", "construction", "imports", "festivals"]:
 		net_this -= int(city.records.this.get(k, 0))
 		net_last -= int(city.records.last.get(k, 0))
 	_cell(g, "Saldo", UITheme.ACCENT, true)

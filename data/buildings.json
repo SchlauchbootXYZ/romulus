@@ -13,16 +13,16 @@
 		"desc": "Mit Travertin gepflasterter Platz. Lässt sich als Fläche aufziehen, auch über Straßen und Wege, ist begehbar und macht die Umgebung schöner."
 	},
 	"aqueduct": {
-		"name": "Aquädukt", "category": "water_health", "kind": "aqueduct", "size": 1, "cost": 8, "rank": 1,
+		"name": "Aquädukt", "category": "water_health", "kind": "aqueduct", "size": 1, "cost": 8, "materials": { "stone": 2 }, "rank": 1,
 		"desc": "Leitet Wasser vom Schöpfwerk zum Nymphäum. Lässt sich als Strecke ziehen und führt auf Bögen quer über Straßen und Flüsse."
 	},
 	"waterwheel": {
-		"name": "Schöpfwerk", "category": "water_health", "kind": "waterworks", "size": 2, "cost": 120, "rank": 1,
+		"name": "Schöpfwerk", "category": "water_health", "kind": "waterworks", "size": 2, "cost": 120, "materials": { "timber": 20, "stone": 10 }, "rank": 1,
 		"requires": "water_near", "desirability": [-1, 2], "fire": 0, "damage": 3,
 		"desc": "Ein Schöpfrad hebt Wasser aus Fluss, See oder Meer in den Aquädukt. Muss nahe am Wasser stehen und speist bis zu drei Nymphäen."
 	},
 	"nymphaeum": {
-		"name": "Nymphäum", "category": "water_health", "kind": "waterworks", "size": 2, "cost": 160, "rank": 1,
+		"name": "Nymphäum", "category": "water_health", "kind": "waterworks", "size": 2, "cost": 160, "materials": { "stone": 30, "clay": 10 }, "rank": 1,
 		"desirability": [8, 4], "fire": 0, "damage": 2,
 		"desc": "Prächtiges Brunnenhaus am Aquädukt. Versorgt alle Häuser im Umkreis von 10 Feldern mit Wasser, ganz ohne Wasserträgerinnen, und senkt die Brandgefahr."
 	},
@@ -31,42 +31,42 @@
 		"desc": "Bauplatz für Plebejer. Mit Wasser, Nahrung, Tempeln und Waren wächst das Haus vom Zelt zur Insula."
 	},
 	"villa": {
-		"name": "Villa", "category": "housing", "kind": "house", "house_type": "patrician", "size": 3, "cost": 60, "rank": 2,
+		"name": "Villa", "category": "housing", "kind": "house", "house_type": "patrician", "size": 3, "cost": 60, "materials": { "timber": 10, "stone": 10, "clay": 10 }, "rank": 2,
 		"desc": "Bauplatz für Patrizier. Sie arbeiten nicht, zahlen aber hohe Steuern – und stellen hohe Ansprüche."
 	},
 
 	"farm_wheat": {
-		"name": "Weizenfarm", "category": "food", "kind": "farm", "size": 3, "cost": 40, "workers": 8, "labor": "food",
+		"name": "Weizenfarm", "category": "food", "kind": "farm", "size": 3, "cost": 40, "materials": { "timber": 5 }, "workers": 8, "labor": "food",
 		"produces": "wheat", "cycle": 170, "batch": 10, "requires": "fertile",
 		"desirability": [-2, 2], "fire": 3, "damage": 2,
 		"desc": "Baut Weizen auf fruchtbarem Boden an. Je fruchtbarer, desto reicher die Ernte."
 	},
 	"farm_vegetables": {
-		"name": "Gemüsegarten", "category": "food", "kind": "farm", "size": 3, "cost": 40, "workers": 8, "labor": "food",
+		"name": "Gemüsegarten", "category": "food", "kind": "farm", "size": 3, "cost": 40, "materials": { "timber": 5 }, "workers": 8, "labor": "food",
 		"produces": "vegetables", "cycle": 190, "batch": 10, "requires": "fertile",
 		"desirability": [-1, 2], "fire": 3, "damage": 2,
 		"desc": "Bohnen, Kohl und Lauch für die Märkte der Stadt. Braucht fruchtbaren Boden."
 	},
 	"pig_farm": {
-		"name": "Schweinezucht", "category": "food", "kind": "farm", "size": 3, "cost": 60, "workers": 8, "labor": "food", "rank": 2,
+		"name": "Schweinezucht", "category": "food", "kind": "farm", "size": 3, "cost": 60, "materials": { "timber": 12 }, "workers": 8, "labor": "food", "rank": 2,
 		"produces": "meat", "cycle": 210, "batch": 10,
 		"desirability": [-6, 3], "fire": 4, "damage": 2,
 		"desc": "Liefert Fleisch und gedeiht auf jedem Boden. Riecht allerdings streng."
 	},
 	"fishing_wharf": {
-		"name": "Fischerei", "category": "food", "kind": "farm", "size": 2, "cost": 60, "workers": 6, "labor": "food",
+		"name": "Fischerei", "category": "food", "kind": "farm", "size": 2, "cost": 60, "materials": { "timber": 12 }, "workers": 6, "labor": "food",
 		"produces": "fish", "cycle": 190, "batch": 10, "requires": "shore",
 		"desirability": [-3, 2], "fire": 5, "damage": 3,
 		"desc": "Fischer fahren vom Ufer aus. Muss direkt am Wasser stehen."
 	},
 	"market": {
-		"name": "Markt", "category": "food", "kind": "market", "size": 2, "cost": 50, "workers": 5, "labor": "food",
+		"name": "Markt", "category": "food", "kind": "market", "size": 2, "cost": 50, "materials": { "timber": 10 }, "workers": 5, "labor": "food",
 		"walker": "market_lady",
 		"desirability": [-2, 2], "fire": 5, "damage": 4,
 		"desc": "Die Einkäuferin holt Nahrung und Waren aus den Speichern, die Marktfrau bringt sie zu den Häusern."
 	},
 	"granary": {
-		"name": "Kornspeicher", "category": "food", "kind": "storage", "storage": "food", "size": 3, "cost": 120, "workers": 6, "labor": "food",
+		"name": "Kornspeicher", "category": "food", "kind": "storage", "storage": "food", "size": 3, "cost": 120, "materials": { "timber": 20, "stone": 10 }, "workers": 6, "labor": "food",
 		"capacity": 400,
 		"desirability": [-3, 3], "fire": 6, "damage": 4,
 		"desc": "Lagert bis zu 400 Einheiten Nahrung für die Märkte."
@@ -76,7 +76,7 @@
 		"name": "Holzfäller", "category": "industry", "kind": "farm", "size": 2, "cost": 40, "workers": 6, "labor": "industry",
 		"produces": "timber", "cycle": 190, "batch": 10, "requires": "trees",
 		"desirability": [-3, 2], "fire": 8, "damage": 3,
-		"desc": "Schlägt Holz in nahen Wäldern (Bäume im Umkreis von 3 Feldern)."
+		"desc": "Schlägt Bauholz in nahen Wäldern (Bäume im Umkreis von 3 Feldern)."
 	},
 	"clay_pit": {
 		"name": "Tongrube", "category": "industry", "kind": "farm", "size": 2, "cost": 40, "workers": 6, "labor": "industry",
@@ -85,55 +85,61 @@
 		"desc": "Gräbt Ton aus feuchtem Boden. Muss höchstens 3 Felder von Wasser entfernt sein."
 	},
 	"farm_olives": {
-		"name": "Olivenhain", "category": "industry", "kind": "farm", "size": 3, "cost": 50, "workers": 8, "labor": "industry", "rank": 1,
+		"name": "Olivenhain", "category": "industry", "kind": "farm", "size": 3, "cost": 50, "materials": { "timber": 8 }, "workers": 8, "labor": "industry", "rank": 1,
 		"produces": "olives", "cycle": 180, "batch": 10, "requires": "fertile",
 		"desirability": [0, 1], "fire": 3, "damage": 2,
 		"desc": "Olivenbäume auf fruchtbarem Boden. Die Ölpresse macht daraus Olivenöl."
 	},
 	"farm_vines": {
-		"name": "Weinberg", "category": "industry", "kind": "farm", "size": 3, "cost": 60, "workers": 8, "labor": "industry", "rank": 2,
+		"name": "Weinberg", "category": "industry", "kind": "farm", "size": 3, "cost": 60, "materials": { "timber": 8 }, "workers": 8, "labor": "industry", "rank": 2,
 		"produces": "grapes", "cycle": 190, "batch": 10, "requires": "fertile",
 		"desirability": [0, 1], "fire": 3, "damage": 2,
 		"desc": "Reben auf fruchtbarem Boden, Grundlage für Wein."
 	},
+	"stone_quarry": {
+		"name": "Steinbruch", "category": "industry", "kind": "farm", "size": 2, "cost": 60, "workers": 8, "labor": "industry",
+		"produces": "stone", "cycle": 180, "batch": 10, "requires": "rock",
+		"desirability": [-5, 3], "fire": 0, "damage": 6,
+		"desc": "Bricht Bausteine, die fast jedes größere Gebäude braucht. Muss an Felsen stehen."
+	},
 	"iron_mine": {
-		"name": "Erzmine", "category": "industry", "kind": "farm", "size": 2, "cost": 100, "workers": 10, "labor": "industry", "rank": 3,
+		"name": "Erzmine", "category": "industry", "kind": "farm", "size": 2, "cost": 100, "materials": { "timber": 25 }, "workers": 10, "labor": "industry", "rank": 3,
 		"produces": "iron", "cycle": 230, "batch": 10, "requires": "ore",
 		"desirability": [-8, 4], "fire": 3, "damage": 10,
 		"desc": "Fördert Eisenerz. Muss an rötlichen Erzfelsen stehen."
 	},
 	"marble_quarry": {
-		"name": "Marmorbruch", "category": "industry", "kind": "farm", "size": 2, "cost": 100, "workers": 10, "labor": "industry", "rank": 3,
+		"name": "Marmorbruch", "category": "industry", "kind": "farm", "size": 2, "cost": 100, "materials": { "timber": 20, "stone": 10 }, "workers": 10, "labor": "industry", "rank": 3,
 		"produces": "marble", "cycle": 250, "batch": 10, "requires": "marble",
 		"desirability": [-6, 3], "fire": 2, "damage": 8,
 		"desc": "Bricht weißen Marmor – begehrt in der ganzen Welt. Muss an Marmorfelsen stehen."
 	},
 	"pottery": {
-		"name": "Töpferei", "category": "industry", "kind": "workshop", "size": 2, "cost": 60, "workers": 8, "labor": "industry",
+		"name": "Töpferei", "category": "industry", "kind": "workshop", "size": 2, "cost": 60, "materials": { "timber": 10, "clay": 15 }, "workers": 8, "labor": "industry",
 		"consumes": "clay", "produces": "pottery", "cycle": 200, "batch": 10,
 		"desirability": [-4, 3], "fire": 12, "damage": 4,
 		"desc": "Brennt Ton zu Keramik, die jedes bessere Haus braucht."
 	},
 	"oil_press": {
-		"name": "Ölpresse", "category": "industry", "kind": "workshop", "size": 2, "cost": 70, "workers": 8, "labor": "industry", "rank": 1,
+		"name": "Ölpresse", "category": "industry", "kind": "workshop", "size": 2, "cost": 70, "materials": { "timber": 10, "stone": 10 }, "workers": 8, "labor": "industry", "rank": 1,
 		"consumes": "olives", "produces": "oil", "cycle": 200, "batch": 10,
 		"desirability": [-4, 3], "fire": 10, "damage": 4,
 		"desc": "Presst Oliven zu Öl für Lampen, Küche und Handel."
 	},
 	"winery": {
-		"name": "Kelterei", "category": "industry", "kind": "workshop", "size": 2, "cost": 80, "workers": 8, "labor": "industry", "rank": 2,
+		"name": "Kelterei", "category": "industry", "kind": "workshop", "size": 2, "cost": 80, "materials": { "timber": 10, "stone": 10 }, "workers": 8, "labor": "industry", "rank": 2,
 		"consumes": "grapes", "produces": "wine", "cycle": 220, "batch": 10,
 		"desirability": [-3, 3], "fire": 8, "damage": 4,
 		"desc": "Keltert Trauben zu Wein."
 	},
 	"carpenter": {
-		"name": "Schreinerei", "category": "industry", "kind": "workshop", "size": 2, "cost": 80, "workers": 8, "labor": "industry", "rank": 2,
+		"name": "Schreinerei", "category": "industry", "kind": "workshop", "size": 2, "cost": 80, "materials": { "timber": 20 }, "workers": 8, "labor": "industry", "rank": 2,
 		"consumes": "timber", "produces": "furniture", "cycle": 220, "batch": 10,
 		"desirability": [-4, 3], "fire": 14, "damage": 4,
 		"desc": "Fertigt Möbel aus Holz."
 	},
 	"smithy": {
-		"name": "Schmiede", "category": "industry", "kind": "workshop", "size": 2, "cost": 100, "workers": 10, "labor": "industry", "rank": 3,
+		"name": "Schmiede", "category": "industry", "kind": "workshop", "size": 2, "cost": 100, "materials": { "timber": 10, "stone": 20 }, "workers": 10, "labor": "industry", "rank": 3,
 		"consumes": "iron", "produces": "weapons", "cycle": 240, "batch": 10,
 		"desirability": [-6, 3], "fire": 16, "damage": 5,
 		"desc": "Schmiedet Waffen – ein lohnendes Exportgut."
@@ -146,7 +152,7 @@
 		"desc": "Lagert bis zu 320 Einheiten Waren. Hier treiben Karawanen und Schiffe Handel."
 	},
 	"dock": {
-		"name": "Hafen", "category": "storage", "kind": "dock", "size": 3, "cost": 200, "workers": 10, "labor": "commerce", "rank": 2,
+		"name": "Hafen", "category": "storage", "kind": "dock", "size": 3, "cost": 200, "materials": { "timber": 40, "stone": 30 }, "workers": 10, "labor": "commerce", "rank": 2,
 		"requires": "shore",
 		"desirability": [-6, 4], "fire": 6, "damage": 5,
 		"desc": "Hier legen Handelsschiffe an. Muss am Wasser stehen und braucht Lagerhäuser im selben Straßennetz."
@@ -154,130 +160,130 @@
 
 	"well": {
 		"name": "Brunnen", "category": "water_health", "kind": "service", "service": "water", "walker": "water_carrier",
-		"size": 1, "cost": 25, "workers": 2, "labor": "infrastructure",
+		"size": 1, "cost": 25, "materials": { "stone": 4 }, "workers": 2, "labor": "infrastructure",
 		"desirability": [1, 1], "fire": 0, "damage": 3,
 		"desc": "Die Wasserträgerin versorgt die Häuser entlang ihres Weges mit frischem Wasser."
 	},
 	"doctor": {
 		"name": "Medicus", "category": "water_health", "kind": "service", "service": "health", "walker": "doctor",
-		"size": 1, "cost": 40, "workers": 3, "labor": "services",
+		"size": 1, "cost": 40, "materials": { "timber": 5, "clay": 5 }, "workers": 3, "labor": "services",
 		"desirability": [0, 1], "fire": 3, "damage": 3,
 		"desc": "Der Arzt besucht die Häuser und hält die Bewohner gesund."
 	},
 	"baths": {
 		"name": "Thermen", "category": "water_health", "kind": "service", "service": "baths", "walker": "bath_attendant",
-		"size": 3, "cost": 160, "workers": 8, "labor": "services", "rank": 2,
+		"size": 3, "cost": 160, "materials": { "timber": 15, "stone": 40, "clay": 25 }, "workers": 8, "labor": "services", "rank": 2,
 		"desirability": [5, 4], "fire": 4, "damage": 6,
 		"desc": "Warme Bäder, Treffpunkt der Bürger. Steigert Ansehen und Gesundheit."
 	},
 
 	"temple_jupiter": {
 		"name": "Tempel des Jupiter", "category": "religion", "kind": "service", "service": "religion", "walker": "priest", "god": "jupiter",
-		"size": 2, "cost": 90, "workers": 4, "labor": "services",
+		"size": 2, "cost": 90, "materials": { "timber": 10, "stone": 25, "clay": 10 }, "workers": 4, "labor": "services",
 		"desirability": [4, 3], "fire": 2, "damage": 3,
 		"desc": "Dem Göttervater geweiht. Ist er gnädig, schickt er Geschenke – zürnt er, schlägt der Blitz ein."
 	},
 	"temple_ceres": {
 		"name": "Tempel der Ceres", "category": "religion", "kind": "service", "service": "religion", "walker": "priest", "god": "ceres",
-		"size": 2, "cost": 90, "workers": 4, "labor": "services",
+		"size": 2, "cost": 90, "materials": { "timber": 10, "stone": 25, "clay": 10 }, "workers": 4, "labor": "services",
 		"desirability": [4, 3], "fire": 2, "damage": 3,
 		"desc": "Die Göttin der Ernte segnet Felder und Farmen."
 	},
 	"temple_neptune": {
 		"name": "Tempel des Neptun", "category": "religion", "kind": "service", "service": "religion", "walker": "priest", "god": "neptune",
-		"size": 2, "cost": 90, "workers": 4, "labor": "services", "rank": 1,
+		"size": 2, "cost": 90, "materials": { "timber": 10, "stone": 25, "clay": 10 }, "workers": 4, "labor": "services", "rank": 1,
 		"desirability": [4, 3], "fire": 2, "damage": 3,
 		"desc": "Der Herr der Meere schützt Fischer und Handelsschiffe."
 	},
 	"temple_venus": {
 		"name": "Tempel der Venus", "category": "religion", "kind": "service", "service": "religion", "walker": "priest", "god": "venus",
-		"size": 2, "cost": 90, "workers": 4, "labor": "services", "rank": 1,
+		"size": 2, "cost": 90, "materials": { "timber": 10, "stone": 25, "clay": 10 }, "workers": 4, "labor": "services", "rank": 1,
 		"desirability": [4, 3], "fire": 2, "damage": 3,
 		"desc": "Die Göttin der Liebe und Schönheit macht die Bürger zufrieden."
 	},
 	"temple_mercury": {
 		"name": "Tempel des Mercur", "category": "religion", "kind": "service", "service": "religion", "walker": "priest", "god": "mercury",
-		"size": 2, "cost": 90, "workers": 4, "labor": "services", "rank": 1,
+		"size": 2, "cost": 90, "materials": { "timber": 10, "stone": 25, "clay": 10 }, "workers": 4, "labor": "services", "rank": 1,
 		"desirability": [4, 3], "fire": 2, "damage": 3,
 		"desc": "Der Gott der Händler sorgt für gute Preise."
 	},
 	"temple_vulcan": {
 		"name": "Tempel des Vulcanus", "category": "religion", "kind": "service", "service": "religion", "walker": "priest", "god": "vulcan",
-		"size": 2, "cost": 90, "workers": 4, "labor": "services", "rank": 1,
+		"size": 2, "cost": 90, "materials": { "timber": 10, "stone": 25, "clay": 10 }, "workers": 4, "labor": "services", "rank": 1,
 		"desirability": [4, 3], "fire": 2, "damage": 3,
 		"desc": "Der Gott des Feuers und der Schmiede. Erzürnt, legt er Brände."
 	},
 
 	"school": {
 		"name": "Schule", "category": "culture", "kind": "service", "service": "education", "walker": "teacher",
-		"size": 2, "cost": 80, "workers": 5, "labor": "services", "rank": 1,
+		"size": 2, "cost": 80, "materials": { "timber": 10, "stone": 10, "clay": 15 }, "workers": 5, "labor": "services", "rank": 1,
 		"desirability": [1, 2], "fire": 4, "damage": 3,
 		"desc": "Der Lehrer unterrichtet die Kinder im Lesen, Schreiben und Rechnen."
 	},
 	"library": {
 		"name": "Bibliothek", "category": "culture", "kind": "service", "service": "library", "walker": "librarian",
-		"size": 2, "cost": 120, "workers": 6, "labor": "services", "rank": 3,
+		"size": 2, "cost": 120, "materials": { "timber": 15, "stone": 25, "marble": 10 }, "workers": 6, "labor": "services", "rank": 3,
 		"desirability": [3, 3], "fire": 6, "damage": 3,
 		"desc": "Schriftrollen der Griechen und Römer für die gebildeten Bürger."
 	},
 	"theater": {
 		"name": "Theater", "category": "culture", "kind": "service", "service": "theater", "walker": "actor",
-		"size": 3, "cost": 150, "workers": 8, "labor": "services", "rank": 2,
+		"size": 3, "cost": 150, "materials": { "timber": 20, "stone": 50 }, "workers": 8, "labor": "services", "rank": 2,
 		"desirability": [3, 3], "fire": 5, "damage": 4,
 		"desc": "Komödien und Tragödien. Schauspieler ziehen durch die Straßen."
 	},
 	"amphitheater": {
 		"name": "Amphitheater", "category": "culture", "kind": "service", "service": "arena", "walker": "gladiator",
-		"size": 4, "cost": 400, "workers": 16, "labor": "services", "rank": 4,
+		"size": 4, "cost": 400, "materials": { "timber": 40, "stone": 140, "marble": 20 }, "workers": 16, "labor": "services", "rank": 4,
 		"desirability": [-2, 4], "fire": 4, "damage": 6,
 		"desc": "Gladiatorenkämpfe begeistern die Massen – und die Patrizier."
 	},
 	"ball_court": {
 		"name": "Ballspielplatz", "category": "culture", "kind": "service", "service": "sport", "walker": "athlete",
-		"size": 2, "cost": 60, "workers": 2, "labor": "services", "rank": 1,
+		"size": 2, "cost": 60, "materials": { "timber": 5, "stone": 5 }, "workers": 2, "labor": "services", "rank": 1,
 		"desirability": [3, 2], "fire": 1, "damage": 1,
 		"desc": "Trigon ist das Lieblingsspiel der Römer: drei Spieler, ein Ball, viel Gelächter. Sport hebt die Stimmung."
 	},
 	"palaestra": {
 		"name": "Palaestra", "category": "culture", "kind": "service", "service": "sport", "walker": "athlete",
-		"size": 3, "cost": 180, "workers": 6, "labor": "services", "rank": 2,
+		"size": 3, "cost": 180, "materials": { "timber": 10, "stone": 35, "clay": 20 }, "workers": 6, "labor": "services", "rank": 2,
 		"desirability": [5, 4], "fire": 3, "damage": 3,
 		"desc": "Übungshof mit Säulenhallen für Ringer, Läufer und Gewichtheber. Sport hebt die Stimmung."
 	},
 	"stadium": {
 		"name": "Stadion", "category": "culture", "kind": "service", "service": "sport", "walker": "athlete",
-		"size": 4, "cost": 350, "workers": 10, "labor": "services", "rank": 3,
+		"size": 4, "cost": 350, "materials": { "timber": 20, "stone": 90 }, "workers": 10, "labor": "services", "rank": 3,
 		"desirability": [6, 5], "fire": 2, "damage": 5,
 		"desc": "Wettläufe und Diskuswerfen vor vollen Rängen. Sport hebt die Stimmung."
 	},
 	"circus": {
 		"name": "Circus", "category": "culture", "kind": "service", "service": "races", "walker": "charioteer",
-		"size": 5, "cost": 900, "workers": 24, "labor": "services", "rank": 4,
+		"size": 5, "cost": 900, "materials": { "timber": 60, "stone": 200, "marble": 30 }, "workers": 24, "labor": "services", "rank": 4,
 		"desirability": [-3, 5], "fire": 5, "damage": 6,
 		"desc": "Vier Parteien, sieben Runden, eine Ziellinie. Beim Wagenrennen vergisst die ganze Stadt ihre Sorgen."
 	},
 
 	"forum": {
 		"name": "Forum", "category": "admin", "kind": "service", "service": "tax", "walker": "tax_collector",
-		"size": 2, "cost": 80, "workers": 6, "labor": "admin",
+		"size": 2, "cost": 80, "materials": { "timber": 10, "stone": 20, "clay": 10 }, "workers": 6, "labor": "admin",
 		"desirability": [3, 2], "fire": 3, "damage": 3,
 		"desc": "Der Steuereintreiber besucht die Häuser. Ohne ihn zahlt niemand Steuern."
 	},
 	"senate": {
 		"name": "Senat", "category": "admin", "kind": "service", "service": "tax", "walker": "tax_collector", "unique": true,
-		"size": 4, "cost": 600, "workers": 16, "labor": "admin", "rank": 4,
+		"size": 4, "cost": 600, "materials": { "timber": 40, "stone": 120, "clay": 40, "marble": 60 }, "workers": 16, "labor": "admin", "rank": 4,
 		"desirability": [10, 5], "fire": 2, "damage": 4,
 		"desc": "Sitz der Stadtverwaltung. Erhöht die Steuereinnahmen der ganzen Stadt um ein Fünftel."
 	},
 	"prefecture": {
 		"name": "Vigiles-Wache", "category": "admin", "kind": "service", "service": "fire", "walker": "prefect",
-		"size": 1, "cost": 30, "workers": 4, "labor": "infrastructure",
+		"size": 1, "cost": 30, "materials": { "timber": 5, "stone": 5 }, "workers": 4, "labor": "infrastructure",
 		"desirability": [-1, 1], "fire": 0, "damage": 3,
 		"desc": "Der Vigil verhütet Brände auf seinen Runden und eilt zum Löschen, wenn es brennt."
 	},
 	"engineer": {
 		"name": "Baumeisterei", "category": "admin", "kind": "service", "service": "repair", "walker": "engineer",
-		"size": 1, "cost": 30, "workers": 4, "labor": "infrastructure",
+		"size": 1, "cost": 30, "materials": { "timber": 5, "stone": 5 }, "workers": 4, "labor": "infrastructure",
 		"desirability": [0, 1], "fire": 3, "damage": 0,
 		"desc": "Der Baumeister prüft Mauern und Dächer und verhindert Einstürze."
 	},
@@ -333,27 +339,27 @@
 		"desc": "Springbrunnen, Blumenbeete und ein Laubengang mit Blauregen."
 	},
 	"park": {
-		"name": "Park", "category": "parks", "kind": "decoration", "size": 3, "cost": 120, "rank": 1,
+		"name": "Park", "category": "parks", "kind": "decoration", "size": 3, "cost": 120, "materials": { "stone": 10 }, "rank": 1,
 		"desirability": [12, 5],
 		"desc": "Alte Bäume, Blumen, Bänke und ein Teich mit Seerosen."
 	},
 	"sacred_grove": {
-		"name": "Heiliger Hain", "category": "parks", "kind": "decoration", "size": 4, "cost": 350, "rank": 3,
+		"name": "Heiliger Hain", "category": "parks", "kind": "decoration", "size": 4, "cost": 350, "materials": { "stone": 20 }, "rank": 3,
 		"desirability": [18, 6],
 		"desc": "Ein Rundtempel zwischen Pinien und Zypressen, Ort der Stille."
 	},
 	"statue": {
-		"name": "Statue", "category": "decoration", "kind": "decoration", "size": 1, "cost": 30, "rank": 1,
+		"name": "Statue", "category": "decoration", "kind": "decoration", "size": 1, "cost": 30, "materials": { "stone": 8 }, "rank": 1,
 		"desirability": [6, 4],
 		"desc": "Eine Bronzestatue zu Ehren der Ahnen."
 	},
 	"statue_large": {
-		"name": "Reiterstandbild", "category": "decoration", "kind": "decoration", "size": 2, "cost": 120, "rank": 3,
+		"name": "Reiterstandbild", "category": "decoration", "kind": "decoration", "size": 2, "cost": 120, "materials": { "stone": 10, "marble": 15 }, "rank": 3,
 		"desirability": [12, 5],
 		"desc": "Ein prächtiges Reiterstandbild auf Marmorsockel."
 	},
 	"triumphal_arch": {
-		"name": "Triumphbogen", "category": "decoration", "kind": "decoration", "size": 3, "cost": 1200, "rank": 5, "unique": true,
+		"name": "Triumphbogen", "category": "decoration", "kind": "decoration", "size": 3, "cost": 1200, "materials": { "stone": 80, "marble": 100 }, "rank": 5, "unique": true,
 		"desirability": [20, 6],
 		"desc": "Das Denkmal einer großen Stadt. Nur einmal erlaubt."
 	}

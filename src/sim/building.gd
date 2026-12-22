@@ -210,7 +210,7 @@ static func from_dict(d: Dictionary) -> Building:
 	b.spawn_timer = int(d.spawn_timer)
 	b.fertility_factor = float(d.fert)
 	if not (d.accept as Dictionary).is_empty():
-		b.accept = d.accept
+		b.accept.merge(d.accept, true)   # neue Waren behalten ihre Voreinstellung
 	b.level = int(d.level)
 	b.pop = int(d.pop)
 	b.services = _int_dict(d.services)

@@ -144,6 +144,21 @@ def granary(rng, M):
     windows_y(x0, x1, y1 + 0.0, 0.75, 6, M, w=0.06, h=0.1)
     lib.door(1.5, y1 - 0.04, 0.34, 0.44, "+y", z=0.18)
     lib.steps(1.25, y1, 1.75, y1 + 0.2, 0, 3, 0.06, 0.08, "+y", M["stone"])
+    import industry as ind
+    # Lüftungsschlitze im Unterbau, Kragdach über der Rampe, Aufzugbalken, Waage und Kornreste
+    for i in range(12):
+        x = x0 + 0.12 + i * (x1 - x0 - 0.24) / 11
+        if abs(x - 1.5) > 0.32:
+            lib.box(x - 0.035, y1 - 0.01, 0.06, x + 0.035, y1 + 0.004, 0.13, M["black"], bevel=0)
+    ind.leanto(1.16, y1, 1.84, y1 + 0.26, 0.74, 0.62, M, "+y", "tiles_dark")
+    limb((x1 - 0.1, 1.22, 1.22), (x1 + 0.26, 1.22, 1.22), 0.022, M["wood"], 0.018)
+    limb((x1 + 0.22, 1.22, 1.20), (x1 + 0.22, 1.22, 0.34), 0.006, M["straw"], 0.006)
+    lib.box(x1 + 0.16, 1.16, 0.24, x1 + 0.28, 1.28, 0.34, M["wood_light"])
+    lib.box(x1 - 0.045, 1.10, 0.60, x1 + 0.006, 1.34, 0.92, M["wood_dark"])
+    for (x, y) in [(2.86, 2.36), (2.76, 2.44), (2.90, 2.50), (2.80, 2.34)]:
+        sack(x, y, M)
+    ind.handcart(0.40, 2.50, M)
+    ind.chips(1.5, 2.62, 0.4, 70, M["straw"], rng, 0.008)
 
 
 def warehouse(rng, M):
@@ -161,13 +176,36 @@ def warehouse(rng, M):
     # Der Hof bleibt frei: Warenstapel und Träger zeichnet das Spiel nach dem echten Bestand
     for i in range(4):
         crate(1.08 + (i % 2) * 0.13, 2.72 + (i // 2) * 0.12, M, 0.055)
-    lib.box(2.3, 2.3, 0, 2.6, 2.4, 0.06, M["wood"])  # Karren-Deichsel
+    import industry as ind
+    # Laderampe, Vordächer über den Toren, Karren, Fässer und Seilwerk
+    for i in range(4):
+        cx = 0.4 + i * 0.65
+        if cx > 0.95 and cx < 2.05:
+            ind.leanto(cx - 0.20, 0.95, cx + 0.20, 1.11, 0.55, 0.49, M, "+y", "tiles_dark")
+    lib.box(2.05, 2.10, 0, 2.90, 2.20, 0.09, M["stone"])
+    ind.planks(2.14, 2.22, 0.56, 0.12, 5, M, rng)
+    ind.handcart(0.30, 2.94 - 0.02, M)
+    for k in range(3):
+        x = 1.02 + k * 0.10
+        lib.cylinder(x, 1.04, 0, 0.12, 0.045, M["wood"], seg=14)
+        lib.cylinder(x, 1.04, 0.09, 0.10, 0.047, M["iron"], seg=14)
+    ind.logs(2.30, 2.84, 2.40, 3, 2, M, rng, 0.034)
 
 
 def farmhouse(M, x0=0.08, y0=0.08):
     house(x0, y0, x0 + 0.82, y0 + 0.72, 0.42, "plaster_ochre", M, axis="x", roof_h=0.26)
     door_y(x0 + 0.4, y0 + 0.72, M, w=0.12, h=0.24)
     windows_x(y0, y0 + 0.72, x0 + 0.82, 0.22, 1, M)
+    import industry as ind
+    # Hof: Regentonne, Leiter, Gerät an der Wand, Heuhaufen
+    rng = random.Random(8)
+    lib.cylinder(x0 + 0.72, y0 + 0.80, 0, 0.12, 0.046, M["wood"], seg=14)
+    lib.cylinder(x0 + 0.72, y0 + 0.80, 0.11, 0.123, 0.040, M["water"], seg=14)
+    ind.ladder((x0 + 0.94, y0 + 0.20, 0.0), (x0 + 0.86, y0 + 0.20, 0.44), M, 0.04)
+    for k in range(3):
+        limb((x0 + 0.10 + k * 0.05, y0 + 0.80, 0), (x0 + 0.11 + k * 0.05, y0 + 0.735, 0.30), 0.006, M["wood_light"], 0.006)
+    lib.box(x0 + 0.075, y0 + 0.732, 0.28, x0 + 0.135, y0 + 0.745, 0.31, M["iron"], bevel=0)
+    lib.blob(x0 + 0.90, y0 + 0.58, 0.0, 0.10, M["straw"], rz=0.13, disp=0.15, subdiv=3)
 
 
 # Ackerfläche einer 3×3-Farm: alles außer der Hofstelle bei (0,0). (x0, y0, x1, y1)
@@ -372,6 +410,15 @@ def pig_farm(rng, M):
             lib.blob(x0 + rng.uniform(0.2, 1.1), y0 + rng.uniform(0.2, 1.0), 0.0, rng.uniform(0.05, 0.09), M["soil_dark"], rz=0.02, disp=0.4, subdiv=2, seed=k)
     lib.box(0.2, 2.1, 0, 0.8, 2.6, 0.35, M["wood"])
     lib.gable_roof(0.2, 2.1, 0.8, 2.6, 0.35, 0.15, M["straw"], axis="x")
+    import industry as ind
+    ind.trough(1.72, 1.66, 2.24, 1.78, M, 0.07, "mudwater")
+    ind.trough(0.22, 1.12, 0.62, 1.22, M, 0.07, "mudwater")
+    for (x, y, r) in [(2.52, 0.40, 0.17), (2.66, 0.62, 0.12)]:
+        lib.blob(x, y, 0.0, r, M["straw"], rz=r * 1.3, disp=0.12, subdiv=3)
+        limb((x, y, 0), (x, y, r * 1.7), 0.010, M["wood"], 0.008)
+    ind.logs(2.40, 2.86, 0.98, 3, 2, M, rng, 0.034)
+    ind.handcart(0.42, 2.86, M)
+    ind.chips(0.9, 2.5, 0.30, 60, M["straw"], rng, 0.010)
 
 
 # ------------------------------------------------------------------ Ufergebäude (Wasser auf +x-Seite)
@@ -394,6 +441,17 @@ def fishing_wharf(rng, M):
     lib.mesh("net2", [(0.75, 1.33, 0.33), (0.75, 1.8, 0.33), (0.75, 1.8, 0.1), (0.75, 1.33, 0.1)], [(0, 1, 2, 3)], net, recalc=False)
     for i in range(3):
         crate(0.5 + i * 0.12, 1.1, M, 0.05)
+    import industry as ind
+    for (x, y) in [(0.90, 1.02), (0.82, 1.62), (0.93, 1.72)]:
+        basket(x, y, M, "fishskin" if "fishskin" in M else "marble", 1.1)
+    lib.box(1.86, 1.16, 0.12, 1.96, 1.26, 0.20, M["wood_light"])
+    for y in (0.98, 1.32):
+        limb((1.93, y, 0.10), (1.93, y, 0.34), 0.016, M["wood_dark"], 0.013)
+    limb((0.10, 1.05, 0.0), (0.16, 0.92, 0.40), 0.007, M["wood_light"], 0.006)
+    limb((0.18, 1.06, 0.0), (0.22, 0.92, 0.42), 0.007, M["wood_light"], 0.006)
+    lib.box(0.12, 1.55, 0.13, 0.62, 1.66, 0.145, M["wood"], bevel=0)
+    for k in range(7):
+        lib.blob(0.17 + k * 0.066, 1.605, 0.152, 0.030, M["iron"], ry=0.012, rz=0.008, disp=0, subdiv=2)
 
 
 def boat(x, y, M, axis="x", s=1.0, z=0.0):
@@ -416,6 +474,8 @@ def boat(x, y, M, axis="x", s=1.0, z=0.0):
 
 def dock(rng, M):
     lib.ground_plane(0.0, 0.0, 2.0, 3.0, M["travertine"])
+    import industry as ind
+    ind.crane(2.35, 1.95, 1.05, M, (0.42, -0.10), tread=True)
     # Lagerschuppen an Land
     house(0.1, 0.15, 1.2, 2.85, 0.6, "plaster", M, axis="y", roof_h=0.3)
     for i in range(3):
@@ -427,30 +487,18 @@ def dock(rng, M):
         crate(1.45 + (i % 2) * 0.2, 0.5 + i * 0.35, M, 0.07)
     for i in range(4):
         amphora(1.5 + (i % 2) * 0.1, 2.3 + (i // 2) * 0.1, M)
-    # Kran
-    lib.box(2.6, 1.4, 0.1, 2.7, 1.5, 1.0, M["wood"])
-    lib.box(2.0, 1.42, 0.9, 2.95, 1.48, 0.96, M["wood"])
-    lib.box(2.05, 1.44, 0.5, 2.07, 1.46, 0.9, M["canvas"], bevel=0)
-    crate(2.06, 1.45, M, 0.06)
+    crate(2.77, 1.85, M, 0.07)
+    for (y, n) in [(0.95, 3), (2.45, 2)]:
+        for k in range(n):
+            crate(2.12 + k * 0.17, y, M, 0.06)
+    ind.logs(1.42, 1.80, 1.35, 3, 2, M, rng, 0.036, axis="x")
+    for k in range(6):
+        ind.pot(2.16 + (k % 3) * 0.085, 0.30 + (k // 3) * 0.10, 0.10, 0.17, M["winejar"], 0.26)
     for (x, y) in [(2.8, 0.3), (2.8, 2.7)]:
         lib.cylinder(x, y, 0.1, 0.2, 0.04, M["stone_dark"], seg=8)
 
 
 # ------------------------------------------------------------------ Rohstoffe
-def lumber_camp(rng, M):
-    lib.ground_plane(0.0, 0.0, 2.0, 2.0, M["dirt"])
-    house(0.1, 0.1, 0.95, 0.85, 0.42, "wood", M, axis="x", roof_h=0.24, roof_mat="tiles_dark")
-    door_y(0.5, 0.85, M)
-    for row in range(3):
-        for k in range(4 - row):
-            y = 1.15 + k * 0.1 + row * 0.05
-            z = 0.05 + row * 0.085
-            log(0.55, 1.4, y, z, M)
-    for (x, y) in [(1.35, 0.45), (1.75, 0.35), (1.7, 0.8)]:
-        lib.cylinder(x, y, 0, 0.08, 0.07, M["bark"], seg=8)
-        lib.cylinder(x, y, 0.075, 0.085, 0.065, M["wood_light"], seg=8)
-
-
 def log(x0, x1, y, z, M):
     L = x1 - x0
     seg = 8
@@ -466,129 +514,6 @@ def log(x0, x1, y, z, M):
     lib.mesh("log", verts, faces, M["bark"], smooth=True)
     lib.mesh("logend", [(x1 + 0.001, y + math.cos(2 * math.pi * i / seg) * r, z + math.sin(2 * math.pi * i / seg) * r) for i in range(seg)],
              [tuple(range(seg))], M["wood_light"], recalc=False)
-
-
-def clay_pit(rng, M):
-    lib.ground_plane(0.0, 0.0, 2.0, 2.0, M["dirt"])
-    clay = lib.mat("clay", (0.62, 0.42, 0.30), noise=0.2, scale=12, bump=0.5)
-    lib.ground_plane(0.2, 0.2, 1.3, 1.3, M["soil_dark"], z=0.004)
-    lib.box(0.3, 0.3, 0.0, 1.2, 1.2, 0.012, M["water"], bevel=0)
-    for (x0, y0, x1, y1) in [(0.15, 0.15, 1.35, 0.25), (0.15, 0.15, 0.25, 1.35), (1.25, 0.15, 1.35, 1.35), (0.15, 1.25, 1.35, 1.35)]:
-        lib.box(x0, y0, 0, x1, y1, 0.06, clay)
-    # Ziegel zum Trocknen
-    for r in range(3):
-        for k in range(5):
-            x = 1.45 + r * 0.15
-            y = 0.25 + k * 0.15
-            lib.box(x - 0.05, y - 0.035, 0, x + 0.05, y + 0.035, 0.035, clay, bevel=0.005)
-    house(0.2, 1.45, 0.9, 1.9, 0.32, "wood", M, axis="x", roof_h=0.16, roof_mat="straw")
-
-
-def iron_mine(rng, M):
-    lib.ground_plane(0.0, 0.0, 2.0, 2.0, M["dirt"])
-    lib.blob(0.65, 0.6, 0.1, 0.62, M["rock"], rz=0.55, disp=0.6, tex_scale=0.3)
-    # Stolleneingang mit Holzrahmen
-    lib.box(0.9, 1.05, 0, 1.2, 1.12, 0.36, M["black"], bevel=0)
-    lib.box(0.86, 1.05, 0, 0.9, 1.16, 0.4, M["wood"])
-    lib.box(1.2, 1.05, 0, 1.24, 1.16, 0.4, M["wood"])
-    lib.box(0.84, 1.05, 0.38, 1.26, 1.18, 0.43, M["wood"])
-    # Gleise und Lore
-    lib.box(1.0, 1.15, 0, 1.02, 1.95, 0.01, M["iron"], bevel=0)
-    lib.box(1.1, 1.15, 0, 1.12, 1.95, 0.01, M["iron"], bevel=0)
-    lib.box(0.98, 1.5, 0.04, 1.14, 1.7, 0.16, M["wood"])
-    lib.blob(1.06, 1.6, 0.17, 0.06, M["rock_ore"], disp=0.5, subdiv=1)
-    for (x, y) in [(1.5, 0.5), (1.65, 0.7), (1.5, 1.6)]:
-        lib.blob(x, y, 0.03, 0.14, M["rock_ore"], rz=0.08, disp=0.6, subdiv=2)
-    house(1.3, 1.25, 1.9, 1.9, 0.3, "wood", M, axis="y", roof_h=0.14, roof_mat="tiles_dark")
-
-
-def marble_quarry(rng, M):
-    lib.ground_plane(0.0, 0.0, 2.0, 2.0, M["dirt"])
-    for i in range(3):
-        h = 0.5 - i * 0.16
-        lib.box(0.1, 0.1 + i * 0.3, 0, 1.3 - i * 0.25, 0.4 + i * 0.3, h, M["rock_marble"], bevel=0.01)
-    for (x, y) in [(1.5, 0.4), (1.6, 0.65), (1.45, 1.4), (1.25, 1.65)]:
-        lib.box(x - 0.1, y - 0.07, 0, x + 0.1, y + 0.07, 0.13, M["marble"])
-    # Holzkran
-    lib.box(0.9, 1.3, 0, 0.95, 1.35, 0.8, M["wood"])
-    lib.box(0.5, 1.3, 0.75, 1.3, 1.35, 0.8, M["wood"])
-    lib.box(0.52, 1.31, 0.4, 0.54, 1.33, 0.75, M["canvas"], bevel=0)
-    lib.box(0.45, 1.25, 0.3, 0.62, 1.4, 0.42, M["marble"])
-    lib.box(1.7, 1.6, 0, 1.9, 1.9, 0.28, M["wood_light"])
-
-
-# ------------------------------------------------------------------ Werkstätten
-def workshop_base(M, wall="plaster", x1=1.15):
-    lib.ground_plane(0.0, 0.0, 2.0, 2.0, M["dirt"])
-    house(0.1, 0.1, x1, 1.2, 0.55, wall, M, axis="y", roof_h=0.3)
-    door_y(0.6, 1.2, M)
-    windows_x(0.1, 1.2, x1, 0.3, 2, M)
-
-
-def shed(x0, y0, x1, y1, h, M):
-    for (x, y) in [(x0, y0), (x1, y0), (x0, y1), (x1, y1)]:
-        lib.box(x - 0.025, y - 0.025, 0, x + 0.025, y + 0.025, h, M["wood"])
-    lib.mesh("shed_roof", [(x0 - 0.05, y0 - 0.05, h + 0.06), (x1 + 0.05, y0 - 0.05, h + 0.06), (x1 + 0.05, y1 + 0.05, h - 0.04),
-                           (x0 - 0.05, y1 + 0.05, h - 0.04)], [(0, 1, 2, 3)], M["tiles"], recalc=False)
-
-
-def pottery(rng, M):
-    workshop_base(M, "plaster_ochre")
-    # Brennofen
-    lib.blob(1.5, 0.6, 0.0, 0.36, M["brick"], rz=0.42, disp=0.05)
-    lib.box(1.5, 0.84, 0.0, 1.62, 0.95, 0.16, M["black"], bevel=0)
-    lib.cone(1.56, 0.9, 0.0, 0.08, 0.05, M["fire"], seg=6)
-    lib.cylinder(1.45, 0.55, 0.35, 0.55, 0.06, M["brick"], seg=8)
-    lib.box(0.2, 1.35, 0, 0.9, 1.5, 0.3, M["wood"])
-    for i in range(5):
-        lib.cylinder(0.27 + i * 0.14, 1.42, 0.3, 0.36, 0.035, M["terracotta"], seg=8, r_top=0.045)
-
-
-def oil_press(rng, M):
-    workshop_base(M, "plaster")
-    # Offene Mühle: Becken, Mahlgut, Läuferstein; der Müller läuft im Spiel im Kreis
-    lib.cylinder(1.45, 0.70, 0, 0.006, 0.47, M["travertine"], seg=30)
-    lib.cylinder(1.45, 0.70, 0, 0.12, 0.25, M["stone"], seg=28)
-    lib.cylinder(1.45, 0.70, 0.10, 0.128, 0.21, M["olive_fruit"], seg=28)
-    lib.cylinder(1.45, 0.70, 0.12, 0.27, 0.11, M["stone_dark"], seg=20, r_top=0.09)
-    lib.cylinder(1.45, 0.70, 0.26, 0.42, 0.022, M["wood"], seg=10)
-
-
-def winery(rng, M):
-    workshop_base(M, "plaster_red")
-    # Dolia (große Tonfässer)
-    for i in range(6):
-        x = 1.35 + (i % 3) * 0.22
-        y = 0.4 + (i // 3) * 0.3
-        lib.blob(x, y, 0.1, 0.1, M["terracotta"], rz=0.14, disp=0, subdiv=2)
-        lib.cylinder(x, y, 0.22, 0.25, 0.05, M["terracotta"], seg=8)
-    lib.cylinder(1.6, 1.5, 0, 0.18, 0.25, M["wood"], seg=16)
-    lib.cylinder(1.6, 1.5, 0.17, 0.185, 0.22, M["grape"], seg=16)
-
-
-def carpenter(rng, M):
-    workshop_base(M, "plaster")
-    shed(1.25, 0.2, 1.9, 1.2, 0.48, M)
-    lib.box(1.35, 0.4, 0, 1.8, 0.6, 0.18, M["wood_light"])
-    for k in range(4):
-        lib.box(1.3, 0.8 + k * 0.02, 0.02 + k * 0.025, 1.85, 0.95, 0.04 + k * 0.025, M["wood_light"], bevel=0)
-
-
-def smithy(rng, M):
-    lib.ground_plane(0.0, 0.0, 2.0, 2.0, M["dirt"])
-    house(0.1, 0.1, 1.2, 1.2, 0.55, "stone", M, axis="x", roof_h=0.28, roof_mat="tiles_dark")
-    lib.box(0.85, 0.3, 0.5, 1.05, 0.5, 1.15, M["brick"])
-    door_y(0.55, 1.2, M)
-    shed(1.3, 0.3, 1.9, 1.1, 0.45, M)
-    lib.box(1.4, 0.5, 0, 1.75, 0.8, 0.22, M["stone_dark"])
-    lib.box(1.48, 0.58, 0.22, 1.67, 0.72, 0.25, M["fire"], bevel=0)
-    lib.box(1.5, 0.9, 0, 1.62, 1.0, 0.14, M["iron"])
-    lib.box(1.45, 0.92, 0.14, 1.68, 0.98, 0.18, M["iron"])
-    # Waffenständer
-    lib.box(0.3, 1.45, 0, 0.9, 1.5, 0.3, M["wood"])
-    for i in range(5):
-        x = 0.35 + i * 0.12
-        lib.box(x, 1.5, 0.02, x + 0.015, 1.52, 0.32, M["iron"], bevel=0)
 
 
 # ------------------------------------------------------------------ Tempel
@@ -1214,13 +1139,13 @@ def catalog():
     items = {
         "well": (well, 1), "market": (market, 2), "granary": (granary, 3), "warehouse": (warehouse, 3),
         "pig_farm": (pig_farm, 3),
-        "lumber_camp": (lumber_camp, 2), "clay_pit": (clay_pit, 2), "iron_mine": (iron_mine, 2), "marble_quarry": (marble_quarry, 2),
-        "pottery": (pottery, 2), "oil_press": (oil_press, 2), "winery": (winery, 2), "carpenter": (carpenter, 2), "smithy": (smithy, 2),
         "doctor": (doctor, 1), "baths": (baths, 3), "school": (school, 2), "library": (library, 2), "theater": (theater, 3),
         "amphitheater": (amphitheater, 4), "forum": (forum, 2), "senate": (senate, 4), "prefecture": (prefecture, 1),
         "engineer": (engineer, 1), "statue": (statue, 1), "statue_large": (statue_large, 2),
         "triumphal_arch": (triumphal_arch, 3),
     }
+    import industry
+    items.update(industry.CATALOG)
     items.update({"rose_garden": (rose_garden, 2), "park": (park, 3), "sacred_grove": (sacred_grove, 4)})
     for god in GOD_STYLE:
         items["temple_" + god] = (temple(god), 2)

@@ -4,7 +4,7 @@ extends Control
 
 const WAYS := ["road", "path", "plaza", "demolish"]
 const BUILDINGS := ["house", "well", "farm_wheat", "granary", "market", "prefecture", "engineer", "temple_ceres",
-		"clay_pit", "pottery", "warehouse", "garden"]
+		"lumber_camp", "stone_quarry", "clay_pit", "warehouse"]
 const COLUMNS := 4
 
 var hud: Hud
@@ -82,7 +82,7 @@ func _tile(id: String) -> Button:
 	var b := Button.new()
 	b.theme_type_variation = "FlatButton"
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(104, 92)
+	b.custom_minimum_size = Vector2(108, 106)
 	b.disabled = not unlocked
 	b.set_meta("tool", id)
 	b.pressed.connect(choose.bind(id))
@@ -109,6 +109,9 @@ func _tile(id: String) -> Button:
 		var rank: String = Defs.ranks[int(def.get("rank", 0))].name
 		texts = [def.name, UITheme.money(int(def.cost)) + " Dn" if unlocked else "ab " + rank]
 		b.tooltip_text = def.get("desc", "")
+		var need := City.materials_for(id)
+		if unlocked and not need.is_empty():
+			b.tooltip_text += "\nBaustoffe: " + City.materials_text(need)
 	for i in 2:
 		if texts[i] == "":
 			continue
@@ -120,4 +123,18 @@ func _tile(id: String) -> Button:
 		if not unlocked:
 			l.add_theme_color_override("font_color", Hud.LOCKED_INK)
 		v.add_child(l)
+		if i == 1 and unlocked and def.has("materials"):
+			v.add_child(_materials(id))
 	return b
+
+
+## Baustoffe eines Gebäudes als Symbole mit Menge; was fehlt, ist rot
+func _materials(id: String) -> Control:
+	var row := UITheme.hbox(2)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var need := City.materials_for(id)
+	var lack := hud.city.missing_materials(need)
+	for g: String in need:
+		Hud._cost(row, "icon_" + g, str(need[g]), UITheme.BAD if lack.has(g) else UITheme.INK_DIM)
+	return row

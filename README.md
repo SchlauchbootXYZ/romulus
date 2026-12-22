@@ -29,9 +29,11 @@ freies Spiel ohne Kampagne, für Linux, Windows und macOS.
   und eine schöne Umgebung. Jede Stufe gibt es in vielen Bauformen, und alle Gebäude lassen sich drehen.
 - **Sichtbare Arbeit**: Felder reifen und werden geerntet, Handwerker arbeiten vor ihren Werkstätten,
   Waren stapeln sich und fahren auf Karren durch die Stadt.
-- **Wirtschaftskreisläufe**: Farmen, Fischer, Holzfäller, Tongruben, Marmorbrüche und Eisenminen,
+- **Wirtschaftskreisläufe**: Farmen, Fischer, Holzfäller, Tongruben, Steinbrüche, Marmorbrüche und Eisenminen,
   Werkstätten für Keramik, Olivenöl, Wein, Möbel und Waffen. Lager und Kornspeicher, Märkte mit Einkäufern.
-  63 Gebäude und Anlagen, 15 Waren.
+  64 Gebäude und Anlagen, 16 Waren.
+- **Baustoffe**: Gebaut wird mit Holz, Stein, Ton und Marmor. Ein Vorrat reicht für den Anfang, danach liefern eigene
+  Betriebe oder der Handel. Ein Abriss bringt die Hälfte zurück.
 - **Sechs Gottheiten** (Jupiter, Ceres, Neptun, Venus, Merkur, Vulcanus) mit Gunst, Segen, Zorn
   und Festen.
 - **Risiken**: Brände mit Funkenflug und baufällige Gebäude, die einstürzen. Eine Ruine lässt sich anklicken und
@@ -71,6 +73,10 @@ freies Spiel ohne Kampagne, für Linux, Windows und macOS.
 | | |
 |---|---|
 | ![Bergmassiv im Frühsommer](docs/screenshots/berge.jpg) | ![Dieselben Berge im Herbst](docs/screenshots/herbst.jpg) |
+
+![Betriebe bei der Arbeit](docs/screenshots/betriebe.jpg)
+
+![Der Tiber strömt nach Süden](docs/screenshots/fluss.jpg)
 
 ![Küste in der Bucht von Neapolis](docs/screenshots/kueste.jpg)
 
@@ -140,8 +146,9 @@ wo die Spielstände liegen, steht auf der [Download-Seite](DOWNLOAD.md#starten).
 3. **Brunnen** in die Nähe stellen, dann **Farmen**, einen **Kornspeicher** und einen **Markt**.
 4. **Präfektur** gegen Feuer, **Ingenieur** gegen Verfall, **Forum** für Steuern.
 5. **Schöpfwerk**, **Aquädukt** und **Nymphäum** ab dem Rang Vicus versorgen ein ganzes Viertel ohne Wasserträgerinnen.
-6. **Tempel** für die Götter, später Werkstätten, Medicus, Schule, Theater und Thermen.
-7. Überschüsse über die **Weltkarte** verkaufen und fehlende Waren einführen.
+6. **Holzfäller**, **Steinbruch** und **Lagerhaus** bauen, bevor der Vorrat an Baustoffen zur Neige geht.
+7. **Tempel** für die Götter, später Werkstätten, Medicus, Schule, Theater und Thermen.
+8. Überschüsse über die **Weltkarte** verkaufen und fehlende Waren einführen.
 
 Die Berater (Schaltfläche rechts unten oder die Werte in der oberen Leiste) zeigen jederzeit, woran es fehlt. Ein Klick auf
 ein Haus verrät, was es für die nächste Stufe braucht. Ein Klick auf einen Brunnen, Tempel oder Markt zeigt in Blau,

@@ -371,6 +371,9 @@ func _ruin(b: Building) -> void:
 	var check := city.can_rebuild(b)
 	if not site.is_empty():
 		_row("Kosten", UITheme.plural(int(Defs.building(site.type).cost), "Denar", "Denare"))
+		var need := City.materials_for(site.type, 1, Defs.SALVAGE)
+		if not need.is_empty():
+			_row("Baustoffe", City.materials_text(need))
 	if not check.ok:
 		_warn("Wiederaufbau nicht möglich: %s." % check.reason)
 	var h := UITheme.hbox(8)

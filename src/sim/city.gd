@@ -13,7 +13,7 @@ signal goal_reached(goal: Dictionary)
 
 const T := CityMap.Terrain
 const DEFAULT_WAGE := 6
-const RECORD_KEYS := ["taxes", "exports", "gifts", "wages", "construction", "imports", "festivals"]
+const RECORD_KEYS := ["taxes", "exports", "gifts", "wages", "construction", "upkeep", "imports", "festivals"]
 
 var map_id: String = ""
 var name: String = ""                  ## vom Spieler gewählt, sonst der Name der Karte
@@ -24,6 +24,7 @@ var walkers: Dictionary = {}           ## id -> Walker
 var next_id: int = 1
 var tick: int = 0
 var treasury: int = 0
+var reserve: Dictionary = {}           ## Bauhof: Baustoffe, die in keinem Lagerhaus liegen (Startvorrat, Abbruchmaterial)
 var tax_rate: int = 9
 var wage: int = 6
 var sentiment: float = 60.0
@@ -61,6 +62,7 @@ static func create(p_map_id: String) -> City:
 	c.name = Defs.maps[p_map_id].city
 	c.map = MapGenerator.generate(p_map_id)
 	c.treasury = int(Defs.maps[p_map_id].start_money)
+	c.reserve = start_reserve(p_map_id)
 	c.rng.seed = int(Defs.maps[p_map_id].seed) * 7 + 11
 	c._init_common()
 	c.trade.init_routes(p_map_id)
@@ -163,8 +165,68 @@ func entry_connected(t: Vector2i) -> bool:
 
 
 # ================================================================ Bauen
+static func start_reserve(p_map_id: String) -> Dictionary:
+	var out := {}
+	var start: Dictionary = Defs.maps[p_map_id].get("start_materials", {})
+	for g: String in Defs.MATERIALS:
+		out[g] = int(start.get(g, 0))
+	return out
+
+
+## Verfügbare Menge eines Baustoffs: Bauhof und alle Lagerhäuser
+func material_stock(good: String) -> int:
+	var n := int(reserve.get(good, 0))
+	for b: Building in buildings.values():
+		if b.kind == "storage" and b.burning == 0:
+			n += int(b.stock.get(good, 0))
+	return n
+
+
+## Baustoffe für count Gebäude eines Typs. Beim Wiederaufbau liefern die Trümmer die Hälfte (share 0,5).
+static func materials_for(type: String, count := 1, share := 1.0) -> Dictionary:
+	var out := {}
+	var need: Dictionary = Defs.building(type).get("materials", {})
+	for g: String in need:
+		out[g] = ceili(int(need[g]) * count * share)
+	return out
+
+
+## Was von den gewünschten Baustoffen fehlt: Ware -> Menge
+func missing_materials(need: Dictionary) -> Dictionary:
+	var out := {}
+	for g: String in need:
+		var lack := int(need[g]) - material_stock(g)
+		if lack > 0:
+			out[g] = lack
+	return out
+
+
+static func materials_text(m: Dictionary) -> String:
+	return ", ".join(m.keys().map(func(g: String) -> String: return "%d %s" % [int(m[g]), Defs.good_name(g)]))
+
+
+## Nimmt Baustoffe zuerst vom Bauhof, dann aus den vollsten Lagerhäusern.
+func use_materials(need: Dictionary) -> void:
+	for g: String in need:
+		var left := int(need[g])
+		var own := mini(left, int(reserve.get(g, 0)))
+		reserve[g] = int(reserve.get(g, 0)) - own
+		left -= own
+		while left > 0:
+			var best: Building = null
+			for b: Building in buildings.values():
+				if b.kind == "storage" and b.burning == 0 and int(b.stock.get(g, 0)) > 0 and (best == null or int(b.stock[g]) > int(best.stock[g])):
+					best = b
+			if best == null:
+				return
+			var part := mini(left, int(best.stock[g]))
+			best.stock[g] = int(best.stock[g]) - part
+			left -= part
+			building_updated.emit(best)
+
+
 ## Prüft, ob ein Gebäude an x,y (obere Ecke) gebaut werden kann.
-func can_place(type: String, x: int, y: int, free := false) -> Dictionary:
+func can_place(type: String, x: int, y: int, free := false, share := 1.0) -> Dictionary:
 	var def := Defs.building(type)
 	if def.is_empty():
 		return {"ok": false, "reason": "Unbekanntes Gebäude"}
@@ -174,6 +236,10 @@ func can_place(type: String, x: int, y: int, free := false) -> Dictionary:
 		return {"ok": false, "reason": "Nur einmal erlaubt"}
 	if not free and treasury < int(def.cost):
 		return {"ok": false, "reason": "Nicht genug Denare"}
+	if not free:
+		var lack := missing_materials(materials_for(type, 1, share))
+		if not lack.is_empty():
+			return {"ok": false, "reason": "Es fehlt: " + materials_text(lack)}
 	return _check_site(def, x, y)
 
 
@@ -201,6 +267,9 @@ func _check_site(def: Dictionary, x: int, y: int) -> Dictionary:
 		"water_near":
 			if not _near(x, y, s, 3, func(tx, ty): return map.is_water(tx, ty)):
 				return {"ok": false, "reason": "Kein Wasser in der Nähe"}
+		"rock":
+			if not _near(x, y, s, 1, func(tx, ty): return map.is_rock(tx, ty)):
+				return {"ok": false, "reason": "Muss an Felsen stehen"}
 		"ore":
 			if not _near(x, y, s, 1, func(tx, ty): return map.terrain[map.idx(tx, ty)] == T.ORE):
 				return {"ok": false, "reason": "Muss an Erzfelsen stehen"}
@@ -249,8 +318,8 @@ func _shore_side(x: int, y: int, s: int) -> String:
 
 
 ## rot: Ausrichtung 0..3 oder -1 für „zur Straße hin“
-func place(type: String, x: int, y: int, free := false, rot := -1) -> Building:
-	var check := can_place(type, x, y, free)
+func place(type: String, x: int, y: int, free := false, rot := -1, share := 1.0) -> Building:
+	var check := can_place(type, x, y, free, share)
 	if not check.ok:
 		return null
 	var b := Building.new()
@@ -268,6 +337,7 @@ func place(type: String, x: int, y: int, free := false, rot := -1) -> Building:
 	_occupy(b)
 	if not free:
 		spend(int(b.def.cost), "construction")
+		use_materials(materials_for(type, 1, share))
 	_update_access(b)
 	buildings[b.id] = b
 	_desir_dirty = true
@@ -473,7 +543,7 @@ func can_rebuild(r: Building) -> Dictionary:
 	var parts := ruin_parts(r)
 	for p: Building in parts:
 		map.occupant[map.idx(p.x, p.y)] = 0
-	var check := can_place(site.type, int(site.x), int(site.y))
+	var check := can_place(site.type, int(site.x), int(site.y), false, Defs.SALVAGE)
 	for p: Building in parts:
 		map.occupant[map.idx(p.x, p.y)] = p.id
 	return check
@@ -485,7 +555,7 @@ func rebuild_ruin(r: Building) -> Building:
 		return null
 	var site := ruin_site(r)
 	clear_ruin(r)
-	var b := place(site.type, int(site.x), int(site.y))
+	var b := place(site.type, int(site.x), int(site.y), false, -1, Defs.SALVAGE)
 	if b and site.has("rot"):
 		b.rot = int(site.rot)
 		b.rot_fixed = bool(site.rot_fixed)
@@ -581,6 +651,11 @@ func demolish(x: int, y: int) -> int:
 	var i := map.idx(x, y)
 	var b := building_at(x, y)
 	if b:
+		# die Hälfte des Materials lässt sich wieder verwenden, solange das Gebäude nicht brennt
+		if b.kind != "ruin" and b.burning == 0:
+			var back := materials_for(b.type)
+			for g: String in back:
+				reserve[g] = int(reserve.get(g, 0)) + int(int(back[g]) * Defs.SALVAGE)
 		remove_building(b)
 		return 0
 	if map.aqueducts[i] != 0:
@@ -1210,11 +1285,21 @@ func buildings_in_reach(b: Building, field: PackedByteArray) -> Array:
 
 
 # ================================================================ Monatsende
+## Instandhaltung aller öffentlichen Gebäude und Betriebe in Denaren je Monat
+func monthly_upkeep() -> int:
+	var worth := 0
+	for b: Building in buildings.values():
+		if not b.is_house() and b.kind not in ["ruin", "decoration"]:
+			worth += int(b.def.cost)
+	return roundi(worth * Defs.UPKEEP_RATE)
+
+
 func _end_of_month() -> void:
 	var m := month_index()
 	# Löhne
 	var wages := int(round(employed * wage / 12.0))
 	spend(wages, "wages")
+	spend(monthly_upkeep(), "upkeep")
 	# Steuern
 	var taxes := 0.0
 	for b: Building in buildings.values():
@@ -1396,7 +1481,7 @@ func to_dict() -> Dictionary:
 		wl.append(w.to_dict())
 	return {
 		"version": 1,
-		"map_id": map_id, "name": name, "goal": goal, "map": map.to_dict(), "buildings": bl, "walkers": wl,
+		"map_id": map_id, "name": name, "goal": goal, "goal_id": Goals.LIST[goal].id if goal < Goals.LIST.size() else "", "reserve": reserve, "map": map.to_dict(), "buildings": bl, "walkers": wl,
 		"next_id": next_id, "tick": tick, "treasury": treasury, "tax_rate": tax_rate, "wage": wage,
 		"sentiment": sentiment, "rank": rank, "labor_priority": labor_priority, "favor": favor,
 		"effects": effects, "festival_cooldown": festival_cooldown, "records": records,
@@ -1439,8 +1524,10 @@ static func from_dict(d: Dictionary) -> City:
 	c._update_labor()
 	c._count_population()
 	c._update_desirability()
+	# ältere Spielstände kennen keine Baustoffe und bekommen den Startvorrat der Karte
+	c.reserve = Building._int_dict(d.reserve) if d.has("reserve") else start_reserve(c.map_id)
 	if d.has("goal"):
-		c.goal = int(d.goal)
+		c.goal = Goals.resume(int(d.goal), d.get("goal_id", null))
 	else:
 		Goals.skip_reached(c)
 	return c

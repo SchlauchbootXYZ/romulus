@@ -57,6 +57,10 @@ const HOUSE_SERVICES := ["water", "religion", "health", "baths", "education", "l
 const HOUSE_GOODS := ["pottery", "oil", "furniture", "wine"]
 ## Jahresverbrauch je Einwohner
 const GOOD_CONSUMPTION := {"pottery": 0.12, "oil": 0.12, "furniture": 0.08, "wine": 0.12}
+## Baustoffe, die Gebäude neben Denaren kosten (buildings.json, „materials“)
+const MATERIALS := ["timber", "stone", "clay", "marble"]
+const SALVAGE := 0.5                  # Anteil der Baustoffe, der bei Abriss und Wiederaufbau erhalten bleibt
+const UPKEEP_RATE := 0.012            # Instandhaltung je Monat im Verhältnis zu den Baukosten
 const FOOD_PER_PERSON_YEAR := 0.6
 
 # Geländetypen (siehe CityMap.Terrain)

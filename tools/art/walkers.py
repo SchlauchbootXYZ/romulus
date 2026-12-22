@@ -428,6 +428,12 @@ def load(M, R, good, z=0.0, f0=-0.14, f1=0.14, w=0.10):
             R.tube([(f0 - 0.05 + e, r, zz), (f1 + 0.05 + e, r, zz)], 0.0215, M["bark"], seg=11)
             for q in (f0 - 0.0515 + e, f1 + 0.0515 + e):
                 R.tube([(q - 0.001, r, zz), (q + 0.001, r, zz)], 0.0185, M["wood_light"], seg=11)
+    elif good == "stone":
+        for k, (a, b, c, d, h) in enumerate([(f0 + 0.005, -w * 0.9, cf - 0.045, -w * 0.05, 0.058), (f0 + 0.01, w * 0.05, cf - 0.03, w * 0.9, 0.064), (cf - 0.035, -w * 0.85, cf + 0.055, 0.0, 0.066),
+                                              (cf - 0.02, w * 0.08, cf + 0.06, w * 0.85, 0.055), (cf + 0.065, -w * 0.9, f1 - 0.005, -w * 0.02, 0.060), (cf + 0.07, w * 0.06, f1 - 0.01, w * 0.9, 0.062)]):
+            R.slab(a, b, z, c, d, z + h, M["stone"])
+        R.slab(cf - 0.10, -w * 0.45, z + 0.066, cf - 0.01, w * 0.40, z + 0.118, M["stone"])
+        R.slab(cf + 0.005, -w * 0.38, z + 0.066, cf + 0.09, w * 0.42, z + 0.112, M["stone"])
     elif good == "marble":
         R.slab(f0 + 0.01, -w * 0.85, z, cf - 0.012, w * 0.8, z + 0.085, M["marble"])
         R.slab(cf + 0.006, -w * 0.8, z, f1 - 0.01, w * 0.9, z + 0.075, M["marble"])
@@ -720,7 +726,7 @@ def walker_catalog():
     return cat
 
 
-GOODS = ["wheat", "vegetables", "fish", "meat", "olives", "grapes", "clay", "timber", "iron", "marble", "pottery", "oil", "furniture", "wine", "weapons"]
+GOODS = ["wheat", "vegetables", "fish", "meat", "olives", "grapes", "clay", "timber", "iron", "stone", "marble", "pottery", "oil", "furniture", "wine", "weapons"]
 
 
 # ================================================================ Arbeiter an Ort und Stelle

@@ -23,6 +23,8 @@ var _speed_buttons: Array = []
 var _cat_buttons: Dictionary = {}
 var _build_list: VBoxContainer
 var _build_title: Label
+var _materials: Dictionary = {}        ## Baustoff -> Label mit dem Vorrat
+var _costs: Array = []                 ## [Label, Baustoff, Menge] in der Bauliste
 static var _locked_mat: ShaderMaterial
 var _tool_group := ButtonGroup.new()
 var _category := "housing"
@@ -216,6 +218,11 @@ func _update_stats() -> void:
 	else:
 		_jobs.text = "%d %% frei" % roundi(u)
 		_jobs.add_theme_color_override("font_color", UITheme.BAD_LIGHT if u > 15 else UITheme.CREAM)
+	for g: String in _materials:
+		_materials[g].text = UITheme.money(city.material_stock(g))
+	for c: Array in _costs:
+		if is_instance_valid(c[0]):
+			c[0].add_theme_color_override("font_color", UITheme.INK_DIM if city.material_stock(c[1]) >= int(c[2]) else UITheme.BAD)
 	_date.text = city.date_text()
 	_rank.text = Defs.ranks[city.rank].name
 
@@ -279,6 +286,7 @@ func _build_side_panel() -> void:
 	_demolish_btn.toggle_mode = true
 	_tile(_demolish_btn)
 	grid.add_child(_demolish_btn)
+	v.add_child(_material_bar())
 	_build_title = UITheme.label("", "Heading", 17)
 	v.add_child(_build_title)
 	v.add_child(UITheme.meander(true, 10))
@@ -416,7 +424,27 @@ func _select_category(cat: String) -> void:
 	_fill_build_list()
 
 
+## Vorrat der Baustoffe über der Bauliste
+func _material_bar() -> Control:
+	var h := UITheme.hbox(2)
+	for g: String in Defs.MATERIALS:
+		var cell := UITheme.hbox(3)
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cell.mouse_filter = Control.MOUSE_FILTER_STOP
+		cell.tooltip_text = "%s für den Bau: Vorrat auf dem Bauhof und in allen Lagerhäusern" % Defs.good_name(g)
+		var icon := UITheme.thumb("icon_" + g, Vector2(28, 28))
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell.add_child(icon)
+		var l := UITheme.label("0", "Value", 16)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell.add_child(l)
+		_materials[g] = l
+		h.add_child(cell)
+	return h
+
+
 func _fill_build_list() -> void:
+	_costs = []
 	for c in _build_list.get_children():
 		c.queue_free()
 	var items := []
@@ -456,6 +484,8 @@ func _fill_build_list() -> void:
 			_cost(row, "money", UITheme.money(int(def.cost)))
 			if int(def.get("workers", 0)) > 0:
 				_cost(row, "people", str(int(def.workers)))
+			for g: String in def.get("materials", {}):
+				_costs.append([_cost(row, "icon_" + g, str(int(def.materials[g]))), g, int(def.materials[g])])
 		else:
 			nl.add_theme_color_override("font_color", LOCKED_INK)
 			_cost(row, "admin", "ab Rang %s" % Defs.ranks[int(def.rank)].name, LOCKED_INK)
@@ -473,12 +503,18 @@ func _fill_build_list() -> void:
 
 
 ## Kleine Angabe mit Symbol in der Bauliste
-static func _cost(row: Control, icon_name: String, text: String, color := UITheme.INK_DIM) -> void:
-	row.add_child(UITheme.symbol(icon_name, 16, Color(color, 0.9)))
-	var l := UITheme.label(text + "  ", "Small", 14)
+static func _cost(row: Control, icon_name: String, text: String, color := UITheme.INK_DIM) -> Label:
+	if icon_name.begins_with("icon_"):
+		var icon := UITheme.thumb(icon_name, Vector2(20, 20))
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(icon)
+	else:
+		row.add_child(UITheme.symbol(icon_name, 16, Color(color, 0.9)))
+	var l := UITheme.label(text, "Small", 14)
 	l.add_theme_color_override("font_color", color)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(l)
+	return l
 
 
 static func thumb_key(id: String) -> String:

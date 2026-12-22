@@ -313,15 +313,17 @@ func _update_preview() -> void:
 				planned[t] = true
 			var price := int(Defs.building(tool).cost)
 			var cost := 0
+			var count := 0
 			for t: Vector2i in tiles:
 				if city.aqueducts.has(t.x, t.y):
 					continue
 				var ok := city.aqueducts.can_place(t.x, t.y, planned)
 				if ok:
 					cost += price
-				_plan.append({"type": tool, "x": t.x, "y": t.y, "ok": ok and cost <= city.treasury, "mask": city.aqueducts.mask(t.x, t.y, planned)})
-			hint = "%s – %d Dn" % [Defs.building(tool).name, cost]
-			hint_ok = cost > 0 and cost <= city.treasury
+					count += 1
+				_plan.append({"type": tool, "x": t.x, "y": t.y, "ok": ok and cost <= city.treasury and _enough(tool, count), "mask": city.aqueducts.mask(t.x, t.y, planned)})
+			hint = "%s – %s" % [Defs.building(tool).name, _price(tool, count)]
+			hint_ok = cost > 0 and cost <= city.treasury and _enough(tool, count)
 			if _plan.any(func(e): return not e.ok and city.map.has_road(e.x, e.y)):
 				hint += " · nur quer über gerade Straßen"
 		"demolish":
@@ -358,20 +360,20 @@ func _update_preview() -> void:
 					var x := r.position.x
 					while x == r.position.x or x + s <= r.end.x:
 						var chk := city.can_place(tool, x, y)
-						var ok: bool = chk.ok and city.treasury >= cost + int(def.cost)
+						var ok: bool = chk.ok and city.treasury >= cost + int(def.cost) and _enough(tool, count + 1)
 						if ok:
 							cost += int(def.cost)
 							count += 1
 						_plan.append({"type": tool, "x": x, "y": y, "ok": ok, "rot": _ghost_rot(Vector2i(x, y))})
 						x += s
 					y += s
-				hint = "%d × %s – %d Dn" % [count, def.name, cost]
+				hint = "%d × %s – %s" % [count, def.name, _price(tool, count)]
 				hint_ok = count > 0
 			else:
 				var o := _building_origin(tool, hover)
 				var chk := city.can_place(tool, o.x, o.y)
 				_plan.append({"type": tool, "x": o.x, "y": o.y, "ok": chk.ok, "side": chk.get("side", ""), "rot": _ghost_rot(o)})
-				hint = "%s – %d Dn" % [def.name, int(def.cost)]
+				hint = "%s – %s" % [def.name, _price(tool, 1)]
 				hint_ok = chk.ok
 				if not chk.ok:
 					hint += " · " + chk.reason
@@ -382,6 +384,16 @@ func _update_preview() -> void:
 	_show_ghosts()
 	marker.queue_redraw()
 	placement_hint.emit(hint, hint_ok)
+
+
+func _enough(type: String, count: int) -> bool:
+	return city.missing_materials(City.materials_for(type, count)).is_empty()
+
+
+## „80 Dn, 20 Holz, 10 Stein“
+func _price(type: String, count: int) -> String:
+	var need := City.materials_text(City.materials_for(type, maxi(count, 1)))
+	return "%d Dn" % (int(Defs.building(type).cost) * count) + (", " + need if need != "" else "")
 
 
 ## Ausrichtung in der Vorschau: von Hand gewählt oder wie beim Bau zur Straße hin
