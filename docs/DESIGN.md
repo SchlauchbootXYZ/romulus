@@ -219,7 +219,14 @@ kein Handel, Import oder Export (mit Mindestvorrat).
 * Gelände: sanfte Hügel sind reine Schattierung aus tiefem Rauschen, das Land bleibt für das Bauen eben.
 * Wasser: Tiefe folgt dem Abstand zum Ufer (`TerrainLayer._water_depth`). Flaches Wasser zeigt den Grund mit Lichtnetzen, Rot
   verschwindet mit der Tiefe. An Meer und Seen läuft Brandung auf, Bäche haben Kiesufer, Schilf und Steine.
-* Bäume: zwölf Bilder je Landschaft mit Unterholz. Felsen: Blöcke am Rand, Klippen im Inneren eines Felsgebiets.
+* Bäume: 18 Bilder je Landschaft mit Unterholz; Größe und Grünton wechseln je Feld, benachbarte Felder bilden Haine.
+  `wind.gdshader` wiegt Bäume und Schilf und färbt das Laub der Laubbäume (`ObjectLayer.LEAFY`) im Herbst.
+* Felsgebiete: Bergstöcke über 3 × 3 und 2 × 2 Felder (`crag_<Art>_<Größe>_<Nr.>`, verteilt von `ObjectLayer.crag_plan`),
+  dazwischen Klippen, am Rand Blöcke und Geröll. Auf Fels wird nie gebaut, die Verteilung steht also fest.
+* Tag und Nacht (`day_cycle.gd`): ein Tag dauert rund sechs Minuten Echtzeit und beeinflusst die Simulation nicht. Abgedunkelt
+  wird mit CanvasModulate. Das Nachtlicht der Gebäude (`<Bild>_n`, `render_all.py --lights`) wird addiert. Abschaltbar in
+  den Einstellungen; mit Overlay bleibt es immer hell.
+* Jahreszeiten folgen dem Kalender der Stadt: Farbton und Sättigung des Bewuchses, Laubfarbe, Blumen nur von März bis Oktober.
 * Brücken (`bridge_<Achse>_<Teil>` aus `waterworks.py`): Einzelbogen, Auffahrt, Mitte, Abfahrt. Figuren folgen der Wölbung.
 * Weltkarte: 6000 × 2856 px aus Natural Earth und echten Höhendaten (`tools/art/world_map.py`). Namen zeichnet das Spiel
   selbst, damit sie in jeder Zoomstufe scharf bleiben.

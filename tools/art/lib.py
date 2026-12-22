@@ -29,8 +29,13 @@ _initialized = False
 ASSET_COLLECTION = "asset"
 
 
+LIGHTS = False      # Nachtbilder: nur das Licht aus Fenstern, Laternen und Feuern (render_all.py --lights)
+
+
 def set_resolution(res):
     global RES, PPU
+    if LIGHTS:
+        res = 2     # weiches Licht braucht keine feinere Auflösung
     RES = res
     PPU = 64.0 / math.sqrt(2.0) * res
 
@@ -244,7 +249,8 @@ def M():
         "skin": mat("skin", (0.78, 0.56, 0.40), rough=0.6, noise=0.04),
         "hair": mat("hair", (0.18, 0.12, 0.08), noise=0.1),
         "terracotta": mt.terracotta((0.72, 0.38, 0.22)),
-        "fire": mat("fire", (1.0, 0.5, 0.1), emission=((1.0, 0.36, 0.03), 2.4)),
+        "fire": mat("fire", (1.0, 0.5, 0.1), emission=((1.0, 0.36, 0.03), 30.0 if LIGHTS else 2.4)),
+        "lamp": mat("lamp", (0.9, 0.6, 0.3), emission=((1.0, 0.50, 0.14), 3.6)),
         "black": mat("black", (0.05, 0.05, 0.05)),
         "rock": mt.rock((0.58, 0.54, 0.47)),
         "rock_ore": mt.rock((0.52, 0.38, 0.30), "rock_ore", accent=(0.62, 0.28, 0.16)),
@@ -804,7 +810,8 @@ def wall_box(x, y, u0, u1, d0, d1, z0, z1, face, material, bevel=0.0):
 def window(x, y, z, w, h, face, material):
     """Fenster mit Laibung, Sprossen, Sims, Sturz und (meist) offenen Läden."""
     m = M()
-    wall_box(x, y, -w / 2, w / 2, -0.02, 0.004, z, z + h, face, m["black"])
+    lit = LIGHTS and int(abs(x * 53 + y * 91 + z * 37) * 10 + VARIANT) % 10 < 7
+    wall_box(x, y, -w / 2, w / 2, -0.02, 0.004, z, z + h, face, m["lamp" if lit else "black"])
     f = 0.012
     for (u0, u1, z0, z1) in [(-w / 2 - f, -w / 2, z, z + h), (w / 2, w / 2 + f, z, z + h), (-0.004, 0.004, z, z + h),
                              (-w / 2, w / 2, z + h * 0.52, z + h * 0.52 + 0.008)]:
@@ -864,6 +871,16 @@ def rotate_all(angle_deg, cx, cy):
 def render_turned(out_dir, manifest, key, size):
     """Rendert die aktuelle Szene in vier Ausrichtungen. Schlüssel: key, key_r1, key_r2, key_r3.
     Drehung r stellt die Vorderseite von +y nach +x, -y und -x."""
+    if LIGHTS:
+        # Laternen neben dem Eingang
+        for px, py in ((0.28 * size, size - 0.04), (0.72 * size, size - 0.04), (size - 0.04, 0.5 * size)):
+            data = bpy.data.lights.new("lantern", "POINT")
+            data.energy = 1.4 if key.startswith("house") else 2.6
+            data.color = (1.0, 0.58, 0.22)
+            data.shadow_soft_size = 0.04
+            ob = _link(bpy.data.objects.new("lantern", data))
+            ob.location = g2b(px, py, 0.40)
+            bpy.context.view_layer.update()
     for r in range(4):
         k = key if r == 0 else "%s_r%d" % (key, r)
         anchor, sz = render(out_dir + k + ".webp", (size, size))
@@ -895,14 +912,21 @@ def render(out_path, footprint, shadow=True, margin=6, extra_bounds=None, catche
     scene = bpy.context.scene
     w, h = footprint
     catcher = None
-    if shadow:
+    if LIGHTS:
+        pad = 1.2
+        catcher = ground_plane(-pad, -pad, w + pad, h + pad, M()["mud"], z=0.0, name="catcher")
+        bpy.data.objects["sun"].hide_render = True
+        scene.world.node_tree.nodes["Background"].inputs[1].default_value = 0.0
+        scene.render.film_transparent = False
+        scene.cycles.samples = 24
+    elif shadow:
         pad = catcher_pad
         catcher = ground_plane(-pad, -pad, w + pad, h + pad, shadow_catcher_mat(), z=0.0, name="catcher")
         catcher.is_shadow_catcher = True
     right, up, fwd = _cam_basis()
     pts = []
     for ob in bpy.data.collections[ASSET_COLLECTION].objects:
-        if ob == catcher:
+        if ob == catcher or ob.type != "MESH":
             continue
         dg = bpy.context.evaluated_depsgraph_get()
         ev = ob.evaluated_get(dg)
@@ -940,6 +964,12 @@ def render(out_path, footprint, shadow=True, margin=6, extra_bounds=None, catche
     png = out_path[:-5] + "_tmp.png" if out_path.endswith(".webp") else out_path
     scene.render.filepath = png
     bpy.ops.render.render(write_still=True)
+    if LIGHTS:
+        o = Vector((0, 0, 0))
+        px = (o.dot(right) - cx) * PPU + res_x / 2
+        py = res_y / 2 - (o.dot(up) - cy) * PPU
+        bpy.data.objects.remove(catcher, do_unlink=True)
+        return _save_lights(png, out_path[:-5] + "_n.webp", px, py)
     if shadow:
         _soften_shadow(png, shade)
     if png != out_path:
@@ -955,6 +985,29 @@ def render(out_path, footprint, shadow=True, margin=6, extra_bounds=None, catche
     return [round(px, 2), round(py, 2)], [res_x, res_y]
 
 
+def _save_lights(png, out_path, px, py):
+    """Schneidet ein Nachtbild auf den beleuchteten Teil zu; es wird im Spiel auf die Stadt addiert."""
+    a = np.asarray(Image.open(png).convert("RGB")).astype(np.float32)
+    os.remove(png)
+    a = np.clip((a - 7.0) * (255.0 / 248.0), 0, 255)
+    # Lichthof um helle Fenster und Flammen
+    glow = Image.fromarray(np.where(a.max(axis=2, keepdims=True) > 150, a, 0).astype(np.uint8), "RGB")
+    from PIL import ImageFilter
+    for radius, gain in ((3, 0.55), (11, 0.9)):
+        a = np.minimum(a + gain * np.asarray(glow.filter(ImageFilter.GaussianBlur(radius)), np.float32) * (1.0, 0.72, 0.42), 255)
+    # zum Bildrand hin auslaufen lassen, damit kein Lichtkegel abgeschnitten wirkt
+    H, W = a.shape[:2]
+    y, x = np.mgrid[0:H, 0:W]
+    a *= np.clip(np.minimum(np.minimum(x, W - 1 - x), np.minimum(y, H - 1 - y)) / 14.0, 0, 1)[..., None]
+    lit = np.argwhere(a.max(axis=2) > 5)
+    if len(lit) == 0:
+        return None, None
+    y0, x0 = lit.min(axis=0)
+    y1, x1 = lit.max(axis=0) + 1
+    Image.fromarray(a[y0:y1, x0:x1].astype(np.uint8), "RGB").save(out_path, quality=86, method=5)
+    return [round(px - float(x0), 2), round(py - float(y0), 2)], [int(x1 - x0), int(y1 - y0)]
+
+
 class Manifest:
     def __init__(self, path):
         self.path = path
@@ -965,6 +1018,10 @@ class Manifest:
                 self.data = json.load(f)
 
     def add(self, key, file, anchor, size, footprint, **extra):
+        if LIGHTS:
+            if anchor is None:
+                return
+            key, file = key + "_n", file[:-5] + "_n.webp"
         e = {"file": file, "anchor": anchor, "size": size, "footprint": footprint, "res": RES}
         e.update(extra)
         self.data[key] = e

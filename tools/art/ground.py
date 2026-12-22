@@ -425,22 +425,22 @@ def earth(rng, m):
 
 def paving(rng, m):
     """Vieleckpflaster einer römischen Straße, abgefahren und mit Erde in den Fugen."""
-    n = 1700
-    count = 50
+    n = 2200
+    count = 80
     e, ids = cells(n, count, 91, 0.40, 2)
     mid, fine = noise(n, 5, 40, 92), noise(n, 60, 700, 93, 1.0)
-    chip = noise(n, 60, 200, 94, 0.6)
+    chip = noise(n, 90, 300, 94, 0.6)
     r = np.random.default_rng(5).random((6, count * count))
-    e = e + 0.0022 * chip
-    stone = smooth(e, 0.005, 0.030)
+    e = e + 0.0016 * chip
+    stone = smooth(e, 0.003, 0.017)
     yy, xx = np.meshgrid(np.arange(n) / n, np.arange(n) / n, indexing="ij")
     tilt = (np.sin(math.tau * (xx * 7 + r[0][ids])) * (r[1][ids] - 0.5) + np.sin(math.tau * (yy * 7 + r[2][ids])) * (r[3][ids] - 0.5)) * 0.012
-    dome = 0.012 * np.sqrt(np.clip(e / 0.08, 0, 1))
+    dome = 0.014 * np.sqrt(np.clip(e / 0.05, 0, 1))
     h = stone * (0.020 + 0.010 * r[4][ids] + dome + tilt + 0.0022 * fine) + (1 - stone) * (0.012 + 0.004 * fine) + 0.008 * mid
-    pal = np.array([(0.69, 0.60, 0.47), (0.64, 0.55, 0.43), (0.73, 0.64, 0.51), (0.67, 0.56, 0.42), (0.61, 0.54, 0.45)])
+    pal = np.array([(0.71, 0.61, 0.47), (0.62, 0.53, 0.41), (0.77, 0.68, 0.54), (0.68, 0.55, 0.40), (0.58, 0.52, 0.44)])
     c = pal[(r[5] * 4.999).astype(int)][ids] * (0.93 + 0.14 * r[1][ids])[..., None]
     c = c * (1 + 0.07 * fine + 0.05 * chip)[..., None]
-    c = blend(c, np.array([0.80, 0.70, 0.55]), smooth(e, 0.03, 0.10) * 0.22)
+    c = blend(c, np.array([0.80, 0.70, 0.55]), smooth(e, 0.02, 0.06) * 0.22)
     dirt = np.array([0.53, 0.42, 0.29]) * (1 + 0.08 * fine[..., None])
     c = blend(dirt, c, stone)
     c = blend(c, np.array([0.60, 0.46, 0.31]), smooth(mid, 0.6, 2.2) * 0.45)

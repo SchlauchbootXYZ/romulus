@@ -333,21 +333,36 @@ func test_landscape() -> void:
 	var missing := []
 	var keys := []
 	for style in ["mixed", "pine", "palm"]:
-		for i in 12:
+		for i in 18:
 			keys.append("tree_%s_%d" % [style, i + 1])
 	for kind in ["rock", "ore", "marble"]:
 		for i in 10:
 			keys.append("rock_%s_%d" % [kind, i + 1])
+		for size in [2, 3]:
+			for i in 4:
+				keys.append("crag_%s_%d_%d" % [kind, size, i])
 	for axis in ["x", "y"]:
 		for part in 4:
 			keys.append("bridge_%s_%d" % [axis, part])
-	for kind in ["reed", "shore"]:
-		for i in 3:
+	var props := {"reed": 3, "shore": 3, "dune": 2, "meadow": 4, "tall": 3, "shrub": 3}
+	for kind: String in props:
+		for i: int in props[kind]:
 			keys.append("prop_%s_%d" % [kind, i])
 	for k: String in keys:
 		if not Sprites.has(k):
 			missing.append(k)
 	check(missing.is_empty(), "Landschaftsbilder vollständig: %s" % [missing])
+	# Bergstöcke stehen nur auf Fels gleicher Art und überschneiden sich nicht
+	for id: String in Defs.maps:
+		var m := MapGenerator.generate(id)
+		var used := {}
+		var ok := true
+		for c: Array in ObjectLayer.crag_plan(m):
+			for k in c[1] * c[1]:
+				var i := m.idx(c[0].x + k % c[1], c[0].y + k / c[1])
+				ok = ok and not used.has(i) and m.terrain[i] == m.terrain[m.idx(c[0].x, c[0].y)] and m.is_rock(i % m.size, i / m.size)
+				used[i] = true
+		check(ok and not used.is_empty(), "Bergstöcke auf %s" % id)
 	# Wassertiefe wächst vom Ufer weg: das Meer wird tief, ein Fluss bleibt flacher, Land bleibt trocken
 	var deepest := {}
 	var dry_ok := true
@@ -364,6 +379,39 @@ func test_landscape() -> void:
 		layer.free()
 	check(dry_ok, "Land hat keine Wassertiefe")
 	check(deepest.campania > 200 and deepest.tiber > 40 and deepest.tiber < deepest.campania, "Meer tiefer als Fluss: %s" % [deepest])
+
+
+## Tageslicht und Jahreszeiten gehen ohne Sprung ineinander über; Nachtlicht gehört zum richtigen Bild
+func test_day_and_seasons() -> void:
+	var smooth := true
+	for i in 480:
+		var a := DayCycle.light_at(i * 0.05)
+		var b := DayCycle.light_at(fmod((i + 1) * 0.05, 24.0))
+		smooth = smooth and absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b) < 0.12
+		var s := DayCycle.season_at(i * 0.025)
+		var t := DayCycle.season_at(fmod((i + 1) * 0.025, 12.0))
+		smooth = smooth and s[0].distance_to(t[0]) < 0.02 and absf(s[1] - t[1]) < 0.02 and s[2].distance_to(t[2]) < 0.05 and absf(s[3] - t[3]) < 0.02
+	check(smooth, "Licht und Jahreszeiten ohne Sprünge")
+	check(DayCycle.light_at(12.0) == Color.WHITE and DayCycle.glow_at(12.0) == 0.0, "Mittags unverändertes Licht, Lampen aus")
+	check(DayCycle.darkness(0.0) == 1.0 and DayCycle.glow_at(23.0) == 1.0, "Nachts brennen die Lampen")
+	var missing := []
+	for key: String in Sprites.entries:
+		if key.begins_with("house_") and not key.ends_with("_n") and not key.contains("_0_0") and not Sprites.has(key + "_n"):
+			missing.append(key)
+	check(missing.is_empty(), "Nachtlicht für alle Häuser: %s" % [missing])
+	var c := City.create("tiber")
+	DemoBuilder.build(c, 3, true)
+	var view := CityView.new()
+	add_child(view)
+	view.setup(c)
+	view.day.hour = 23.0
+	view.day._apply()
+	check(view.day.tint().get_luminance() < 0.6, "Nachts ist die Stadt dunkel")
+	view.set_overlay("water")
+	view.day._apply()
+	check(view.day.tint() == Color.WHITE, "Mit Overlay bleibt es hell")
+	view.free()
+	Defs.view_turn = 0
 
 
 ## Eine Leitung direkt vor einem Gebäude liegt vor jedem Bildstreifen, den sie berührt

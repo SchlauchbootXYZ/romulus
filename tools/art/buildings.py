@@ -1242,12 +1242,12 @@ def render_all(out_dir, manifest, only=None):
     lib.set_variant(0)
     M = lib.M()
     for key, (fn, size) in catalog().items():
-        if only and not key.startswith(only):
+        if only and not key.startswith(only) or lib.LIGHTS and key.startswith("farm_"):
             continue
         lib.clear()
         fn(random.Random(len(key) * 17 + ord(key[0])), M)
         lib.render_turned(out_dir, manifest, key, size)
-    for key, fn in VARIED.items():
+    for key, fn in ({} if lib.LIGHTS else VARIED).items():
         for var in range(2):
             k = "%s_%d" % (key, var)
             if only and not k.startswith(only):

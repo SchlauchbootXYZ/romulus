@@ -277,7 +277,7 @@ def render_all(out_dir, manifest, only=None):
     lib.set_resolution(3)
     lib.set_variant(0)
     M = lib.M()
-    for mask in range(16):
+    for mask in range(0 if lib.LIGHTS else 16):
         key = "aqueduct_%d" % mask
         if only and not key.startswith(only):
             continue
@@ -291,7 +291,7 @@ def render_all(out_dir, manifest, only=None):
         anchor, sz = lib.render(out_dir + key + "_s.webp", (1, 1))
         manifest.add(key + "_s", key + "_s.webp", anchor, sz, [1, 1])
     lib.set_resolution(4)
-    for axis in "xy":
+    for axis in "" if lib.LIGHTS else "xy":
         for part in range(4):
             key = "bridge_%s_%d" % (axis, part)
             if only and not key.startswith(only):

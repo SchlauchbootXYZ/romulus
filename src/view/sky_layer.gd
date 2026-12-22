@@ -1,17 +1,24 @@
 class_name SkyLayer
 extends Node2D
-## Was über der Stadt schwebt: Wolkenschatten und Vogelschwärme mit ihren Schatten am Boden.
+## Was über der Stadt schwebt: Wolkenschatten, Rauch der Herdfeuer und Vogelschwärme mit ihren Schatten am Boden.
 
 const FLOCKS := 3
 const HEIGHT := 190.0
 
+const PUFFS := 9
+
+var city: City
+var _hearths: Node2D
+var _puff: GradientTexture2D
 var _birds: Node2D
 var _flocks: Array = []
 var _time := 0.0
 var _extent := Vector2.ZERO
 
 
-func setup(map_size: int) -> void:
+func setup(c: City) -> void:
+	city = c
+	var map_size := c.map.size
 	z_index = 5
 	_extent = Vector2(map_size * Defs.HALF_W, map_size * Defs.TILE_H)
 	var fn := FastNoiseLite.new()
@@ -30,6 +37,19 @@ func setup(map_size: int) -> void:
 	quad.polygon = PackedVector2Array([Vector2(0, 0), Vector2(_extent.x, _extent.y * 0.5), Vector2(0, _extent.y), Vector2(-_extent.x, _extent.y * 0.5)])
 	quad.material = mat
 	add_child(quad)
+	var g := Gradient.new()
+	g.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.45), Color(1, 1, 1, 0)])
+	g.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	_puff = GradientTexture2D.new()
+	_puff.gradient = g
+	_puff.width = 32
+	_puff.height = 32
+	_puff.fill = GradientTexture2D.FILL_RADIAL
+	_puff.fill_from = Vector2(0.5, 0.5)
+	_puff.fill_to = Vector2(1.0, 0.5)
+	_hearths = Node2D.new()
+	_hearths.draw.connect(_draw_hearths)
+	add_child(_hearths)
 	_birds = Node2D.new()
 	_birds.draw.connect(_draw_birds)
 	add_child(_birds)
@@ -48,6 +68,12 @@ func _flock(at: float) -> Dictionary:
 	return {"p": mid + dir * _extent.x * (at * 2.0 - 1.0), "v": dir * randf_range(48.0, 66.0), "from": mid, "birds": birds}
 
 
+## Nachts schlafen die Vögel
+func set_night(k: float) -> void:
+	_birds.modulate.a = 1.0 - k
+	_birds.visible = k < 0.98
+
+
 func _process(delta: float) -> void:
 	_time += delta
 	for i in _flocks.size():
@@ -55,6 +81,26 @@ func _process(delta: float) -> void:
 		if _flocks[i].p.distance_to(_flocks[i].from) > _extent.x * 1.1:
 			_flocks[i] = _flock(0.0)
 	_birds.queue_redraw()
+	_hearths.queue_redraw()
+
+
+## In manchen Wohnhäusern brennt der Herd: dünner Rauch steigt auf und zieht mit dem Wind davon.
+func _draw_hearths() -> void:
+	var seen := get_viewport().get_canvas_transform().affine_inverse() * get_viewport_rect()
+	seen = seen.grow(90.0)
+	for b: Building in city.buildings.values():
+		if b.kind != "house" or b.level < 1 or b.burning > 0 or hash(b.id) % 100 >= 34:
+			continue
+		var at := Defs.tile_to_screen(Vector2(b.x, b.y) + Vector2.ONE * b.size * 0.5) - Vector2(0.0, 20.0 * b.size + 4.0 * b.level)
+		if not seen.has_point(at):
+			continue
+		var start := float(hash(b.id * 7) % 1000) * 0.001
+		for i in PUFFS:
+			var t := fposmod(_time * 0.13 + start + float(i) / PUFFS, 1.0)
+			var r := 3.5 + 13.0 * t
+			var p := at + Vector2(26.0 * t * t + 3.0 * sin(_time * 0.7 + start * 9.0 + t * 5.0) * t, -58.0 * t)
+			var shade := lerpf(0.66, 0.90, t)
+			_hearths.draw_texture_rect(_puff, Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(shade, shade, shade * 1.02, 0.80 * smoothstep(0.0, 0.12, t) * (1.0 - t)))
 
 
 func _draw_birds() -> void:
