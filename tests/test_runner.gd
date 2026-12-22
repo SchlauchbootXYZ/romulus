@@ -578,19 +578,115 @@ func test_goals() -> void:
 	var before := c.treasury
 	c.step()
 	Goals.update(c)
-	check(rewards == ["houses"] and c.treasury == before + 100, "Erstes Ziel bringt genau eine Belohnung")
+	check(rewards == ["houses"] and c.treasury == before + int(Goals.LIST[0].reward), "Erstes Ziel bringt genau eine Belohnung")
 	for i in 20:
 		Goals.update(c)
-	check(c.goal >= 5, "Weitere Ziele folgen der Reihe nach (%d)" % c.goal)
+	check(c.goal >= 4, "Weitere Ziele folgen der Reihe nach (%d)" % c.goal)
 	var d: Dictionary = JSON.parse_string(JSON.stringify(c.to_dict()))
 	check(City.from_dict(d).goal == c.goal, "Zielstand wird gespeichert")
+	check(Goals.resume(4, null) == 5 and Goals.resume(2, null) == 2 and Goals.resume(17, null) == Goals.LIST.size(), "Ältere Zielstände rücken um das neue Ziel weiter")
 	d.erase("goal")
+	d.erase("goal_id")
 	var old := City.from_dict(d)
 	check(old.goal == c.goal and old.treasury == c.treasury, "Alte Spielstände überspringen Erreichtes ohne Belohnung")
 	for g: Dictionary in Goals.LIST:
 		var p := Goals.progress(c, g.id)
 		check(int(p[1]) > 0 and p[0] <= p[1], "Fortschritt von „%s“ ist gültig" % g.name)
 		check(ResourceLoader.exists("res://assets/ui/icons/%s.svg" % g.icon), "Symbol von „%s“ vorhanden" % g.name)
+
+
+func test_materials() -> void:
+	var c := City.create("tiber")
+	var spot := _free_spot(c, 4)
+	c.reserve = {"timber": 0, "stone": 0, "clay": 0, "marble": 0}
+	var need := City.materials_for("granary")
+	check(not need.is_empty(), "Kornspeicher braucht Baustoffe")
+	var no := c.can_place("granary", spot.x, spot.y)
+	check(not no.ok and no.reason.begins_with("Es fehlt: ") and c.place("granary", spot.x, spot.y) == null, "Ohne Baustoffe wird nicht gebaut")
+	for type in ["lumber_camp", "stone_quarry", "clay_pit", "warehouse", "house"]:
+		check(City.materials_for(type).is_empty(), "%s geht immer, auch ohne Baustoffe" % type)
+
+	# Erst der Bauhof, dann das Lagerhaus
+	var store := c.place("warehouse", spot.x, spot.y, true)
+	for g: String in need:
+		c.reserve[g] = 1
+		store.stock[g] = int(need[g]) + 4
+	var site := _free_spot(c, 4)
+	var money := c.treasury
+	var b := c.place("granary", site.x, site.y)
+	check(b != null and money - c.treasury == int(b.def.cost), "Mit Baustoffen wird gebaut und bezahlt")
+	check(need.keys().all(func(g): return c.reserve[g] == 0 and int(store.stock[g]) == 5), "Material kommt vom Bauhof und aus dem Lagerhaus")
+	c.demolish(site.x, site.y)
+	check(need.keys().all(func(g): return c.reserve[g] == int(need[g]) / 2), "Abriss gibt die Hälfte zurück")
+	b = c.place("granary", site.x, site.y, true)
+	b.burning = 1
+	c.reserve = {"timber": 0, "stone": 0, "clay": 0, "marble": 0}
+	c.demolish(site.x, site.y)
+	check(c.reserve.values().all(func(n): return n == 0), "Aus Flammen lässt sich nichts retten")
+	check(City.materials_for("granary", 1, Defs.SALVAGE).keys().all(func(g): return City.materials_for("granary", 1, Defs.SALVAGE)[g] == ceili(need[g] / 2.0)), "Wiederaufbau braucht das halbe Material")
+
+	# Spielstände mit und ohne Bauhof
+	c.reserve.timber = 37
+	var d: Dictionary = JSON.parse_string(JSON.stringify(c.to_dict()))
+	check(City.from_dict(d).reserve == c.reserve, "Bauhof übersteht Speichern und Laden")
+	d.erase("reserve")
+	check(City.from_dict(d).reserve == City.start_reserve("tiber"), "Alte Spielstände bekommen den Startvorrat")
+
+	# Auf jeder Karte reicht der Anfang für ein Dorf, und die Rohstoffe sind zu finden
+	for id in Defs.maps:
+		var m := City.create(id)
+		var sum := {}
+		var cost := 0
+		for type in ["well", "farm_wheat", "granary", "market", "prefecture", "engineer", "lumber_camp", "stone_quarry", "clay_pit", "warehouse"]:
+			cost += int(Defs.building(type).cost)
+			for g: String in City.materials_for(type):
+				sum[g] = int(sum.get(g, 0)) + int(City.materials_for(type)[g])
+		check(m.missing_materials(sum).is_empty() and cost < m.treasury, "%s: Startvorrat reicht für die ersten Gebäude" % id)
+		for type in ["lumber_camp", "stone_quarry", "clay_pit"]:
+			check(_any_site(m, type), "%s: Platz für %s vorhanden" % [id, type])
+	for type: String in Defs.buildings:
+		check(City.materials_for(type).keys().all(func(g): return g in Defs.MATERIALS), "%s: nur bekannte Baustoffe" % type)
+
+	# Instandhaltung wird abgebucht und verbucht
+	c = City.create("tiber")
+	DemoBuilder.build(c, 3, true)
+	var due := c.monthly_upkeep()
+	run_months(c, 1)
+	check(due > 0 and int(c.records.this.upkeep) >= due, "Instandhaltung kostet jeden Monat Geld")
+
+
+func _any_site(c: City, type: String) -> bool:
+	for y in c.map.size:
+		for x in c.map.size:
+			if c.can_place(type, x, y, true).ok:
+				return true
+	return false
+
+
+func test_river_flow() -> void:
+	var m: CityMap = City.create("tiber").map
+	var img := TerrainLayer.flow_image(m)
+	check(img.get_size() == Vector2i(m.size, m.size), "Strömungskarte passt zur Karte")
+	# Ein Blatt, das irgendwo ins Wasser fällt, treibt bis zum Kartenrand
+	var leaves := 0
+	var arrived := 0
+	for y in range(4, m.size, 9):
+		for x in range(4, m.size, 9):
+			if not m.is_water(x, y):
+				continue
+			leaves += 1
+			var at := Vector2(x, y)
+			for step in 900:
+				var c := img.get_pixelv(Vector2i(at.round()))
+				at += Vector2(c.r - 0.502, c.g - 0.502)
+				# das Ufer stößt es ab
+				for d: Vector2i in TerrainLayer.AROUND:
+					if not m.is_water(roundi(at.x) + d.x, roundi(at.y) + d.y):
+						at -= Vector2(d) * 0.1
+				if at.x < 1.0 or at.y < 1.0 or at.x > m.size - 2.0 or at.y > m.size - 2.0:
+					arrived += 1
+					break
+	check(leaves > 5 and arrived >= leaves * 0.8, "Der Fluss strömt zur Mündung (%d von %d Blättern)" % [arrived, leaves])
 
 
 func test_city_name_and_saves() -> void:

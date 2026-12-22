@@ -27,9 +27,9 @@ Drei feste, deterministisch generierte Karten (128 × 128 Felder):
 
 | Karte | Charakter | Start-Denare |
 |---|---|---|
-| **Tal des Tiberis** (Latium) | Fluss durch fruchtbare Ebene, Wälder, wenig Fels. Leicht. | 8000 |
-| **Bucht von Neapolis** (Kampanien) | Küste, vulkanisch-fruchtbare Hänge, Seehandel. Mittel. | 6000 |
-| **Provincia Africa** | Trockenes Land, Oase und Wadi, Marmor und Erz, Karawanen. Schwer. | 5000 |
+| **Tal des Tiberis** (Latium) | Fluss durch fruchtbare Ebene, Wälder, wenig Fels. Leicht. | 5500 |
+| **Bucht von Neapolis** (Kampanien) | Küste, vulkanisch-fruchtbare Hänge, Seehandel. Mittel. | 4500 |
+| **Provincia Africa** | Trockenes Land, Oase und Wadi, Marmor und Erz, Karawanen. Schwer. | 3600 |
 
 Jede Karte hat einen Landeingang (Via), über den Einwanderer und Karawanen kommen, und – sofern
 Wasser vorhanden – einen Seeeingang für Schiffe.
@@ -116,8 +116,8 @@ von 2 Feldern um den Walker erhält Zugang zum Dienst für 1,5 Monate.
 
 ## Ziele
 
-Eine feste Folge von 17 Aufgaben (`src/sim/goals.gd`) führt durch den Aufbau. Immer ist nur eine offen; ist sie erfüllt,
-schickt Rom die Belohnung (100 bis 2.000 Dn, Einnahmeart „Geschenke“) und die nächste erscheint. Spielstände von vor
+Eine feste Folge von 18 Aufgaben (`src/sim/goals.gd`) führt durch den Aufbau. Immer ist nur eine offen; ist sie erfüllt,
+schickt Rom die Belohnung (80 bis 1.300 Dn, Einnahmeart „Geschenke“) und die nächste erscheint. Spielstände von vor
 dieser Funktion überspringen Erreichtes ohne Belohnung.
 
 ## Wirtschaft
@@ -127,11 +127,21 @@ Waren in Einheiten, Karren tragen 10 Einheiten.
 * **Nahrung**: Weizen, Gemüse (Farmen 3×3 auf fruchtbarem Boden), Fisch (Fischerei am Ufer),
   Fleisch (Schweinezucht). Ein Einwohner isst 0,6 Einheiten pro Jahr; eine Weizenfarm ernährt so gut 250 Menschen.
 * **Rohstoffe**: Holz (Holzfäller am Wald), Ton (Tongrube nahe Wasser), Oliven, Trauben (Farmen),
-  Eisenerz (Mine an Erzfels), Marmor (Steinbruch an Marmorfels).
+  Stein (Steinbruch am Fels), Eisenerz (Mine an Erzfels), Marmor (Marmorbruch an Marmorfels).
 * **Werkstätten (2×2)**: Töpferei (Ton → Keramik), Ölpresse (Oliven → Öl), Kelterei (Trauben → Wein),
   Schreinerei (Holz → Möbel), Schmiede (Eisen → Waffen, nur Handel).
 * **Logistik**: Erzeuger liefern per Karren an Werkstätten, sonst an Kornspeicher (Nahrung) bzw.
   Lagerhaus. Werkstätten holen fehlende Rohstoffe aus Lagerhäusern. Märkte kaufen in Speichern ein.
+
+## Baustoffe
+
+* Fast jedes Gebäude kostet neben Geld auch Holz, Stein, Ton oder Marmor (`materials` in `data/buildings.json`).
+* Bezahlt wird zuerst vom Bauhof (`City.reserve`), dann aus den vollsten Lagerhäusern. Reicht es nicht, nennt der Bauplatz,
+  was fehlt.
+* Jede Karte gibt einen Startvorrat mit (`start_materials`), der für die ersten Gebäude reicht. Damit niemand feststeckt,
+  kosten Straßen, Wohnhäuser, Lagerhaus, Holzfäller, Tongrube und Steinbruch nie Material.
+* Abriss bringt die Hälfte zurück in den Bauhof, brennende Gebäude und Ruinen nichts. Der Wiederaufbau braucht die Hälfte.
+* Was die Karte nicht hergibt, liefert der Handel. Alte Spielstände bekommen beim Laden den Startvorrat ihrer Karte.
 
 ## Arbeit
 
@@ -145,6 +155,7 @@ Handel. Die Effizienz eines Gebäudes ist Beschäftigte / Bedarf.
 * Steuer: Steuersatz (Standard 9 %) × Wohlstand der Hausstufe pro Bewohner und Jahr, nur für Häuser,
   die ein Steuereintreiber besucht hat.
 * Wohlstand Plebejer: 0, 20, 30, 45, 60, 80, 100, 130; Patrizier: 0, 400, 600, 900.
+* Instandhaltung: 1,2 % des Baupreises aller Gebäude außer Häusern und Zierde je Monat (`City.monthly_upkeep`).
 * Handel bringt das meiste Geld.
 
 ## Stimmung & Einwanderung
@@ -233,6 +244,9 @@ kein Handel, Import oder Export (mit Mindestvorrat).
 * Gelände: sanfte Hügel sind reine Schattierung aus tiefem Rauschen, das Land bleibt für das Bauen eben.
 * Wasser: Tiefe folgt dem Abstand zum Ufer (`TerrainLayer._water_depth`). Flaches Wasser zeigt den Grund mit Lichtnetzen, Rot
   verschwindet mit der Tiefe. An Meer und Seen läuft Brandung auf, Bäche haben Kiesufer, Schilf und Steine.
+* Strömung: `TerrainLayer.flow_image` misst den Weg durchs Wasser bis zur Mündung; sein Gefälle ist die Fließrichtung.
+  Der Shader trägt Wellen und Schaumfäden in zwei versetzten Lagen damit fort (`carried`, `streak`), Textur aus `water.py`.
+* Betriebe (`tools/art/industry.py`) zeigen ihr Handwerk: Kran und Stufen im Bruch, Stollen, Schlämmgrube, Ölmühle, Esse.
 * Bäume: 18 Bilder je Landschaft mit Unterholz; Größe und Grünton wechseln je Feld, benachbarte Felder bilden Haine.
   `wind.gdshader` wiegt Bäume und Schilf und färbt das Laub der Laubbäume (`ObjectLayer.LEAFY`) im Herbst.
 * Felsgebiete: Bergstöcke über 3 × 3 und 2 × 2 Felder (`crag_<Art>_<Größe>_<Nr.>`, verteilt von `ObjectLayer.crag_plan`),

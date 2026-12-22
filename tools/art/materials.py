@@ -403,16 +403,16 @@ def bark(color):
     return g.finish(base, f, 0.018, rough=0.95, grime=0.5, ground=0.3)
 
 
-def terracotta(color):
-    g = Graph("terracotta")
+def terracotta(color, name="terracotta"):
+    g = Graph(name)
     c = lin(color)
     n = g.noise(g.pos, 24.0, 5.0)
     base = g.mix(g.rng(n, 0.3, 0.7), tuple(x * 0.70 for x in c), tuple(min(1.0, x * 1.2) for x in c))
     return g.finish(base, n, 0.004, rough=0.75, ground=0.2)
 
 
-def water(color):
-    g = Graph("water")
+def water(color, name="water"):
+    g = Graph(name)
     c = lin(color)
     w = g.noise(g.pos, 11.0, 4.0, 0.6, 1.2)
     base = g.mix(g.rng(w, 0.3, 0.7), tuple(x * 0.72 for x in c), tuple(min(1.0, x * 1.5) for x in c))

@@ -15,6 +15,9 @@ uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform sampler2D mask_a : filter_linear, repeat_disable;
 uniform sampler2D mask_b : filter_linear, repeat_disable;
 uniform sampler2D mask_c : filter_linear, repeat_disable;
+// Wellen, Schaum und Lichtnetze (tools/art/water.py); flow_map: RG Strömung (0,5 = still), B Tempo
+uniform sampler2D water_tex : filter_linear_mipmap, repeat_enable;
+uniform sampler2D flow_map : filter_linear, repeat_disable;
 uniform float map_size = 128.0;
 uniform bool show_grid = false;
 uniform int overlay_mode = 0;
@@ -168,12 +171,29 @@ float hills(vec2 p) {
 	return textureLod(noise_tex, p * 0.0075, 3.6).b + 0.22 * textureLod(noise_tex, p * 0.026, 3.4).g;
 }
 
-// Wellenhöhe aus drei wandernden Rauschfeldern
-float waves(vec2 p, float tm) {
-	float w = texture(noise_tex, p * 0.085 + tm * vec2(0.0065, 0.0040)).g;
-	w += 0.55 * texture(noise_tex, p * 0.19 + tm * vec2(-0.0085, 0.0070)).b;
-	return w + 0.22 * texture(noise_tex, p * 0.52 + tm * vec2(0.014, -0.012)).r;
+// Neigung der Wasseroberfläche (RG), Schaumgewebe (B) und Lichtnetz (A), mitgeführt von der Strömung.
+// Zwei versetzte Phasen blenden ineinander, damit das Bild trotz ständiger Verschiebung nicht zerfließt.
+vec4 carried(vec2 p, vec2 flow, float tm, float scale, float pace) {
+	float t = tm * pace;
+	float a = fract(t);
+	float b = fract(t + 0.5);
+	vec4 u = texture(water_tex, (p - flow * (a - 0.5) / pace) * scale + 0.37 * floor(t));
+	vec4 w = texture(water_tex, (p - flow * (b - 0.5) / pace) * scale + 0.37 * floor(t + 0.5) + 0.5);
+	return mix(u, w, abs(1.0 - 2.0 * a));
 }
+
+// Weichgezeichnete Schaumlage für die Stromlinien
+float streak(vec2 p, vec2 flow, float tm) {
+	float t = tm * 0.30;
+	float a = fract(t);
+	float b = fract(t + 0.5);
+	float u = textureLod(water_tex, (p - flow * (a - 0.5) / 0.30) * 0.23 + 0.37 * floor(t), 2.2).b;
+	float w = textureLod(water_tex, (p - flow * (b - 0.5) / 0.30) * 0.23 + 0.37 * floor(t + 0.5) + 0.5, 2.2).b;
+	return mix(u, w, abs(1.0 - 2.0 * a));
+}
+
+// Gedrehtes Raster: zwei Lagen derselben Textur wiederholen sich so nie an derselben Stelle
+const mat2 TILT = mat2(vec2(0.7986, 0.6018), vec2(-0.6018, 0.7986));
 
 vec3 overlay_ramp(float v) {
 	// 0 = schlecht (rot) .. 1 = gut (grün)
@@ -286,30 +306,75 @@ void fragment() {
 		// k: Weg vom Ufer (0..1 auf den ersten ein bis zwei Feldern), d: Tiefe weiter draußen
 		float k = clamp((ww - line) / 0.46, 0.0, 1.0);
 		float d = clamp(ma.g + n3 * 0.10 * open, 0.0, 1.0);
-		float w0 = waves(p, tm);
-		float tilt = (w0 - waves(p + sun * 0.22, tm)) * 0.42;
-		// Grund, durch die Wellen verzerrt; Wasser verschluckt zuerst das Rot
-		vec2 wob = vec2(tilt, w0 - 0.9) * 0.03;
-		vec3 bed = textureGrad(ground, vec3(uv + wob, mix(L_BED, L_SAND, step(0.12, open))), dx, dy).rgb;
-		float thick = 0.10 + 0.75 * k + 3.4 * d;
-		vec3 trans = exp(-thick * vec3(2.3, 0.85, 0.80));
-		vec3 body = mix(vec3(0.20, 0.45, 0.42), vec3(0.055, 0.215, 0.315), smoothstep(0.02, 0.75, d));
-		body = mix(vec3(0.17, 0.33, 0.29), body, max(open, smoothstep(0.1, 0.3, d)));
-		// Lichtnetze am Grund
-		float net = 1.0 - abs(texture(noise_tex, p * 0.33 + tm * vec2(0.012, 0.008)).g + texture(noise_tex, p * 0.41 - tm * vec2(0.010, 0.011)).b - 1.0) * 5.0;
-		bed *= 0.92 + 0.35 * max(net, 0.0) * (1.0 - smoothstep(0.0, 0.25, d));
+		// Strömung in Feldern je Sekunde: in der Mitte schnell, am Ufer gebremst
+		vec4 fm = texture(flow_map, muv);
+		float river = 1.0 - smoothstep(0.15, 0.6, open);
+		vec2 flow = (fm.rg - 0.502) * 2.0 * river * (0.18 + 0.62 * k);
+		float speed = length(flow);
+		vec2 drift = flow + vec2(0.045, 0.028) * open;
+		// Oberfläche: Dünung nur auf offenem Wasser, Kräusel überall
+		vec4 rip = carried(p, drift, tm, 0.42, 0.42);
+		vec4 broad = carried(TILT * p + 1.3, TILT * drift, tm, 0.113, 0.22);
+		vec4 fine = carried(p * TILT + 3.7, drift * 1.15 * TILT, tm, 0.83, 0.6);
+		vec2 slope_w = (broad.rg - 0.5) * TILT * 1.1 * river + (rip.rg - 0.5) * mix(1.05, 1.25, open) + TILT * (fine.rg - 0.5) * 0.85;
+		vec2 swell = (texture(water_tex, p * 0.085 + tm * vec2(0.0075, 0.0050)).rg - 0.5) + (texture(water_tex, p * 0.13 + vec2(0.3) - tm * vec2(0.0060, -0.0085)).gr - 0.5);
+		slope_w = slope_w * mix(0.55, 0.62, open) + (swell * 1.05 + (texture(water_tex, p * 0.031 + tm * 0.0022).rg - 0.5) * 0.8) * open;
+		// auf schnellem Wasser stehen die Wellen quer zur Strömung
+		slope_w += normalize(flow + 1e-4) * (rip.b - 0.35) * 0.55 * smoothstep(0.1, 0.5, speed);
+		slope_w *= 0.35 + 0.65 * k;
+
+		// Grund, von der Oberfläche gebrochen; Wasser verschluckt zuerst das Rot
+		vec3 bed = textureGrad(ground, vec3(uv + slope_w * 0.022 * (0.3 + k), mix(L_BED, L_SAND, step(0.12, open))), dx, dy).rgb;
+		float net = carried(p + slope_w * 0.12, drift * 0.35, tm, 0.36, 0.30).a;
+		bed *= 0.80 + 0.85 * net * net * (1.0 - smoothstep(0.02, 0.30, d)) * (0.4 + 0.6 * k);
+		float thick = 0.06 + mix(1.15, 0.62, open) * k + 3.2 * d;
+		vec3 trans = exp(-thick * mix(vec3(1.75, 1.10, 1.45), vec3(2.4, 0.82, 0.70), open));
+		vec3 body = mix(vec3(0.165, 0.235, 0.165), mix(vec3(0.110, 0.345, 0.365), vec3(0.055, 0.185, 0.275), smoothstep(0.02, 0.70, d)), open);
 		vec3 wc = bed * trans + body * (1.0 - trans);
-		// Himmel spiegelt sich auf den Wellenrücken, die Sonne blitzt auf den Kämmen
-		wc *= 1.0 + clamp(tilt * 1.6, -0.12, 0.14) * (0.35 + 0.65 * k);
-		wc = mix(wc, vec3(0.62, 0.76, 0.82), clamp(0.06 + tilt * 0.8, 0.0, 0.18) * k);
-		float glint = smoothstep(0.17, 0.27, tilt + 0.30 * (texture(noise_tex, p * 1.7 + tm * vec2(0.04, -0.03)).r - 0.5));
-		wc += vec3(0.34, 0.32, 0.25) * glint * k;
-		// Brandung: Schaumlinien laufen auf den Strand zu und lösen sich in Flecken auf
-		float lace = texture(noise_tex, p * 0.85 + vec2(tm * 0.02, 0.0)).g;
-		float roll = fract(k * 1.5 + tm * 0.055 + nz.g * 0.9);
-		float crest = smoothstep(0.13, 0.0, roll) * smoothstep(1.0, 0.45, k) * smoothstep(0.40, 0.62, lace) * open;
-		float rim = smoothstep(0.10, 0.0, k) * smoothstep(0.34, 0.58, lace) * (0.30 + 0.60 * open);
-		wc = mix(wc, vec3(0.93, 0.95, 0.91), clamp(crest * 0.75 + rim, 0.0, 0.85));
+
+		// Himmel und Ufer spiegeln sich; zur Kamera geneigte Wellen zeigen den Grund, abgewandte den Himmel
+		vec2 to_cam = view_dir(vec2(0.7071));
+		float face = dot(slope_w, to_cam);
+		float fres = clamp(mix(0.17, 0.11, open) + face * mix(0.62, 0.46, open), 0.02, 0.60) * (0.25 + 0.75 * k);
+		vec3 sky = mix(vec3(0.27, 0.50, 0.72), vec3(0.80, 0.88, 0.92), clamp(0.45 + face * 1.1, 0.0, 1.0));
+		vec2 mirror = muv - (to_cam * 0.62 - slope_w * 0.55) / map_size;
+		float shore = 1.0 - smoothstep(0.30, 0.55, texture(mask_a, mirror).r);
+		vec3 bank_c = mix(vec3(0.30, 0.31, 0.19), vec3(0.085, 0.120, 0.050), texture(mask_a, mirror).a);
+		sky = mix(sky, bank_c, shore * 0.85);
+		wc = mix(wc, sky, fres);
+		// Sonne: breiter Schimmer und einzelne Funken auf den Kämmen
+		float lit = dot(slope_w, sun) + 0.35 * dot(slope_w, -to_cam);
+		wc *= 1.0 + clamp(lit * 0.42, -0.20, 0.24);
+		float spark = smoothstep(mix(0.27, 0.56, open), mix(0.46, 0.92, open), lit + (fine.b - 0.3) * 0.25);
+		wc += mix(vec3(0.92, 0.95, 1.0), vec3(1.0, 0.93, 0.76), open) * spark * mix(0.22, 0.34, open) * k * (1.0 - 0.6 * shore);
+
+		// Fluss: Schaumfäden und Blasen ziehen mit der Strömung, am Ufer und in der Enge dichter
+		if (river > 0.01 && speed > 0.02) {
+			vec2 along = flow / speed;
+			float strand = 0.0;
+			for (int i = -4; i <= 4; i++) {
+				strand += streak(TILT * (p + along * float(i) * 0.15), TILT * flow, tm);
+			}
+			strand /= 9.0;
+			float edge_f = smoothstep(0.42, 0.04, k);
+			// Schaumfäden: schmale, in Fließrichtung gezogene Linien, am Ufer dichter
+			float thread = 1.0 - smoothstep(0.0, 0.028 + 0.03 * edge_f, abs(strand - 0.30));
+			float veil = thread * smoothstep(0.42 - 0.25 * edge_f, 0.72, nz.a + (nz_fine.a - 0.5) * 0.5);
+			wc = mix(wc, vec3(0.86, 0.88, 0.82), veil * (0.17 + 0.30 * edge_f) * smoothstep(0.05, 0.35, speed) * river);
+			// glatte, dunklere Zungen in der Hauptströmung
+			wc *= 1.0 - 0.13 * smoothstep(0.27, 0.17, strand) * smoothstep(0.4, 0.9, k) * river;
+		}
+
+		// Brandung: Wellenkämme laufen auf den Strand zu, brechen und hinterlassen ein Schaumgewebe
+		float lace = texture(water_tex, p * 0.62 + slope_w * 0.05 + vec2(tm * 0.012, 0.0)).b;
+		float roll = fract(k * 1.35 + tm * 0.060 + nz.g * 0.9);
+		float crest = smoothstep(0.10, 0.0, roll) * smoothstep(1.0, 0.45, k);
+		float wash = smoothstep(0.62, 0.05, roll) * smoothstep(0.85, 0.15, k) * smoothstep(0.32, 0.66, lace);
+		float rim = smoothstep(0.11, 0.0, k) * smoothstep(0.22, 0.50, lace);
+		float foam = (crest * (0.45 + 0.55 * smoothstep(0.15, 0.45, lace)) + wash * 0.62) * open + rim * (0.22 + 0.68 * open);
+		// Schaumkronen weit draußen
+		foam += open * smoothstep(0.30, 0.8, d) * smoothstep(0.52, 0.80, lace + dot(swell, sun) * 1.4) * 0.35;
+		wc = mix(wc, vec3(0.94, 0.95, 0.91) * (0.90 + 0.14 * clamp(lit, -0.5, 0.5)), clamp(foam, 0.0, 0.90));
 		col = mix(col, wc, smoothstep(line - 0.012, line + 0.020, ww));
 	}
 

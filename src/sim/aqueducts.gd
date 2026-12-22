@@ -67,9 +67,11 @@ func road_fits(x: int, y: int) -> bool:
 
 func place(x: int, y: int) -> bool:
 	var cost := int(Defs.building("aqueduct").cost)
-	if not can_place(x, y) or city.treasury < cost:
+	var need := City.materials_for("aqueduct")
+	if not can_place(x, y) or city.treasury < cost or not city.missing_materials(need).is_empty():
 		return false
 	city.spend(cost, "construction")
+	city.use_materials(need)
 	map.aqueducts[map.idx(x, y)] = DRY
 	city.tiles_changed.emit(Rect2i(x, y, 1, 1))
 	recompute()

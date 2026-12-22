@@ -15,6 +15,9 @@ static func build(city: City, blocks := 3, rich := false) -> Rect2i:
 		push_warning("DemoBuilder: kein Platz gefunden")
 		return area
 	city.treasury += 100000
+	var reserve := city.reserve.duplicate()
+	for g: String in Defs.MATERIALS:
+		city.reserve[g] = 100000
 	var m := city.map
 	# roden
 	for y in range(area.position.y, area.end.y):
@@ -50,6 +53,7 @@ static func build(city: City, blocks := 3, rich := false) -> Rect2i:
 			_place_near(city, t, area.grow(1))
 	city._recompute_roads()
 	city.treasury -= 100000
+	city.reserve = reserve
 	city.treasury = maxi(city.treasury, 2000)
 	return area
 

@@ -43,6 +43,8 @@ func setup(m: CityMap) -> void:
 	material_ref.set_shader_parameter("map_data", data_tex)
 	material_ref.set_shader_parameter("ground", arr)
 	material_ref.set_shader_parameter("noise_tex", load("res://assets/textures/noise.png"))
+	material_ref.set_shader_parameter("water_tex", load("res://assets/textures/water.png"))
+	material_ref.set_shader_parameter("flow_map", ImageTexture.create_from_image(flow_image(m)))
 	material_ref.set_shader_parameter("map_size", float(n))
 	rebuild_masks()
 
@@ -121,9 +123,96 @@ func rebuild_masks() -> void:
 		_mask_c_tex.update(img_c)
 
 
+## Bäche sind oft nur über Eck verbunden, darum zählen alle acht Nachbarn
+const AROUND: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(-1, -1), Vector2i(1, -1)]
+
+
+## Strömung je Feld (RG, 128 = still). Flüsse münden ins offene Meer; gibt es keines, verlassen sie die Karte am
+## tiefsten Rand (größtes x + y). Das Gefälle ist der Weg durchs Wasser bis dorthin.
+static func flow_image(m: CityMap) -> Image:
+	var n := m.size
+	var total := n * n
+	var way := PackedFloat32Array()
+	way.resize(total)
+	way.fill(-1.0)
+	var queue := PackedInt32Array()
+	for start in _river_mouths(m):
+		way[start] = 0.0
+		queue.append(start)
+	var head := 0
+	while head < queue.size():
+		var i := queue[head]
+		head += 1
+		for d: Vector2i in AROUND:
+			var q := Vector2i(i % n, i / n) + d
+			if m.in_bounds(q.x, q.y) and m.is_water(q.x, q.y) and way[q.y * n + q.x] < 0.0:
+				way[q.y * n + q.x] = way[i] + 1.0
+				queue.append(q.y * n + q.x)
+	# Wellenfronten glätten, sonst strömt das Wasser im Zickzack
+	for pass_no in 6:
+		var old := way.duplicate()
+		for i in queue:
+			var sum := 0.0
+			var count := 0.0
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					var x := i % n + dx
+					var y := i / n + dy
+					if m.in_bounds(x, y) and old[y * n + x] >= 0.0:
+						sum += old[y * n + x]
+						count += 1.0
+			way[i] = sum / count
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	img.fill(Color8(128, 128, 0))
+	var flow := {}
+	for i in queue:
+		var x := i % n
+		var y := i / n
+		var g := Vector2.ZERO
+		for d: Vector2i in AROUND:
+			if m.in_bounds(x + d.x, y + d.y) and way[(y + d.y) * n + x + d.x] >= 0.0:
+				g += Vector2(d) / d.length_squared() * (way[i] - way[(y + d.y) * n + x + d.x])
+		flow[Vector2i(x, y)] = g.normalized()
+	# auf das Ufer verlängern, damit die Interpolation am Rand nicht gegen null läuft
+	for y in n:
+		for x in n:
+			var g := Vector2.ZERO
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					g += flow.get(Vector2i(x + dx, y + dy), Vector2.ZERO) * (4.0 if dx == 0 and dy == 0 else 1.0)
+			if g.length() > 0.1:
+				g = g.normalized()
+				img.set_pixel(x, y, Color8(roundi(128 + g.x * 127), roundi(128 + g.y * 127), 255))
+	return img
+
+
+static func _river_mouths(m: CityMap) -> Array:
+	var n := m.size
+	var open := []
+	var border := []
+	for y in n:
+		for x in n:
+			if not m.is_water(x, y):
+				continue
+			var wide := x > 5 and y > 5 and x < n - 6 and y < n - 6
+			for o: Vector2i in [Vector2i(6, 0), Vector2i(-6, 0), Vector2i(0, 6), Vector2i(0, -6)]:
+				wide = wide and m.is_water(x + o.x, y + o.y)
+			if wide:
+				open.append(y * n + x)
+			elif x == 0 or y == 0 or x == n - 1 or y == n - 1:
+				border.append(y * n + x)
+	if open.size() > 200:
+		return open
+	border.sort_custom(func(a: int, b: int) -> bool: return a % n + a / n > b % n + b / n)
+	var mouth: Vector2i = Vector2i(border[0] % n, border[0] / n) if not border.is_empty() else Vector2i.ZERO
+	return border.filter(func(i: int) -> bool: return Vector2(mouth).distance_to(Vector2(i % n, i / n)) < 14.0)
+
+
 ## Kanal 0: Tiefe nach Abstand vom Ufer, Kanal 1: offenes Wasser (Meer oder See statt Fluss). Beide weich.
 func _water_depth() -> PackedByteArray:
 	const FAR := 90
+	const SEA_WIDTH := 58      ## breiter ist kein Fluss
+	var sea := PackedInt32Array()
 	var n := city_map.size
 	var dist := PackedInt32Array()
 	dist.resize(n * n)
@@ -150,10 +239,20 @@ func _water_depth() -> PackedByteArray:
 		for x in n:
 			var i := y * n + x
 			out[i * 4] = clampi((dist[i] - 10) * 255 / 80, 0, 255) if dist[i] > 0 else 0
-			if dist[i] >= 25:
-				for qy in range(maxi(0, y - 3), mini(n, y + 4)):
-					for qx in range(maxi(0, x - 3), mini(n, x + 4)):
-						out[(qy * n + qx) * 4 + 1] = 255
+			if dist[i] >= SEA_WIDTH:
+				sea.append(i)
+				out[i * 4 + 1] = 255
+	# vom offenen Wasser aus bis an die Ufer, aber nicht weit in Flüsse hinein
+	for step in 40:
+		var next := PackedInt32Array()
+		for i in sea:
+			for o in [-1, 1, -n, n]:
+				var q: int = i + o
+				if q >= 0 and q < n * n and absi(q % n - i % n) <= 1 and out[q * 4 + 1] == 0:
+					out[q * 4 + 1] = 255
+					if dist[q] >= 15 or dist[q] > 0 and step < 3:
+						next.append(q)
+		sea = next
 	return _blur(_blur(out, n), n)
 
 

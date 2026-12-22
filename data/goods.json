@@ -8,6 +8,7 @@
 	"clay":       { "name": "Ton",        "category": "raw",   "price": 2 },
 	"timber":     { "name": "Holz",       "category": "raw",   "price": 4 },
 	"iron":       { "name": "Eisenerz",   "category": "raw",   "price": 6 },
+	"stone":      { "name": "Stein",      "category": "raw",   "price": 5 },
 	"marble":     { "name": "Marmor",     "category": "raw",   "price": 9 },
 	"pottery":    { "name": "Keramik",    "category": "goods", "price": 9 },
 	"oil":        { "name": "Olivenöl",   "category": "goods", "price": 11 },

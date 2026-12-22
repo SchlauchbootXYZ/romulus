@@ -78,6 +78,11 @@ def _iron(M):
         lib.blob(x, y, r * 0.6, r, M["rock_ore"], disp=0.8, subdiv=2)
 
 
+def _stone(M):
+    for (x, y, z, w, d, h) in [(-0.15, 0.0, 0, 0.13, 0.15, 0.17), (0.14, -0.04, 0, 0.13, 0.17, 0.15), (0.0, 0.0, 0.17, 0.15, 0.12, 0.15)]:
+        lib.box(x - w, y - d, z, x + w, y + d, z + h, M["stone_cut"], bevel=0.02)
+
+
 def _marble(M):
     lib.box(-0.25, -0.18, 0, 0.25, 0.18, 0.3, M["marble"], bevel=0.02)
 
@@ -118,7 +123,7 @@ def _weapons(M):
 
 ICONS = {
     "wheat": _wheat, "vegetables": _vegetables, "fish": _fish, "meat": _meat, "olives": _olives, "grapes": _grapes,
-    "clay": _clay, "timber": _timber, "iron": _iron, "marble": _marble, "pottery": _pottery, "oil": _oil,
+    "clay": _clay, "timber": _timber, "iron": _iron, "stone": _stone, "marble": _marble, "pottery": _pottery, "oil": _oil,
     "furniture": _furniture, "wine": _wine, "weapons": _weapons,
 }
 
