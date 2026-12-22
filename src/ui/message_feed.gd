@@ -7,12 +7,12 @@ const MAX_VISIBLE := 5
 const KIND_COLOR := {
 	"fire": Color(1.0, 0.5, 0.3), "collapse": Color(0.95, 0.6, 0.4), "wrath": Color(1.0, 0.4, 0.35),
 	"blessing": Color(0.75, 0.9, 0.5), "rank": Color(1.0, 0.82, 0.4), "trade": Color(0.75, 0.85, 1.0),
-	"house_down": Color(0.95, 0.75, 0.5), "warn": Color(1.0, 0.7, 0.35), "god": Color(0.9, 0.8, 1.0),
+	"house_down": Color(0.95, 0.75, 0.5), "warn": Color(1.0, 0.7, 0.35), "god": Color(0.9, 0.8, 1.0), "goal": Color(1.0, 0.86, 0.5),
 }
 
 const KIND_ICON := {
 	"fire": "fire", "collapse": "demolish", "wrath": "gods", "blessing": "mood", "rank": "admin", "trade": "trade",
-	"house_down": "housing", "warn": "warn", "god": "religion", "info": "advisors",
+	"house_down": "housing", "warn": "warn", "god": "religion", "goal": "mood", "info": "advisors",
 }
 
 var hud: Hud
@@ -64,7 +64,7 @@ func add(text: String, kind: String, tile: Vector2i) -> void:
 	add_child(p)
 	if kind in ["fire", "collapse", "wrath"]:
 		Audio.play("alarm")
-	elif kind in ["rank", "blessing"]:
+	elif kind in ["goal", "blessing"]:
 		Audio.play("fanfare")
 	elif kind == "trade":
 		Audio.play("coins", -3.0)

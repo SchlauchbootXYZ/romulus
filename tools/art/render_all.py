@@ -24,7 +24,7 @@ def main():
     start = time.time()
     import nature
     nature.render_all(OUT, manifest, only)
-    for modname in ["houses", "buildings", "walkers", "icons"]:
+    for modname in ["houses", "buildings", "waterworks", "walkers", "icons"]:
         path = os.path.join(HERE, modname + ".py")
         if os.path.exists(path):
             mod = __import__(modname)

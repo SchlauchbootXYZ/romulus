@@ -26,8 +26,10 @@ func setup(h: Hud) -> void:
 
 
 func open() -> void:
+	Game.take_snapshot()
 	visible = true
 	_main_page()
+	UITheme.appear(_panel)
 
 
 func _clear() -> void:
@@ -43,14 +45,35 @@ func _main_page() -> void:
 	var t := UITheme.label("Romulus", "Title", 38)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_content.add_child(t)
-	var sub := UITheme.label("%s · %s" % [Defs.maps[hud.city.map_id].name, hud.city.date_text()], "Small")
+	var sub := UITheme.label("%s · %s" % [hud.city.name, hud.city.date_text()], "Small")
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_content.add_child(sub)
 	_content.add_child(UITheme.meander(true, 20))
 	for e in [["Weiterspielen", hide], ["Spiel speichern", _save_page], ["Spiel laden", _load_page],
-			["Einstellungen", _settings_page], ["Hauptmenü", func(): Game.to_menu()], ["Beenden", func(): get_tree().quit()]]:
+			["Einstellungen", _settings_page], ["Hauptmenü", _leave.bind(func(): Game.to_menu())], ["Beenden", _leave.bind(func(): get_tree().quit())]]:
 		var b := UITheme.button(e[0], e[1], "BigButton")
 		b.custom_minimum_size = Vector2(320, 46)
+		_content.add_child(b)
+
+
+## Fragt nach, bevor ungespeicherter Fortschritt verloren geht.
+func _leave(action: Callable) -> void:
+	if not Game.has_unsaved_progress():
+		action.call()
+		return
+	_clear()
+	_content.add_child(UITheme.label("Stadt verlassen?", "Title", 28))
+	_content.add_child(UITheme.meander(true, 20))
+	var l := UITheme.label("Seit dem letzten Speichern ist mehr als ein Monat vergangen.")
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = 380
+	_content.add_child(l)
+	for e in [["Speichern und verlassen", func():
+				Game.save_game("%s, %s" % [hud.city.name, hud.city.date_text()])
+				action.call()],
+			["Ohne Speichern verlassen", action], ["Zurück", _main_page]]:
+		var b := UITheme.button(e[0], e[1], "BigButton" if e[0] != "Zurück" else "")
+		b.custom_minimum_size = Vector2(380, 46)
 		_content.add_child(b)
 
 

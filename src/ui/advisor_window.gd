@@ -42,6 +42,7 @@ func open(tab: String) -> void:
 	_tabs.current_tab = maxi(0, TABS.find(tab))
 	_refresh()
 	_center()
+	UITheme.appear(self)
 
 
 func _center() -> void:
@@ -110,7 +111,7 @@ func _meter(value: float, color: Color, width := 260.0) -> ProgressBar:
 # ---------------------------------------------------------------- Übersicht
 func _page_overview(page: VBoxContainer) -> void:
 	var r := city.rank
-	page.add_child(UITheme.label("%s – %s" % [Defs.maps[city.map_id].name, Defs.ranks[r].name], "Heading", 20))
+	page.add_child(UITheme.label("%s – %s" % [city.name, Defs.ranks[r].name], "Heading", 20))
 	if r + 1 < Defs.ranks.size():
 		var nxt: Dictionary = Defs.ranks[r + 1]
 		var h := UITheme.hbox(12)

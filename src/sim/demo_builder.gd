@@ -44,6 +44,8 @@ static func build(city: City, blocks := 3, rich := false) -> Rect2i:
 		outer += ["farm_vines", "winery", "pig_farm", "carpenter"]
 	for t in outer:
 		_place_near(city, t, area.grow(8))
+	if rich:
+		_build_aqueduct(city, area)
 	city._recompute_roads()
 	city.treasury -= 100000
 	city.treasury = maxi(city.treasury, 2000)
@@ -195,7 +197,7 @@ static func _place_near(city: City, type: String, area: Rect2i) -> void:
 		if city.has_access(b):
 			return
 		# Zufahrt bauen: freies Nachbarfeld suchen
-		for t in _ring(b):
+		for t in Aqueducts.border(b):
 			if city.map.is_free(t.x, t.y) and _connect_to_via(city, t, true):
 				city._recompute_roads()
 				if city.has_access(b):
@@ -203,11 +205,69 @@ static func _place_near(city: City, type: String, area: Rect2i) -> void:
 		city.remove_building(b)
 
 
-static func _ring(b: Building) -> Array:
-	var out := []
-	for i in b.size:
-		out.append(Vector2i(b.x + i, b.y - 1))
-		out.append(Vector2i(b.x - 1, b.y + i))
-		out.append(Vector2i(b.x + i, b.y + b.size))
-		out.append(Vector2i(b.x + b.size, b.y + i))
-	return out
+## Schöpfwerk am nächsten Ufer, von dort ein Aquädukt zum Stadtrand; ein Wohnhaus dort weicht einem Nymphäum.
+static func _build_aqueduct(city: City, area: Rect2i) -> void:
+	var c := Vector2(area.get_center())
+	var spots := []
+	for y in range(maxi(1, area.position.y - 40), mini(city.map.size - 3, area.end.y + 40)):
+		for x in range(maxi(1, area.position.x - 40), mini(city.map.size - 3, area.end.x + 40)):
+			if not area.grow(3).has_point(Vector2i(x, y)) and city.can_place("waterwheel", x, y, true).ok:
+				spots.append(Vector2i(x, y))
+	spots.sort_custom(func(a, b): return Vector2(a).distance_squared_to(c) < Vector2(b).distance_squared_to(c))
+	# lieber eine Leitung, die man auch sieht; notfalls die nächstbeste
+	for shortest: int in [9, 1]:
+		for i in range(0, mini(spots.size(), 160), 8):
+			var wheel := city.place("waterwheel", spots[i].x, spots[i].y, true)
+			if wheel == null:
+				continue
+			var path := _aqueduct_route(city, wheel)
+			if path.size() > shortest:
+				var end: Vector2i = path.pop_back()
+				var house := city.building_at(end.x, end.y)
+				var at := Vector2i(house.x, house.y)
+				city.remove_building(house)
+				# die Schauseite blickt in Fließrichtung, das Aquädukt kommt von hinten
+				var flow: Vector2i = end - path.back() if not path.is_empty() else Vector2i.DOWN
+				city.place("nymphaeum", at.x, at.y, true, Defs.FRONTS.find(flow))
+				for t: Vector2i in path:
+					if city.map.trees[city.map.idx(t.x, t.y)] != 0:
+						city.demolish(t.x, t.y)
+					city.aqueducts.place(t.x, t.y)
+				return
+			city.remove_building(wheel)
+
+
+## Kürzester Weg vom Schöpfwerk zum ersten Wohnhaus; kreuzt Straßen nur gerade. Das letzte Feld liegt im Haus.
+static func _aqueduct_route(city: City, wheel: Building) -> Array:
+	var prev := {}
+	var queue := []
+	for t in Aqueducts.border(wheel):
+		for k in 4:
+			if not wheel.contains(t.x - Walker.DIRS[k].x, t.y - Walker.DIRS[k].y):
+				continue
+			prev[[t, k]] = null
+			queue.append([t, k])
+	var head := 0
+	while head < queue.size():
+		var s: Array = queue[head]
+		head += 1
+		var t: Vector2i = s[0]
+		if not city.map.in_bounds(t.x, t.y):
+			continue
+		var b := city.building_at(t.x, t.y)
+		if b and b.type == "house":
+			var path := []
+			var node: Variant = s
+			while node != null:
+				path.push_front(node[0])
+				node = prev[node]
+			return path
+		var road := city.map.has_road(t.x, t.y)
+		if b or city.map.is_rock(t.x, t.y) or road and not city.aqueducts.can_place(t.x, t.y, {t - Walker.DIRS[s[1]]: true, t + Walker.DIRS[s[1]]: true}):
+			continue
+		for k: int in [s[1]] if road else [s[1], (s[1] + 1) % 4, (s[1] + 3) % 4]:
+			var n := [t + Walker.DIRS[k], k]
+			if not prev.has(n):
+				prev[n] = s
+				queue.append(n)
+	return []

@@ -18,6 +18,7 @@ var _drag_origin := Vector2.ZERO
 var _zoom_anchor_screen := Vector2.ZERO
 var _zoom_anchor_world := Vector2.ZERO
 var _anchored := false
+var _flight: Tween
 
 
 func _ready() -> void:
@@ -29,6 +30,17 @@ func center_on_tile(t: Vector2) -> void:
 	position = Defs.tile_to_screen(t + Vector2(0.5, 0.5))
 	_clamp()
 	moved.emit()
+
+
+## Schwebt aus der Höhe auf die Stadt zu. Wer selbst zoomt, übernimmt sofort die Kamera.
+func fly_in() -> void:
+	var set_both := func(z: float) -> void:
+		zoom = Vector2(z, z)
+		target_zoom = z
+	set_both.call(0.5)
+	_flight = create_tween()
+	_flight.tween_interval(1.2)
+	_flight.tween_method(set_both, 0.5, 1.0, 2.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 ## Springt zu einer Bildschirmposition (Pixel, Zoom 1).
@@ -90,6 +102,8 @@ func _text_focus() -> bool:
 
 
 func zoom_by(factor: float, screen_anchor: Vector2) -> void:
+	if _flight:
+		_flight.kill()
 	target_zoom = clampf(target_zoom * factor, ZOOM_MIN, ZOOM_MAX)
 	_zoom_anchor_screen = screen_anchor
 	var vp_size := get_viewport().get_visible_rect().size

@@ -103,6 +103,7 @@ static func _build(dark: bool) -> Theme:
 	t.default_font_size = 17
 
 	var panel: StyleBox = _box(DARK, GOLD, 1, 5, 12.0) if dark else _tex("panel.png", 28.0, 22.0, true)
+	panel.content_margin_bottom += 4.0
 	t.set_stylebox("panel", "PanelContainer", panel)
 	t.set_stylebox("panel", "Panel", panel)
 	var popup := _box(Color(0.85, 0.77, 0.63), BRONZE, 2, 4, 10.0)
@@ -261,6 +262,26 @@ static func _build(dark: bool) -> Theme:
 		t.set_stylebox(st[0], "BigButton", _button_box(st[1], 20.0, 8.0))
 	_button_colors(t, "BigButton", CREAM, GOLD_LIGHT, GOLD_LIGHT)
 
+	# Einträge im Hauptmenü: Schrift auf dem Titelbild, unter dem Mauszeiger ein roter Streifen
+	t.set_type_variation("MenuEntry", "Button")
+	t.set_font("font", "MenuEntry", title_font)
+	t.set_font_size("font_size", "MenuEntry", 25)
+	var plain := StyleBoxEmpty.new()
+	plain.content_margin_left = 16
+	var glow := StyleBoxTexture.new()
+	glow.texture = _fade_strip()
+	glow.content_margin_left = 30
+	glow.texture_margin_left = 5
+	for st in ["normal", "pressed", "disabled"]:
+		t.set_stylebox(st, "MenuEntry", plain)
+	for st in ["hover", "hover_pressed", "focus"]:
+		t.set_stylebox(st, "MenuEntry", glow)
+	_button_colors(t, "MenuEntry", CREAM, GOLD_LIGHT, GOLD_LIGHT)
+	t.set_type_variation("GlassCard", "Button")
+	t.set_stylebox("normal", "GlassCard", _box(Color(0.16, 0.07, 0.05, 0.72), Color(GOLD, 0.55), 1, 6, 10.0))
+	for st in ["hover", "pressed", "hover_pressed", "focus"]:
+		t.set_stylebox(st, "GlassCard", _box(Color(0.36, 0.11, 0.08, 0.82), GOLD_LIGHT, 2, 6, 10.0))
+
 	t.set_type_variation("Bar", "PanelContainer")
 	var bar := StyleBoxTexture.new()
 	bar.texture = load(UI + "bar.png")
@@ -275,6 +296,16 @@ static func _build(dark: bool) -> Theme:
 	t.set_type_variation("Inset", "PanelContainer")
 	t.set_stylebox("panel", "Inset", _box(Color(0.10, 0.07, 0.05), BRONZE, 2, 4, 5.0))
 	return t
+
+
+## Goldene Kante links, daneben ein roter Streifen, der nach rechts ausläuft
+static func _fade_strip() -> Texture2D:
+	var img := Image.create(256, 8, false, Image.FORMAT_RGBA8)
+	for x in 256:
+		var c := GOLD_LIGHT if x < 4 else Color(RED, 0.88 * (1.0 - smoothstep(20.0, 250.0, x)))
+		for y in 8:
+			img.set_pixel(x, y, c)
+	return ImageTexture.create_from_image(img)
 
 
 static func _label_variation(t: Theme, name: String, font: Font, size: int, color: Color) -> void:
@@ -319,6 +350,9 @@ static func button(text: String, cb: Callable, variation := "") -> Button:
 		b.theme_type_variation = variation
 	b.pressed.connect(func(): Audio.play("click", -6.0))
 	b.pressed.connect(cb)
+	b.mouse_entered.connect(func():
+		if not b.disabled:
+			Audio.play("hover", -14.0))
 	b.focus_mode = Control.FOCUS_NONE
 	return b
 
@@ -343,6 +377,16 @@ static func symbol(icon_name: String, size: float, color: Color) -> TextureRect:
 	r.modulate = color
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return r
+
+
+## Fenster öffnen sich mit einer kurzen Bewegung statt schlagartig.
+static func appear(c: Control, from_scale := 0.96) -> void:
+	c.modulate.a = 0.0
+	c.scale = Vector2.ONE * from_scale
+	var tw := c.create_tween().set_parallel()
+	c.pivot_offset = c.size * 0.5
+	tw.tween_property(c, "modulate:a", 1.0, 0.16)
+	tw.tween_property(c, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## Mäanderband als Zierleiste

@@ -216,6 +216,27 @@ def sfx_click():
     save("click", s, 0.5)
 
 
+def sfx_hover():
+    x = t(0.05)
+    save("hover", np.sin(2 * np.pi * 620 * x) * np.exp(-x * 110) * np.minimum(1, x * 900), 0.25)
+
+
+def sfx_rankup():
+    """Rangaufstieg: Cornu-Akkord, der sich aufbaut, mit Paukenschlag"""
+    out = np.zeros(int(4.2 * SR))
+    for k, (st, f) in enumerate([(0.0, 146.8), (0.28, 220.0), (0.56, 293.7), (0.84, 370.0), (1.12, 440.0)]):
+        x = t(3.6 - st)
+        env = np.minimum(1, x * 9) * np.exp(-x * 0.75)
+        s = sum(np.sin(2 * np.pi * f * h * x + 0.02 * np.sin(2 * np.pi * 5 * x)) / h ** 1.5 for h in range(1, 7)) * env
+        i = int(st * SR)
+        out[i:i + len(s)] += s * 0.4
+    for st in (0.0, 1.12):
+        x = t(1.2)
+        i = int(st * SR)
+        out[i:i + len(x)] += np.sin(2 * np.pi * (62 * x + 5 * (1 - np.exp(-x * 12)))) * np.exp(-x * 4.5) * 1.3
+    save("rankup", reverb(out, 1.8, 0.3), 0.7)
+
+
 def knock(dur=0.25, pitch=140):
     x = t(dur)
     body = np.sin(2 * np.pi * pitch * x) * np.exp(-x * 30)
@@ -331,6 +352,8 @@ def ambience():
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     sfx_click()
+    sfx_hover()
+    sfx_rankup()
     sfx_build()
     sfx_demolish()
     sfx_alarm()

@@ -4,6 +4,8 @@
 Bewohner, besänftige die Götter und handle über das Mare Nostrum. Isometrische 2D-Ansicht,
 freies Spiel ohne Kampagne, für Linux, Windows und macOS.
 
+![Startbildschirm](docs/screenshots/hauptmenue.jpg)
+
 ![Eine gewachsene Stadt im Tal des Tiberis](docs/screenshots/stadt.jpg)
 
 ## Das Spiel
@@ -12,6 +14,9 @@ freies Spiel ohne Kampagne, für Linux, Windows und macOS.
   Vigiles, Steuereintreiber und Lastkarren laufen durch die Straßen. Ein Haus bekommt nur, was
   tatsächlich an seiner Tür vorbeikommt.
 - **Gärten und Parks**: sechs Baumarten, Hecken, Blumenbeete, Peristylgarten, Park und Heiliger Hain.
+- **Aquädukte**: Ein Schöpfwerk am Ufer hebt Wasser in die Bogenleitung. Sie überquert Straßen und speist Nymphäen,
+  die ganze Viertel versorgen und Brände seltener machen.
+- **Ziele** führen auf Wunsch durch den Aufbau, von den ersten Häusern bis zum Triumphbogen. Rom belohnt jedes mit Geld.
 - **Häuser wachsen sichtbar** vom Zelt bis zur großen Insula. Für Patrizier gibt es eigene Villen.
   Jede Stufe verlangt mehr: Wasser, Nahrung, Tempel, Keramik, Medicus, Theater, Schule, Thermen
   und eine schöne Umgebung. Jede Stufe gibt es in vielen Bauformen, und alle Gebäude lassen sich drehen.
@@ -19,7 +24,7 @@ freies Spiel ohne Kampagne, für Linux, Windows und macOS.
   Waren stapeln sich und fahren auf Karren durch die Stadt.
 - **Wirtschaftskreisläufe**: Farmen, Fischer, Holzfäller, Tongruben, Marmorbrüche und Eisenminen,
   Werkstätten für Keramik, Olivenöl, Wein, Möbel und Waffen. Lager und Kornspeicher, Märkte mit Einkäufern.
-  56 Gebäude und Anlagen, 15 Waren.
+  59 Gebäude und Anlagen, 15 Waren.
 - **Sechs Gottheiten** (Jupiter, Ceres, Neptun, Venus, Merkur, Vulcanus) mit Gunst, Segen, Zorn
   und Festen.
 - **Risiken**: Brände mit Funkenflug und baufällige Gebäude, die einstürzen. Eine Ruine lässt sich anklicken und
@@ -42,10 +47,12 @@ freies Spiel ohne Kampagne, für Linux, Windows und macOS.
 
 | | |
 |---|---|
-| ![Hauptmenü](docs/screenshots/hauptmenue.jpg) | ![Kartenwahl](docs/screenshots/kartenwahl.jpg) |
+| ![Stadtgründung](docs/screenshots/kartenwahl.jpg) | ![Rangaufstieg](docs/screenshots/rangaufstieg.jpg) |
 | ![Weltkarte und Handel](docs/screenshots/weltkarte.jpg) | ![Berater](docs/screenshots/berater.jpg) |
 
 ![Nahansicht mit Tempel, Markt und Gärten](docs/screenshots/platz.jpg)
+
+![Aquädukt mit Nymphäum und Einzugsgebiet](docs/screenshots/aquaedukt.jpg)
 
 ![Gärten und Parks](docs/screenshots/bauen.jpg)
 
@@ -106,8 +113,9 @@ wo die Spielstände liegen, steht auf der [Download-Seite](DOWNLOAD.md#starten).
 2. **Wohnhäuser** als Bauplätze ziehen. Einwanderer kommen, solange die Stimmung stimmt.
 3. **Brunnen** in die Nähe stellen, dann **Farmen**, einen **Kornspeicher** und einen **Markt**.
 4. **Präfektur** gegen Feuer, **Ingenieur** gegen Verfall, **Forum** für Steuern.
-5. **Tempel** für die Götter, später Werkstätten, Medicus, Schule, Theater und Thermen.
-6. Überschüsse über die **Weltkarte** verkaufen und fehlende Waren einführen.
+5. **Schöpfwerk**, **Aquädukt** und **Nymphäum** ab dem Rang Vicus versorgen ein ganzes Viertel ohne Wasserträgerinnen.
+6. **Tempel** für die Götter, später Werkstätten, Medicus, Schule, Theater und Thermen.
+7. Überschüsse über die **Weltkarte** verkaufen und fehlende Waren einführen.
 
 Die Berater (Schaltfläche rechts unten oder die Werte in der oberen Leiste) zeigen jederzeit, woran es fehlt. Ein Klick auf
 ein Haus verrät, was es für die nächste Stufe braucht. Ein Klick auf einen Brunnen, Tempel oder Markt zeigt in Blau,
@@ -137,7 +145,7 @@ die Vorlagen für eine Plattform (`Linux`, `Windows` oder `macOS`) statt des ges
 | `src/ui` | Menüs, HUD, Infofenster, Berater, Weltkarte |
 | `src/autoload` | Spieldaten, Einstellungen, Sprites, Audio, Spielzustand |
 | `data` | Spielwerte als JSON (Gebäude, Waren, Häuser, Ränge, Götter, Handel, Karten) |
-| `tools/art` | Blender- und Python-Pipeline für Gebäude, Figuren, Natur, Boden (`ground.py`), Oberfläche (`ui.py`), Symbole und Weltkarte |
+| `tools/art` | Blender- und Python-Pipeline für Gebäude, Figuren, Natur, Boden (`ground.py`), Oberfläche (`ui.py`), Schriftzug (`logo.py`), Titelbild (`keyart.py`), Symbole und Weltkarte |
 | `tools/audio` | Synthese der Musik und Klangeffekte |
 | `tests` | Simulationstests (Wachstum, Speichern/Laden, Feuer, Handel, Götter …) |
 | `docs/DESIGN.md` | Design-Dokument mit allen Regeln und Werten |
