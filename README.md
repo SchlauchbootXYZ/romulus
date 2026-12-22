@@ -18,8 +18,10 @@ freies Spiel ohne Kampagne, für Linux, Windows und macOS.
 - **Spiele und Sport**: Ballspielplatz, Palaestra, Stadion mit Läufern und der Circus mit Wagenrennen.
 - **Schnell gebaut**: Ein Rechtsklick auf freies Gelände öffnet ein Baumenü, ein Doppelklick versetzt ein Gebäude.
 - **Natürliche Landschaft**: Wälder mit Unterholz, Felsklippen, Bäche mit Kiesufer, Brandung und Meerestiefe,
-  steinerne Bogenbrücken, Bergmassive und Blumenwiesen. Bäume wiegen sich im Wind.
-- **Tag und Nacht, vier Jahreszeiten**: Abends gehen in den Fenstern die Lampen an, im Herbst färbt sich das Laub.
+  steinerne Bogenbrücken, Bergmassive, Blumenstreifen und Trampelpfade. Bäume wiegen sich im Wind.
+- **Hügel und Täler**: Das Land hat echte Höhenstufen. Gebäude brauchen ebenen Grund, Straßen ziehen sich die Hänge hinauf.
+- **Licht und Wetter**: Schatten wandern mit der Sonne, Regenschauer machen die Straßen nass, morgens steht Nebel über den Wiesen.
+- **Tag und Nacht, vier Jahreszeiten**: Abends leuchten Fenster und Straßenlaternen, im Herbst färbt sich das Laub.
 - **Gärten und Parks**: sechs Baumarten, Hecken, Blumenbeete, Peristylgarten, Park und Heiliger Hain.
 - **Aquädukte**: Ein Schöpfwerk am Ufer hebt Wasser in die Bogenleitung. Sie überquert Straßen und speist Nymphäen,
   die ganze Viertel versorgen und Brände seltener machen.
@@ -69,6 +71,10 @@ freies Spiel ohne Kampagne, für Linux, Windows und macOS.
 | ![Baumenü per Rechtsklick](docs/screenshots/schnellmenue.jpg) | ![Theater versetzen](docs/screenshots/versetzen.jpg) |
 
 ![Die Stadt bei Nacht](docs/screenshots/nacht.jpg)
+
+| | |
+|---|---|
+| ![Regenschauer](docs/screenshots/regen.jpg) | ![Morgennebel](docs/screenshots/nebel.jpg) |
 
 | | |
 |---|---|

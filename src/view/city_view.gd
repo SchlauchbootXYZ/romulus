@@ -45,6 +45,7 @@ func setup(c: City) -> void:
 	city = c
 	Defs.view_turn = 0
 	Defs.view_size = float(c.map.size)
+	Defs.relief = c.map.heights
 	terrain = TerrainLayer.new()
 	add_child(terrain)
 	terrain.setup(c.map)
@@ -604,7 +605,7 @@ func _show_ghosts() -> void:
 			_ghost_pool.append(sp)
 		sp.visible = true
 		sp.texture = tex
-		var top := Defs.iso(Defs.view_corner(Vector2(e.x, e.y), int(Defs.building(e.type).size)))
+		var top := Defs.site(Vector2(e.x, e.y), int(Defs.building(e.type).size))
 		var sc := Sprites.scale_of(key)
 		sp.scale = Vector2(sc, sc)
 		sp.position = top - Sprites.anchor(key) * sc

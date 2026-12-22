@@ -241,7 +241,12 @@ kein Handel, Import oder Export (mit Mindestvorrat).
   Feldwege mit Karrenspuren und Plätze mit Randband.
 * Licht: warme Sonne von links, blaues Himmelslicht, AgX-Farbumsetzung für alle Bilder (`lib.init`). `grade.gdshader` stimmt
   die Stadtansicht zuletzt leicht ab; die Oberfläche bleibt davon unberührt.
-* Gelände: sanfte Hügel sind reine Schattierung aus tiefem Rauschen, das Land bleibt für das Bauen eben.
+* Höhenstufen (`src/sim/relief.gd`): je Feldecke eine Höhe in `CityMap.heights`. Ebene Terrassen liegen drei Schritte
+  übereinander, dazwischen zieht sich ein drei Felder breiter Hang. Gebäude brauchen vier gleich hohe Ecken; Straßen,
+  Aquädukte und einzelne Bäume gehen auch am Hang. Ufer liegen unten, in der Kartenmitte bleibt ein ebener Talboden.
+  Ein Schritt sind `Defs.RISE` = 11 Pixel und damit weniger als eine halbe Feldhöhe: So verdeckt kein Hang etwas und die
+  Sortierung nach Bildhöhe stimmt weiter. `Defs.iso` hebt jeden Punkt an, `Defs.screen_to_tile` rechnet zurück.
+  Ältere Spielstände ohne Höhen bleiben flach.
 * Wasser: Tiefe folgt dem Abstand zum Ufer (`TerrainLayer._water_depth`). Flaches Wasser zeigt den Grund mit Lichtnetzen, Rot
   verschwindet mit der Tiefe. An Meer und Seen läuft Brandung auf, Bäche haben Kiesufer, Schilf und Steine.
 * Strömung: `TerrainLayer.flow_image` misst den Weg durchs Wasser bis zur Mündung; sein Gefälle ist die Fließrichtung.
@@ -256,6 +261,7 @@ kein Handel, Import oder Export (mit Mindestvorrat).
   eines Quaders. Verschoben wird im Shader, neu gezeichnet nur bei Änderungen. Der mitgerenderte weiche Schatten tritt tagsüber zurück.
 * Wetter (`weather.gd`): Regenschauer je nach Monat, nasse Wege mit Pfützen, Morgennebel über Wasser und Wiesen. Reine
   Darstellung ohne Einfluss auf die Simulation, abschaltbar. Laternen stehen an den Straßen und leuchten nachts.
+* Gebirgszüge entstehen aus Linien (`MapGenerator._ridge`) und wachsen zur Mitte hin, Fuß und Umland bleiben eben für Steinbrüche.
 * Felsgebiete: Bergstöcke über 3 × 3 und 2 × 2 Felder (`crag_<Art>_<Größe>_<Nr.>`, verteilt von `ObjectLayer.crag_plan`),
   dazwischen Klippen, am Rand Blöcke und Geröll. Auf Fels wird nie gebaut, die Verteilung steht also fest.
 * Tag und Nacht (`day_cycle.gd`): ein Tag dauert rund sechs Minuten Echtzeit und beeinflusst die Simulation nicht. Abgedunkelt

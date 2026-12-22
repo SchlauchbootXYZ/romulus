@@ -3,6 +3,7 @@ extends RefCounted
 ## Erzeugt die drei Sandbox-Karten deterministisch aus Seed und Generator-Typ.
 
 const T := CityMap.Terrain
+const VOLCANO := Vector2(100, 22)
 
 var map: CityMap
 var rng := RandomNumberGenerator.new()
@@ -28,8 +29,23 @@ func _run(def: Dictionary) -> CityMap:
 			_gen_desert()
 	_cleanup()
 	map.compute_water_distance()
+	Relief.build(map, _wish.bind(_noise(0.017, 2, 31), String(def.generator)))
 	_lay_via(map.entry, map.exit)
 	return map
+
+
+## Gewünschte Terrasse eines Feldes: Hügel aus tiefem Rauschen, zum Kartenrand hin ansteigend, dazu der Vulkan
+func _wish(x: int, y: int, hills: FastNoiseLite, kind: String) -> float:
+	var edge := float(mini(mini(x, y), mini(n - 1 - x, n - 1 - y)))
+	# in der Mitte der Karte bleibt ein weiter Talboden für die erste Stadt eben
+	var valley: Vector2 = {"river": Vector2(52, 48), "coast": Vector2(55, 43), "desert": Vector2(17, 79)}[kind]
+	var v := hills.get_noise_2d(x, y) * 3.2 - 3.0 * smoothstep(36.0, 25.0, valley.distance_to(Vector2(x, y)))
+	match kind:
+		"river":
+			return v + 0.95 + 1.5 * smoothstep(26.0, 6.0, edge)
+		"coast":
+			return v * 0.7 + 0.8 + 4.2 * smoothstep(36.0, 8.0, Vector2(x, y).distance_to(VOLCANO))
+	return v * 1.25 + 0.9
 
 
 func _noise(freq: float, octaves: int = 4, seed_offset: int = 0) -> FastNoiseLite:
@@ -113,11 +129,11 @@ func _gen_river() -> void:
 			if f > 0.12:
 				_set_t(x, y, T.FOREST)
 	# Felsen: Hügel im Norden, Erz und Marmor in kleinen Mengen
-	_blob(Vector2(22, 18), 7.0, T.ROCK, 0.6)
-	_blob(Vector2(26, 22), 3.0, T.ORE, 0.5)
-	_blob(Vector2(112, 40), 6.0, T.ROCK, 0.6)
-	_blob(Vector2(110, 44), 3.2, T.MARBLE, 0.4)
-	_blob(Vector2(18, 108), 4.0, T.ROCK, 0.5)
+	_ridge([Vector2(6, 20), Vector2(20, 17), Vector2(32, 9), Vector2(44, 5)], 6.5)
+	_blob(Vector2(25, 19), 2.4, T.ORE, 0.5)
+	_ridge([Vector2(114, 22), Vector2(112, 38), Vector2(118, 54), Vector2(116, 66)], 6.0)
+	_blob(Vector2(110, 43), 3.0, T.MARBLE, 0.4)
+	_ridge([Vector2(6, 100), Vector2(17, 108), Vector2(24, 117)], 4.6)
 	_blob(Vector2(48, 116), 3.0, T.MARBLE, 0.4)
 	map.entry = Vector2i(0, 40)
 	map.exit = Vector2i(40, n - 1)
@@ -130,7 +146,7 @@ func _gen_coast() -> void:
 	var coast := _noise(0.018, 4, 11)
 	var fert := _noise(0.035, 4, 12)
 	var forest := _noise(0.05, 4, 13)
-	var volcano := Vector2(100, 22)
+	var volcano := VOLCANO
 	for y in n:
 		for x in n:
 			var i := map.idx(x, y)
@@ -168,9 +184,9 @@ func _gen_coast() -> void:
 				f += 0.25
 			if f > 0.15:
 				_set_t(x, y, T.FOREST)
-	_blob(Vector2(96, 30), 2.5, T.ORE, 0.5)
-	_blob(Vector2(14, 30), 5.0, T.ROCK, 0.6)
-	_blob(Vector2(16, 34), 3.0, T.MARBLE, 0.5)
+	_blob(Vector2(96, 30), 2.0, T.ORE, 0.5)
+	_ridge([Vector2(12, 34), Vector2(10, 46), Vector2(17, 58), Vector2(14, 68)], 5.0)
+	_blob(Vector2(16, 40), 2.6, T.MARBLE, 0.5)
 	_blob(Vector2(40, 10), 4.0, T.ROCK, 0.5)
 	map.entry = Vector2i(0, 22)
 	map.exit = Vector2i(70, 0)
@@ -234,13 +250,13 @@ func _gen_desert() -> void:
 				if map.terrain[i] == T.SAND and dd < 4:
 					map.terrain[i] = T.DRY
 	# Felsplateaus mit Erz und Marmor
-	_blob(Vector2(96, 70), 8.0, T.ROCK, 0.7)
+	_ridge([Vector2(110, 58), Vector2(97, 68), Vector2(92, 82), Vector2(90, 100)], 7.0)
 	_blob(Vector2(100, 74), 3.5, T.MARBLE, 0.5)
-	_blob(Vector2(90, 100), 5.0, T.ROCK, 0.6)
-	_blob(Vector2(86, 98), 3.0, T.ORE, 0.6)
-	_blob(Vector2(20, 112), 6.0, T.ROCK, 0.6)
+	_blob(Vector2(86, 98), 2.4, T.ORE, 0.6)
+	_ridge([Vector2(10, 108), Vector2(20, 113), Vector2(34, 118)], 5.5)
 	_blob(Vector2(24, 108), 2.5, T.MARBLE, 0.5)
-	_blob(Vector2(118, 112), 4.0, T.ORE, 0.5)
+	_blob(Vector2(118, 112), 4.0, T.ROCK, 0.5)
+	_blob(Vector2(117, 110), 2.0, T.ORE, 0.5)
 	# Palmenhaine an Wasser
 	map.compute_water_distance()
 	var palms := _noise(0.08, 2, 24)
@@ -270,6 +286,17 @@ func _blob(center: Vector2, radius: float, t: int, roughness: float) -> void:
 				var cur := _get_t(x, y)
 				if cur != T.DEEP and cur != T.SHALLOW:
 					_set_t(x, y, t)
+
+
+## Gebirgszug: Felsgebiete entlang einer Linie, in der Mitte breiter
+func _ridge(points: Array, radius: float) -> void:
+	for k in points.size() - 1:
+		var a: Vector2 = points[k]
+		var b: Vector2 = points[k + 1]
+		var steps := ceili(a.distance_to(b) / (radius * 0.6))
+		for i in steps + 1:
+			var t := (k + float(i) / steps) / (points.size() - 1)
+			_blob(a.lerp(b, float(i) / steps), radius * (0.55 + 0.45 * sin(PI * t)), T.ROCK, 0.6)
 
 
 func _island(center: Vector2, radius: float) -> void:
@@ -375,7 +402,7 @@ func _lay_via(a: Vector2i, b: Vector2i) -> void:
 			var t := _get_t(nx, ny)
 			if t == T.ROCK or t == T.ORE or t == T.MARBLE:
 				continue
-			var cost := 1.0
+			var cost := 1.0 if map.is_flat(nx, ny) else 2.0
 			if t == T.FOREST:
 				cost = 2.5
 			elif t == T.SHALLOW:

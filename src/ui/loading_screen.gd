@@ -12,6 +12,7 @@ const TIPS := [
 	"Eine eingestürzte Werkstatt? Klicke die Ruine an und baue sie mit einem Knopfdruck wieder auf.",
 	"Vernachlässigte Götter zürnen. Ein Tempel für jeden von ihnen und ab und zu ein Fest halten sie bei Laune.",
 	"Waffen, Möbel und Wein bringen im Handel das meiste Geld ein.",
+	"Am Hang findet nur eine Straße Halt. Gebäude brauchen vier gleich hohe Ecken, such dir eine Terrasse.",
 	"Mit Bild auf und Bild ab drehst du die Ansicht der ganzen Stadt.",
 	"Die Via am Kartenrand ist die Lebensader der Stadt. Ohne Anschluss kommen keine Einwanderer.",
 ]

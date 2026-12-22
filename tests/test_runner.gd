@@ -924,3 +924,67 @@ func test_start_screen() -> void:
 	menu._select_map("campania")
 	check(menu._name.text == Defs.maps["campania"].city, "Kartenwahl schlägt den Stadtnamen vor")
 	menu.free()
+
+
+# ---------------------------------------------------------------- Höhenstufen
+func test_relief() -> void:
+	for id in Defs.map_ids_sorted():
+		var c := City.create(id)
+		var m := c.map
+		var w := m.size + 1
+		var steep := 0
+		var wet := 0
+		var flat := 0
+		var highest := 0
+		for y in w:
+			for x in w:
+				var h := m.heights[y * w + x]
+				highest = maxi(highest, h)
+				if x > 0:
+					steep += int(absi(h - m.heights[y * w + x - 1]) > 1)
+				if y > 0:
+					steep += int(absi(h - m.heights[(y - 1) * w + x]) > 1)
+		for y in m.size:
+			for x in m.size:
+				wet += int(m.is_water(x, y) and (m.heights[y * w + x] != 0 or not m.is_flat(x, y)))
+				flat += int(m.is_flat(x, y) and m.is_free(x, y))
+		check(steep == 0, "%s: kein Hang ist steiler als ein Schritt je Feld" % id)
+		check(wet == 0, "%s: Wasser liegt unten und eben" % id)
+		check(flat > m.size * m.size / 4, "%s: genug ebenes Bauland (%d)" % [id, flat])
+		check(highest >= Relief.STEPS * 3, "%s: das Land hat Höhen (%d)" % [id, highest])
+
+
+func test_building_on_slopes() -> void:
+	var c := City.create("tiber")
+	var m := c.map
+	var hang := Vector2i(-1, -1)
+	for y in range(5, m.size - 5):
+		for x in range(5, m.size - 5):
+			if hang.x < 0 and m.is_free(x, y) and not m.is_flat(x, y):
+				hang = Vector2i(x, y)
+	check(hang.x >= 0, "Hang gefunden")
+	check(not c.can_place("house", hang.x, hang.y).ok, "kein Haus am Hang")
+	check(c.can_place_road(hang.x, hang.y), "Straßen führen den Hang hinauf")
+	check(c.can_place("plant_cypress", hang.x, hang.y, true).ok, "Bäume wachsen auch am Hang")
+	var back := CityMap.from_dict(JSON.parse_string(JSON.stringify(m.to_dict())))
+	check(back.heights == m.heights, "Höhen stehen im Spielstand")
+	var old := m.to_dict()
+	old.erase("heights")
+	check(CityMap.from_dict(old).is_flat(hang.x, hang.y), "ältere Spielstände bleiben flach")
+
+
+func test_picking_on_hills() -> void:
+	var before := [Defs.view_size, Defs.view_turn, Defs.relief]
+	var c := City.create("tiber")
+	Defs.view_size = float(c.map.size)
+	Defs.relief = c.map.heights
+	var worst := 0.0
+	for turn in 4:
+		Defs.view_turn = turn
+		for k in 400:
+			var t := Vector2(k * 37 % 127, k * 53 % 127) + Vector2(0.5, 0.5)
+			worst = maxf(worst, Defs.screen_to_tile(Defs.tile_to_screen(t)).distance_to(t))
+	check(worst < 0.05, "Mausklick trifft das Feld auch auf Hügeln (Abweichung %.3f)" % worst)
+	Defs.view_size = before[0]
+	Defs.view_turn = before[1]
+	Defs.relief = before[2]

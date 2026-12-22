@@ -1,16 +1,16 @@
 class_name TerrainLayer
 extends Node2D
-## Zeichnet den Boden der Karte mit einem Shader auf ein einziges Polygon.
+## Zeichnet den Boden der Karte mit einem Shader auf ein Netz mit einer Ecke je Feldecke; der Shader hebt sie an.
 
 ## Reihenfolge wie im Shader; erzeugt von tools/art/ground.py
 const GROUND_LAYERS := ["grass", "meadow", "forest", "rock", "sand", "dry", "bed", "earth", "paving"]
-const MARGIN := 26.0
+const MARGIN := 26
 
 var city_map: CityMap
 var data_image: Image
 var data_tex: ImageTexture
 var material_ref: ShaderMaterial
-var _poly: Polygon2D
+var _poly: MeshInstance2D
 var _mask_a_tex: ImageTexture
 var _mask_b_tex: ImageTexture
 var _mask_c_tex: ImageTexture
@@ -50,20 +50,43 @@ func setup(m: CityMap) -> void:
 	material_ref.set_shader_parameter("water_tex", load("res://assets/textures/water.png"))
 	material_ref.set_shader_parameter("flow_map", ImageTexture.create_from_image(flow_image(m)))
 	material_ref.set_shader_parameter("map_size", float(n))
+	var heights := Image.create_from_data(n + 1, n + 1, false, Image.FORMAT_R8, m.heights)
+	material_ref.set_shader_parameter("height_map", ImageTexture.create_from_image(heights))
+	material_ref.set_shader_parameter("rise", Defs.RISE)
 	rebuild_masks()
 	_show_trails(trail_field(n, m.terrain, m.roads, m.trees, _lots))
 
 	if _poly:
 		_poly.queue_free()
-	_poly = Polygon2D.new()
-	var lo := -MARGIN
-	var hi := n + MARGIN
-	_poly.polygon = PackedVector2Array([
-		Defs.iso(Vector2(lo, lo)), Defs.iso(Vector2(hi, lo)),
-		Defs.iso(Vector2(hi, hi)), Defs.iso(Vector2(lo, hi)),
-	])
+	_poly = MeshInstance2D.new()
+	_poly.mesh = _grid(n)
 	_poly.material = material_ref
 	add_child(_poly)
+
+
+## Netz über Karte und Rand in Blickfeldern, flach; die Höhe kommt im Shader dazu
+static func _grid(n: int) -> ArrayMesh:
+	var w := n + 2 * MARGIN + 1
+	var points := PackedVector2Array()
+	points.resize(w * w)
+	var index := PackedInt32Array()
+	index.resize((w - 1) * (w - 1) * 6)
+	var k := 0
+	for y in w:
+		for x in w:
+			var i := y * w + x
+			points[i] = Defs.flat_iso(Vector2(x - MARGIN, y - MARGIN))
+			if x < w - 1 and y < w - 1:
+				for o in [0, 1, w, w, 1, w + 1]:
+					index[k] = i + o
+					k += 1
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_INDEX] = index
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_USE_2D_VERTICES)
+	return mesh
 
 
 func _write_pixel(x: int, y: int) -> void:

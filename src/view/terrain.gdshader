@@ -32,7 +32,11 @@ uniform float season_sat = 1.0;
 uniform float water_time_scale = 1.0;
 uniform vec4 border_color : source_color = vec4(0.07, 0.055, 0.045, 1.0);
 
-varying vec2 world_pos;
+uniform sampler2D height_map : filter_linear, repeat_disable;   // Höhe je Feldecke in Schritten
+uniform float rise = 8.0;                                       // Pixel je Schritt
+
+varying vec2 world_pos;        // Lage auf dem flachen Raster, ohne Geländehöhe
+varying vec2 incline;           // Anstieg in Blickrichtung x und y, Pixel je Feld
 
 const float L_GRASS = 0.0;
 const float L_MEADOW = 1.0;
@@ -63,8 +67,32 @@ float reach_at(ivec2 c) {
 	return texelFetch(reach_map, c, 0).r;
 }
 
+// flache Bildschirmlage -> Feldkoordinate
+vec2 to_tile(vec2 w) {
+	float a = w.x / 32.0;
+	float b = w.y / 16.0;
+	vec2 v = vec2((a + b) * 0.5, (b - a) * 0.5);
+	if (view_turn == 1) {
+		return vec2(map_size - v.y, v.x);
+	} else if (view_turn == 2) {
+		return map_size - v;
+	} else if (view_turn == 3) {
+		return vec2(v.y, map_size - v.x);
+	}
+	return v;
+}
+
+float height_at(vec2 w) {
+	return textureLod(height_map, (clamp(to_tile(w), vec2(0.0), vec2(map_size)) + 0.5) / (map_size + 1.0), 0.0).r * 255.0 * rise;
+}
+
 void vertex() {
 	world_pos = VERTEX;
+	// Mittel über zwei Felder, damit Hangkanten weich ausleuchten
+	const vec2 X = vec2(32.0, 16.0);
+	const vec2 Y = vec2(-32.0, 16.0);
+	incline = vec2(height_at(VERTEX + X) - height_at(VERTEX - X), height_at(VERTEX + Y) - height_at(VERTEX - Y)) * 0.5;
+	VERTEX.y -= height_at(VERTEX);
 }
 
 vec4 fetch(ivec2 c) {
@@ -221,18 +249,7 @@ float drops(vec2 p, float amount) {
 }
 
 void fragment() {
-	// Weltposition -> Feldkoordinaten
-	float a = world_pos.x / 32.0;
-	float b = world_pos.y / 16.0;
-	vec2 v = vec2((a + b) * 0.5, (b - a) * 0.5);
-	vec2 p = v;
-	if (view_turn == 1) {
-		p = vec2(map_size - v.y, v.x);
-	} else if (view_turn == 2) {
-		p = map_size - v;
-	} else if (view_turn == 3) {
-		p = vec2(v.y, map_size - v.x);
-	}
+	vec2 p = to_tile(world_pos);
 	vec2 uv = world_pos / GROUND_PERIOD;
 	vec2 dx = dFdx(uv) * 0.75;
 	vec2 dy = dFdy(uv) * 0.75;
@@ -282,9 +299,17 @@ void fragment() {
 	if (rock_w > 0.05) {
 		vec4 t = soil_at(L_ROCK, uv, dx, dy, vary);
 		float tint = mb.a - 0.5;
-		vec3 rock = mix(t.rgb, t.rgb * vec3(1.15, 0.78, 0.64), smoothstep(0.0, -0.3, tint));
+		vec3 rock = mix(t.rgb, t.rgb * vec3(1.04, 0.84, 0.72), smoothstep(0.0, -0.3, tint));
 		rock = mix(rock, mix(rock * 1.25, vec3(0.88, 0.86, 0.82), 0.45), smoothstep(0.0, 0.3, tint));
 		col = mix(col, rock, over(rock_w, t.a));
+	}
+
+	// Hänge trocknen aus: helles, dürres Gras an den steilen Stellen
+	float steep = length(incline) / rise;
+	float worn = (steep * 0.50 + n1 * 0.75 + n3 * 0.45 - ma.a * 0.3) * (1.0 - mb.r) * smoothstep(0.1, 0.5, steep);
+	if (worn > 0.05) {
+		vec4 t = soil_at(mb.g > 0.5 ? L_SAND : L_DRY, uv, dx, dy, vary);
+		col = mix(col, mix(t.rgb, vec3(0.50, 0.44, 0.26), 0.35), over(worn * 0.8, t.a) * 0.55);
 	}
 
 	// Unter Bäumen liegt Schatten, auch schon am Waldrand
@@ -575,6 +600,9 @@ void fragment() {
 			col *= 0.72;
 		}
 	}
+
+	// Licht von links: Hänge, die nach links abfallen, leuchten, die andere Seite liegt im Schatten
+	col *= clamp(1.0 + dot(incline / rise, vec2(0.19, -0.15)), 0.62, 1.22);
 
 	// Kartenrand
 	float edge_d = min(min(p.x, p.y), min(map_size - p.x, map_size - p.y));

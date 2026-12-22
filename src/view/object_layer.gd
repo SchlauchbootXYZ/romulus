@@ -132,7 +132,7 @@ func refresh_aqueducts() -> void:
 			if _aqueducts[i][0].get_meta("key") == key:
 				continue
 			_drop_aqueduct(i)
-		var top := Defs.iso(Defs.view_corner(Vector2(x, y), 1.0))
+		var top := Defs.site(Vector2(x, y), 1.0)
 		var parts := []
 		for k: String in [key, key.trim_suffix("_w") + "_s"]:
 			var sp := Sprite2D.new()
@@ -257,7 +257,7 @@ func _add_building(b: Building) -> void:
 func _add_layers(b: Building, key: String, tint: Color) -> void:
 	if b.type not in WorkScenes.OPEN:
 		return
-	var top := Defs.iso(Defs.view_corner(Vector2(b.x, b.y), b.size))
+	var top := Defs.site(Vector2(b.x, b.y), b.size)
 	for layer: String in ["_spina", "_front"]:
 		var k := key.replace(b.type, b.type + layer)
 		if not Sprites.has(k):
@@ -277,13 +277,13 @@ func _add_layers(b: Building, key: String, tint: Color) -> void:
 
 ## Sortierposition auf offenen Grundstücken: vor allen Bildstreifen; depth -2..2 = hinter bis vor der Mitte
 func _open_sort(b: Building, depth: float) -> float:
-	return Defs.iso(Defs.view_corner(Vector2(b.x, b.y), b.size)).y + b.size * STRIP + 1.0 + clampf(depth, -2.0, 2.0) * 0.4
+	return Defs.site(Vector2(b.x, b.y), b.size).y + b.size * STRIP + 1.0 + clampf(depth, -2.0, 2.0) * 0.4
 
 
 ## Zerlegt ein Gebäudebild in Streifen mit passender Sortierposition; width = Breite eines Einzelbildes.
 static func make_strips(tex: Texture2D, anchor: Vector2, sc: float, tile: Vector2i, s: int, width := 0.0) -> Array:
 	var out := []
-	var top := Defs.iso(Defs.view_corner(Vector2(tile), s))
+	var top := Defs.site(Vector2(tile), s)
 	var w := width if width > 0.0 else float(tex.get_width())
 	var h := float(tex.get_height())
 	var count := 2 * s
@@ -391,7 +391,7 @@ func set_highlight(id: int) -> void:
 # ================================================================ Feuer
 func _add_fire(b: Building) -> void:
 	var root := Node2D.new()
-	var top := Defs.iso(Defs.view_corner(Vector2(b.x, b.y), b.size))
+	var top := Defs.site(Vector2(b.x, b.y), b.size)
 	root.position = Vector2(top.x, top.y + b.size * STRIP + 2.0)
 	var spots := [Vector2(b.x + b.size * 0.5, b.y + b.size * 0.5)]
 	if b.size >= 2:
@@ -560,7 +560,7 @@ func _sheet_sprite(key: String) -> Sprite2D:
 func _put_on(b: Building, node: Node2D, p: Vector2, z: float, depth := NAN) -> void:
 	var corner := Defs.view_corner(Vector2(b.x, b.y), b.size)
 	var at := Defs.iso(corner + p) - Vector2(0.0, z * Defs.TILE_Z)
-	var top := Defs.iso(corner)
+	var top := Defs.site(Vector2(b.x, b.y), b.size)
 	# Vor jeden Bildstreifen, den der Knoten (etwa 20 px breit) berührt
 	var closest := floorf(maxf(0.0, absf(at.x - top.x) - 10.0) / STRIP) * STRIP
 	var sort_y := top.y + b.size * STRIP - closest * 0.5 + 0.2 + (p.x + p.y) * 0.1
@@ -718,7 +718,7 @@ func _refresh_static(x: int, y: int) -> void:
 				CityMap.Terrain.DEEP:
 					pass
 				_:
-					key = _wayside_key(x, y)
+					key = _wayside_key(x, y) if m.is_flat(x, y) else _hillside_key(x, y)
 	_refresh_bridge(x, y)
 	var old: Sprite2D = _statics.get(i)
 	if key == "":
@@ -735,7 +735,7 @@ func _refresh_static(x: int, y: int) -> void:
 		old.queue_free()
 	var a := Sprites.anchor(key)
 	var sc := Sprites.scale_of(key)
-	var top := Defs.iso(Defs.view_corner(Vector2(x, y), 1.0))
+	var top := Defs.site(Vector2(x, y), 1.0)
 	var sp := Sprite2D.new()
 	sp.texture = tex
 	sp.centered = false
@@ -772,6 +772,14 @@ func _refresh_static(x: int, y: int) -> void:
 		var warm := (_rand(x / 5, y / 5, 5) - 0.4) * 0.16 + (_rand(x, y, 6) - 0.5) * 0.10
 		sp.modulate = Color(light * (1.0 + warm), light, light * (1.0 - warm * 0.8))
 		sp.material = _wind_leaf if LEAFY.get(city.map.tree_style, []).has(int(key.get_slice("_", 2))) else _wind
+	elif key.begins_with("rock_ore"):
+		sp.modulate = ORE_TONE
+	elif key.begins_with("rock_") and not city.map.is_rock(x, y):
+		# lose Brocken am Hang, mal faustgroß, mal mannshoch
+		var size := 0.45 + 0.65 * _rand(x, y, 62)
+		var foot := top + Vector2(0.0, STRIP * 0.5)
+		origin = foot + (origin - foot) * size
+		sp.scale *= size
 	sp.offset = (origin - sp.position + jitter) / sp.scale.x
 	if tree:
 		sp.set_meta("foot", a + Vector2(0.0, STRIP * 0.5 / sc))
@@ -906,9 +914,29 @@ func _place_crags() -> void:
 		var tex := Sprites.texture(key)
 		if tex == null:
 			continue
-		for sp: Sprite2D in make_strips(tex, Sprites.anchor(key), Sprites.scale_of(key), at, s):
+		# zur Mitte des Gebirges hin höher, um die Mitte der Grundfläche vergrößert
+		var sc := Sprites.scale_of(key)
+		var grown := sc * (0.86 + 0.24 * _rand(at.x, at.y, 33) + 0.035 * mini(_mountain_depth(at + Vector2i(s / 2, s / 2)), 8))
+		var foot := Vector2(0.0, s * STRIP * 0.5)
+		for sp: Sprite2D in make_strips(tex, Sprites.anchor(key) + foot / sc - foot / grown, grown, at, s):
+			sp.modulate = ORE_TONE if key.begins_with("crag_ore") else Color.WHITE
 			add_child(sp)
 			_crags.append(sp)
+
+
+const ORE_TONE := Color(0.86, 0.92, 0.96)     ## Eisenerz nur rostig überhaucht statt orange
+
+
+## Felder bis zum Rand des Felsgebiets
+func _mountain_depth(t: Vector2i) -> int:
+	var d := 0
+	while d < 8:
+		for o: Vector2i in Walker.DIRS:
+			var q := t + o * (d + 1)
+			if not city.map.in_bounds(q.x, q.y) or not city.map.is_rock(q.x, q.y):
+				return d
+		d += 1
+	return d
 
 
 ## [[Feld, Größe, Bild], …]
@@ -959,6 +987,17 @@ func _rock_key(kind: String, x: int, y: int) -> String:
 	if around >= 8:
 		return "rock_%s_%d" % [kind, 5 + h % 6] if h / 7 % 5 < 4 else "rock_%s_%d" % [kind, 1 + h % 4]
 	return "rock_%s_%d" % [kind, 1 + h % 4] if h / 7 % 6 < 5 else ""
+
+
+## Am Hang liegen Felsbrocken in lockeren Gruppen, dazwischen Büsche und Steine.
+func _hillside_key(x: int, y: int) -> String:
+	var h := _hash(x * 5 + 3, y * 3 + 11)
+	var cluster := _rand(x / 4, y / 4, 61)
+	if cluster < 0.30 and h % 100 < 34:
+		return "rock_rock_%d" % (1 + h / 100 % 4)
+	if h % 100 < 14:
+		return "prop_stones_%d" % (h / 100 % 2)
+	return "prop_bush_%d" % (h / 100 % 3) if h % 100 < 26 else ""
 
 
 ## Schilf an Flüssen und Seen, Steine am Meeresstrand
@@ -1020,7 +1059,7 @@ func _refresh_bridge(x: int, y: int) -> void:
 	sp.texture = Sprites.texture(key)
 	sp.centered = false
 	sp.scale = Vector2(sc, sc)
-	sp.position = Defs.iso(Defs.view_corner(Vector2(x, y), 1.0))
+	sp.position = Defs.site(Vector2(x, y), 1.0)
 	sp.offset = -Sprites.anchor(key)
 	sp.set_meta("key", key)
 	bridges.add_child(sp)

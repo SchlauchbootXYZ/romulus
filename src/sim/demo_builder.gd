@@ -128,7 +128,7 @@ static func _find_area(city: City, size: int) -> Rect2i:
 			for ty in range(y, y + size):
 				for tx in range(x, x + size):
 					var i := m.idx(tx, ty)
-					if m.is_water(tx, ty) or m.is_rock(tx, ty) or m.roads[i] != 0:
+					if m.is_water(tx, ty) or m.is_rock(tx, ty) or m.roads[i] != 0 or not m.is_flat(tx, ty):
 						bad += 1
 					fert += m.fertility[i]
 				if bad > 0:
