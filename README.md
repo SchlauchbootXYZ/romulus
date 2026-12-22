@@ -55,8 +55,10 @@ freies Spiel ohne Kampagne, für Linux (macOS folgt später).
 
 ## Installieren und spielen
 
-Fertige Pakete erzeugt die CI bei jedem Push (unter *Actions → Build → Artifacts*). Für
-Versionsmarken `v*` legt sie außerdem ein Release an.
+**[Aktuellen Build herunterladen](DOWNLOAD.md)**
+
+Die CI baut das Paket bei jedem Push auf `main` neu und tauscht es dort aus. Für Versionsmarken `v*`
+legt sie außerdem ein eigenes Release an.
 
 **Linux** (x86_64):
 
