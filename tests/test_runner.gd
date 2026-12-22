@@ -382,6 +382,142 @@ func test_landscape() -> void:
 
 
 ## Tageslicht und Jahreszeiten gehen ohne Sprung ineinander über; Nachtlicht gehört zum richtigen Bild
+func test_people() -> void:
+	var missing := []
+	for id: String in WorkScenes.SCENES:
+		check(not Defs.building(id).is_empty(), "Szene gehört zu einem Gebäude: " + id)
+		for a: Dictionary in WorkScenes.SCENES[id]:
+			if not Sprites.has(WorkScenes.sprite_of(a)):
+				missing.append(a.k)
+	for a: Dictionary in WorkScenes.TEMPLE:
+		if not Sprites.has(WorkScenes.sprite_of(a)):
+			missing.append(a.k)
+	for k: Array in Passersby.KINDS:
+		if not Sprites.has(k[0]):
+			missing.append(k[0])
+	for g: Array in ObjectLayer.GROUPS:
+		for k: String in g:
+			if not Sprites.has("worker_" + k):
+				missing.append(k)
+	for id: String in ["theater", "amphitheater", "stadium", "circus"]:
+		for r in ["", "_r1", "_r2", "_r3"]:
+			if not Sprites.has(id + "_crowd" + r):
+				missing.append(id + "_crowd" + r)
+	check(missing.is_empty(), "Alle Figuren und Ränge haben ein Bild (%s)" % [missing.slice(0, 8)])
+	# Blickrichtungen: Vierer- und Achterbögen
+	check(ObjectLayer.facing_row(Vector2.DOWN, 2) == [0, true] and ObjectLayer.facing_row(Vector2.UP, 5) == [1, false], "Figuren schauen in Laufrichtung")
+	check(ObjectLayer.facing_row(Vector2(-1, 1), 5) == [4, true] and ObjectLayer.facing_row(Vector2(1, 1), 5) == [2, false], "Gespanne kennen auch schräge Richtungen")
+	# Verdeckung: Säulenhalle vorn verbirgt, freier Hof nicht
+	var hall := [[Rect2(0, 2.5, 3, 0.5), 0.6]]
+	check(WorkScenes.hidden(Vector2(1.5, 2.4), 0.0, hall) and not WorkScenes.hidden(Vector2(1.5, 0.5), 0.0, hall), "Wer hinter einer Mauer steht, ist verdeckt")
+	# Rennbahn: Runden bleiben auf der Bahn und laufen ohne Sprung
+	var lane: Dictionary = WorkScenes.SCENES.circus[3]
+	var jump := 0.0
+	var before: Vector2 = WorkScenes.pose(lane, 0.0, 0.3).p
+	for i in range(1, 400):
+		var pose := WorkScenes.pose(lane, i * 0.05, 0.3)
+		jump = maxf(jump, before.distance_to(pose.p))
+		before = pose.p
+		if pose.p.x < 0.6 or pose.p.x > 4.2 or pose.p.y < 0.75 or pose.p.y > 3.15:
+			jump = 99.0
+	check(jump < 0.25, "Gespanne bleiben auf der Bahn und springen nicht (%.2f)" % jump)
+
+
+func test_passersby() -> void:
+	var c := City.create("tiber")
+	DemoBuilder.build(c, 3)
+	for i in 1500:
+		c.step()
+	var state := c.rng.state
+	var walkers := c.walkers.size()
+	var p := Passersby.new()
+	p.update(c, 0.0)
+	check(p.people.size() > 10, "Passanten sind unterwegs (%d bei %d Einwohnern)" % [p.people.size(), c.population])
+	for i in 200:
+		c.tick += 1
+		p.update(c, 0.0)
+	var astray := p.people.values().filter(func(w): return not c.map.has_road(w.tile.x, w.tile.y))
+	check(astray.is_empty() and p.people.size() <= Passersby.target(c.population, 0.0), "Passanten bleiben auf den Straßen")
+	check(c.rng.state == state and c.walkers.size() == walkers, "Passanten verändern die Simulation nicht")
+	check(Passersby.target(900, 1.0) < Passersby.target(900, 0.0) / 2, "Nachts ist weniger los")
+
+
+func test_sports() -> void:
+	var c := City.create("tiber")
+	DemoBuilder.build(c, 3)
+	for i in 1500:
+		c.step()
+	var houses := c.buildings_of_kind("house").filter(func(b): return b.pop > 0)
+	c.sentiment = 50.0
+	c._update_sentiment()
+	var plain := c.sentiment
+	for h: Building in houses:
+		h.services["sport"] = Defs.SERVICE_DURATION
+		h.services["races"] = Defs.SERVICE_DURATION
+	c.sentiment = 50.0
+	c._update_sentiment()
+	check(c.sentiment > plain, "Sport und Wagenrennen heben die Stimmung (%.1f -> %.1f)" % [plain, c.sentiment])
+	for id: String in ["ball_court", "palaestra", "stadium", "circus"]:
+		var d := Defs.building(id)
+		check(d.category == "culture" and Defs.walkers.has(d.walker) and Defs.SERVICE_NAMES.has(d.service), "%s ist vollständig beschrieben" % d.name)
+
+
+func test_move_building() -> void:
+	var c := City.create("tiber")
+	var area := DemoBuilder.build(c, 3)
+	run_months(c, 4)
+	var house: Building = c.buildings_of_kind("house").filter(func(b): return b.pop > 0)[0]
+	var before := [house.id, house.pop, house.level, house.variant, c.treasury, c.buildings.size(), c.walkers.size()]
+	var from := Vector2i(house.x, house.y)
+	var spot := Vector2i(-1, -1)
+	for y in range(area.position.y - 12, area.end.y + 12):
+		for x in range(area.position.x - 12, area.end.x + 12):
+			if spot.x < 0 and c.map.in_bounds(x, y) and not area.grow(2).has_point(Vector2i(x, y)) and c.can_move(house, x, y).ok and c.auto_rot("house", x, y) >= 0:
+				spot = Vector2i(x, y)
+	check(spot.x >= 0, "Freier Platz gefunden")
+	check(c.move_building(house, spot.x, spot.y), "Haus zieht um")
+	check(c.building_at(spot.x, spot.y) == house and c.building_at(from.x, from.y) == null, "Alter Platz frei, neuer belegt")
+	check([house.id, house.pop, house.level, house.variant, c.treasury, c.buildings.size(), c.walkers.size()] == before, "Bewohner, Stufe und Kasse bleiben, niemand wandert aus")
+	check(c.can_move(house, spot.x, spot.y).ok and c.building_at(spot.x, spot.y) == house, "Der eigene Platz zählt beim Versetzen als frei")
+	var other: Building = c.buildings_of_kind("house").filter(func(b): return b != house)[0]
+	check(not c.move_building(house, other.x, other.y) and Vector2i(house.x, house.y) == spot, "Auf ein anderes Gebäude geht es nicht")
+	check(c.move_building(house, from.x, from.y) and c.has_access(house), "Zurück an der Straße hat das Haus wieder Anschluss")
+	# Unterwegs befindliche Karren finden die neue Tür
+	for b: Building in c.buildings.values():
+		if b.kind in ["storage", "workshop", "farm"] and not b.walker_ids.is_empty():
+			var door := b.access
+			c.walker_ai.reroute(b, door)
+			for id in b.walker_ids:
+				var w: Walker = c.walkers.get(id)
+				if w and w.has_path():
+					check(w.path[w.path_index].distance_squared_to(w.tile) <= 1, "Neuer Weg beginnt beim Karren")
+	run_months(c, 2)
+	c.start_fire(house)
+	check(not c.can_move(house, spot.x, spot.y).ok, "Brennende Gebäude bleiben stehen")
+
+
+func test_move_and_menu_in_view() -> void:
+	var c := City.create("tiber")
+	DemoBuilder.build(c, 3)
+	run_months(c, 2)
+	var view := CityView.new()
+	add_child(view)
+	view.setup(c)
+	var house: Building = c.buildings_of_kind("house")[0]
+	check(view.start_move(house) and view.tool == "move" and view.can_rotate_building(), "Doppelklick nimmt das Gebäude auf")
+	view.hover = Vector2i(house.x, house.y)
+	view._update_preview()
+	check(view._plan.size() == 1 and view._plan[0].ok and Sprites.has(view._plan[0].key), "Vorschau zeigt das Haus selbst")
+	view.cancel()
+	check(view.tool == "" and view.moving == null and view.objects.lifted_id == 0, "Abbrechen lässt es stehen")
+	view.start_move(house)
+	c.remove_building(house)
+	check(view.tool == "" and view.moving == null, "Verschwindet das Gebäude, endet das Versetzen")
+	view.free()
+	for id: String in QuickMenu.WAYS + QuickMenu.BUILDINGS:
+		check(id == "demolish" or not Defs.building(id).is_empty(), "Baumenü kennt " + id)
+
+
 func test_day_and_seasons() -> void:
 	var smooth := true
 	for i in 480:

@@ -42,6 +42,12 @@ var _glow_now := 0.0
 var _blooming := true              ## im Winter verschwinden die Blumeninseln
 var _lights: Dictionary = {}       ## Gebäude-ID -> Streifen des Nachtlichts
 var _bridges: Dictionary = {}      ## Feldindex -> Sprite2D
+var lifted_id := 0                 ## Gebäude, das gerade versetzt wird: durchscheinend
+var passersby := Passersby.new()   ## Leute auf den Straßen, nur Darstellung
+var _strollers: Dictionary = {}    ## Passant (id) -> Sprite2D
+var _groups: Dictionary = {}       ## Platzfeld -> Array[{sprite, …}]: Grüppchen auf den Plätzen
+var _groups_timer := 0.0
+var _seen := Rect2()               ## sichtbarer Ausschnitt der Karte in Pixeln
 
 
 func setup(c: City) -> void:
@@ -81,6 +87,7 @@ func rebuild() -> void:
 	_place_crags()
 	for id in _buildings.keys():
 		_remove_building(id)
+	_clear_groups()
 	var n := city.map.size
 	for i in n * n:
 		_refresh_static(i % n, i / n)
@@ -224,6 +231,7 @@ func _add_building(b: Building) -> void:
 		s.modulate = tint
 		add_child(s)
 	_buildings[b.id] = sprites
+	_add_layers(b, key, tint)
 	_add_lights(b, key)
 	if b.burning > 0:
 		_add_fire(b)
@@ -231,11 +239,38 @@ func _add_building(b: Building) -> void:
 		set_highlight(b.id)
 
 
-## Zerlegt ein Gebäudebild in Streifen mit passender Sortierposition.
-static func make_strips(tex: Texture2D, anchor: Vector2, sc: float, tile: Vector2i, s: int) -> Array:
+## Aufbauten, hinter denen Figuren vorbeiziehen (Spina und vordere Bauten des Circus)
+func _add_layers(b: Building, key: String, tint: Color) -> void:
+	if b.type not in WorkScenes.OPEN:
+		return
+	var top := Defs.iso(Defs.view_corner(Vector2(b.x, b.y), b.size))
+	for layer: String in ["_spina", "_front"]:
+		var k := key.replace(b.type, b.type + layer)
+		if not Sprites.has(k):
+			continue
+		var sp := Sprite2D.new()
+		var sc := Sprites.scale_of(k)
+		var sort_y := _open_sort(b, 0.0) + (0.0 if layer == "_spina" else 1.0)
+		sp.texture = Sprites.texture(k)
+		sp.centered = false
+		sp.scale = Vector2(sc, sc)
+		sp.position = Vector2(top.x, sort_y)
+		sp.offset = Vector2(0.0, (top.y - sort_y) / sc) - Sprites.anchor(k)
+		sp.modulate = tint
+		add_child(sp)
+		_buildings[b.id].append(sp)
+
+
+## Sortierposition auf offenen Grundstücken: vor allen Bildstreifen; depth -2..2 = hinter bis vor der Mitte
+func _open_sort(b: Building, depth: float) -> float:
+	return Defs.iso(Defs.view_corner(Vector2(b.x, b.y), b.size)).y + b.size * STRIP + 1.0 + clampf(depth, -2.0, 2.0) * 0.4
+
+
+## Zerlegt ein Gebäudebild in Streifen mit passender Sortierposition; width = Breite eines Einzelbildes.
+static func make_strips(tex: Texture2D, anchor: Vector2, sc: float, tile: Vector2i, s: int, width := 0.0) -> Array:
 	var out := []
 	var top := Defs.iso(Defs.view_corner(Vector2(tile), s))
-	var w := float(tex.get_width())
+	var w := width if width > 0.0 else float(tex.get_width())
 	var h := float(tex.get_height())
 	var count := 2 * s
 	for i in count:
@@ -265,7 +300,20 @@ static func make_strips(tex: Texture2D, anchor: Vector2, sc: float, tile: Vector
 	return out
 
 
+func set_lifted(id: int) -> void:
+	for k: int in [lifted_id, id]:
+		lifted_id = id
+		var b: Building = city.buildings.get(k)
+		if b and _buildings.has(k):
+			for s: Sprite2D in _buildings[k]:
+				s.modulate = _base_modulate(b)
+			_clear_work(k)
+	_work_timer = 0.0
+
+
 func _base_modulate(b: Building) -> Color:
+	if b.id == lifted_id:
+		return Color(1, 1, 1, 0.35)
 	if b.burning > 0:
 		return FIRE_TINT
 	if tints.has(b.id):
@@ -434,14 +482,25 @@ func _build_work(b: Building, sig: int) -> Dictionary:
 			sp.modulate = tint
 			_put_on(b, sp, WorkScenes.turn(pile[1], b), 0.0)
 			nodes.append(sp)
+	var crowd := []
+	var crowd_width := 0.0
 	if WorkScenes.is_working(b, city):
+		var ck := WorkScenes.crowd_key(b)
+		if ck != "":
+			crowd_width = Sprites.entry(ck).frame[0]
+			crowd = make_strips(Sprites.texture(ck), Sprites.anchor(ck), Sprites.scale_of(ck), Vector2i(b.x, b.y), b.size, crowd_width)
+			for sp: Sprite2D in crowd:
+				sp.modulate = tint
+				sp.set_meta("x0", sp.region_rect.position.x)
+				add_child(sp)
+				nodes.append(sp)
 		var n := 0
 		for a: Dictionary in WorkScenes.actors(b):
-			var sp := _sheet_sprite("worker_" + a.k)
+			var sp := _sheet_sprite(WorkScenes.sprite_of(a))
 			if sp:
 				sp.modulate = tint
 				nodes.append(sp)
-				var act := {"sprite": sp, "def": a, "key": "worker_" + a.k, "phase": fmod(b.id * 0.37 + n * 0.29, 1.0), "tint": tint, "frame": -1}
+				var act := {"sprite": sp, "def": a, "key": WorkScenes.sprite_of(a), "phase": fmod(b.id * 0.37 + n * 0.29, 1.0), "tint": tint, "frame": -1}
 				if a.has("sparks"):
 					act["sparks"] = _sparks()
 					nodes.append(act.sparks)
@@ -460,7 +519,7 @@ func _build_work(b: Building, sig: int) -> Dictionary:
 			source.emission_rect_extents = Vector2(20, 10)
 			_put_on(b, p, WorkScenes.turn(s[0], b), s[1])
 			nodes.append(p)
-	return {"sig": sig, "nodes": nodes, "actors": acts}
+	return {"sig": sig, "nodes": nodes, "actors": acts, "crowd": crowd, "crowd_width": crowd_width, "solids": WorkScenes.solids(b)}
 
 
 ## Maßstab von Figuren und Stapeln; Schiffe und Waren behalten ihre Größe
@@ -484,7 +543,7 @@ func _sheet_sprite(key: String) -> Sprite2D:
 
 
 ## Setzt einen Knoten an einen Ort im Gebäude (p in Blickfeldern ab der hinteren Ecke) und sortiert ihn vor dessen Bildstreifen ein.
-func _put_on(b: Building, node: Node2D, p: Vector2, z: float) -> void:
+func _put_on(b: Building, node: Node2D, p: Vector2, z: float, depth := NAN) -> void:
 	var corner := Defs.view_corner(Vector2(b.x, b.y), b.size)
 	var at := Defs.iso(corner + p) - Vector2(0.0, z * Defs.TILE_Z)
 	var top := Defs.iso(corner)
@@ -493,6 +552,8 @@ func _put_on(b: Building, node: Node2D, p: Vector2, z: float) -> void:
 	var sort_y := top.y + b.size * STRIP - closest * 0.5 + 0.2 + (p.x + p.y) * 0.1
 	if node is Sprite2D and b.kind == "workshop" and p.x + p.y < b.size * 0.75:
 		sort_y = top.y   # Platz hinter dem Haus: verdeckt
+	if b.type in WorkScenes.OPEN:
+		sort_y = _open_sort(b, 2.0 if is_nan(depth) else depth)
 	if node.get_parent() == null:
 		add_child(node)
 	node.position = Vector2(at.x, sort_y)
@@ -509,17 +570,23 @@ func _put_on(b: Building, node: Node2D, p: Vector2, z: float) -> void:
 func _animate_work() -> void:
 	var t := (city.tick + tick_frac) / Defs.TICKS_PER_SECOND
 	for id in _work:
-		var acts: Array = _work[id].actors
-		if acts.is_empty():
+		var w: Dictionary = _work[id]
+		if w.actors.is_empty():
 			continue
 		var b: Building = city.buildings.get(id)
-		if b == null:
+		# was nicht im Bild ist, muss sich nicht bewegen
+		if b == null or w.has("shown") and not _seen.has_point(Defs.tile_to_screen(b.center())):
 			continue
-		for a: Dictionary in acts:
-			_animate_actor(b, a, t)
+		w.shown = true
+		for a: Dictionary in w.actors:
+			_animate_actor(b, a, t, w.solids)
+		if not w.crowd.is_empty():
+			var frame := int(t * WorkScenes.CROWD_RATE + b.id) % 4
+			for sp: Sprite2D in w.crowd:
+				sp.region_rect.position.x = float(sp.get_meta("x0")) + frame * float(w.crowd_width)
 
 
-func _animate_actor(b: Building, a: Dictionary, t: float) -> void:
+func _animate_actor(b: Building, a: Dictionary, t: float, solids: Array) -> void:
 	var sp: Sprite2D = a.sprite
 	var pose := WorkScenes.pose(a.def, t, a.phase)
 	var e := Sprites.entry(a.key)
@@ -529,20 +596,35 @@ func _animate_actor(b: Building, a: Dictionary, t: float) -> void:
 	var moved: bool = not a.def.has("at")
 	if frame == a.frame and not moved:
 		return
-	var v := WorkScenes.turn_dir(pose.dir, b)
-	var dir := (0 if v.x > 0 else 2) if absf(v.x) >= absf(v.y) else (1 if v.y > 0 else 3)
-	sp.flip_h = dir == 1 or dir == 2
-	sp.region_rect = Rect2(frame * fw, (0 if dir < 2 else 1) * fh, fw, fh)
+	var fixed: bool = a.def.has("view")
+	var v: Vector2 = pose.dir if fixed else WorkScenes.turn_dir(pose.dir, b)
+	var row: Array = facing_row(v, e.dirs.size())
+	sp.flip_h = row[1]
+	sp.region_rect = Rect2(frame * fw, row[0] * fh, fw, fh)
 	sp.offset.x = -(fw - Sprites.anchor(a.key).x) if sp.flip_h else -Sprites.anchor(a.key).x
-	var p := WorkScenes.turn(pose.p, b)
-	var z: float = a.def.get("z", 0.0)
-	_put_on(b, sp, p, z)
+	var p: Vector2 = pose.p if fixed else WorkScenes.turn(pose.p, b)
+	var z: float = pose.get("z", a.def.get("z", 0.0))
+	if moved or a.frame < 0:
+		sp.visible = not WorkScenes.hidden(p, z, solids)
+		var depth := NAN
+		if pose.has("out"):
+			var o := WorkScenes.turn_dir(pose.out, b)
+			depth = o.x + o.y + (p.x + p.y) * 0.02
+		_put_on(b, sp, p, z, depth)
 	sp.modulate = Color(a.tint, pose.alpha)
 	if a.has("sparks") and frame == 6 and a.frame != 6:
 		var ahead := v.normalized() * 0.27
 		_put_on(b, a.sparks, p + ahead, 0.23)
 		(a.sparks.get_child(0) as CPUParticles2D).restart()
 	a.frame = frame
+
+
+## Zeile im Bildbogen und Spiegelung zu einer Blickrichtung. Bögen mit fünf Zeilen (se, ne, s, n, e) kennen acht Richtungen.
+static func facing_row(v: Vector2, rows: int) -> Array:
+	if rows < 5:
+		var dir := (0 if v.x > 0 else 2) if absf(v.x) >= absf(v.y) else (1 if v.y > 0 else 3)
+		return [0 if dir < 2 else 1, dir == 1 or dir == 2]
+	return [[0, false], [2, false], [0, true], [4, true], [1, true], [3, false], [1, false], [4, false]][posmod(roundi(v.angle() / (PI * 0.25)), 8)]
 
 
 func _smoke(amount: float, c: Color) -> Node2D:
@@ -960,6 +1042,8 @@ static func _walker_key(w: Walker) -> String:
 func _process(delta: float) -> void:
 	if city == null:
 		return
+	_seen = (get_viewport().get_canvas_transform().affine_inverse() * get_viewport_rect()).grow(4.0 * STRIP)
+	_update_street_life(delta)
 	_work_timer -= delta
 	if _work_timer <= 0.0:
 		_work_timer = 0.4
@@ -973,17 +1057,10 @@ func _process(delta: float) -> void:
 		var sp: Sprite2D = _walkers.get(w.id)
 		var key := _walker_key(w)
 		if sp == null:
-			var tex := Sprites.texture(key)
-			if tex == null:
+			sp = _sheet_sprite(key)
+			if sp == null:
 				continue
-			sp = Sprite2D.new()
-			sp.texture = tex
-			sp.centered = false
-			sp.region_enabled = true
-			sp.scale = Vector2.ONE * _figure_scale(key)
-			sp.offset = -Sprites.anchor(key)
 			sp.set_meta("key", key)
-			add_child(sp)
 			_walkers[w.id] = sp
 		elif sp.get_meta("key") != key:
 			sp.texture = Sprites.texture(key)
@@ -999,6 +1076,89 @@ func _process(delta: float) -> void:
 			_on_updated(b)
 
 
+## Passanten und Grüppchen auf den Plätzen
+func _update_street_life(delta: float) -> void:
+	passersby.update(city, _glow_now)
+	for id in _strollers.keys():
+		if not passersby.people.has(id):
+			_strollers[id].queue_free()
+			_strollers.erase(id)
+	for id in passersby.people:
+		var w: Walker = passersby.people[id]
+		var sp: Sprite2D = _strollers.get(id)
+		if sp == null:
+			sp = _sheet_sprite(w.type)
+			if sp == null:
+				continue
+			_strollers[id] = sp
+		sp.visible = _seen.has_point(Defs.tile_to_screen(Vector2(w.tile)))
+		if sp.visible:
+			_place_walker(sp, w, w.type)
+			sp.modulate.a = passersby.alpha(w, tick_frac)
+	_groups_timer -= delta
+	if _groups_timer <= 0.0:
+		_groups_timer = 1.5
+		_refresh_groups()
+	var t := (city.tick + tick_frac) / Defs.TICKS_PER_SECOND
+	for at: Vector2i in _groups:
+		if not _seen.has_point(Defs.tile_to_screen(Vector2(at))):
+			continue
+		for g: Dictionary in _groups[at]:
+			var e := Sprites.entry(g.key)
+			var f := int(fposmod(t * 0.38 + g.phase, 1.0) * int(e.frames)) % int(e.frames)
+			g.sprite.region_rect.position.x = f * float(e.frame[0])
+
+
+## Auf jedem vierten Platzfeld steht jemand im Gespräch, liest, musiziert oder fegt.
+func _refresh_groups() -> void:
+	var m := city.map
+	var wanted := {}
+	if city.population >= 60:
+		for i in m.roads.size():
+			if m.roads[i] == CityMap.PLAZA and _rand(i % m.size, i / m.size, 51) < 0.28:
+				wanted[Vector2i(i % m.size, i / m.size)] = true
+	for at: Vector2i in _groups.keys():
+		if not wanted.has(at):
+			for g: Dictionary in _groups[at]:
+				g.sprite.queue_free()
+			_groups.erase(at)
+	for at: Vector2i in wanted:
+		if not _groups.has(at):
+			_groups[at] = _make_group(at)
+
+
+func _clear_groups() -> void:
+	for list: Array in _groups.values():
+		for g: Dictionary in list:
+			g.sprite.queue_free()
+	_groups.clear()
+	_groups_timer = 0.0
+
+
+const GROUPS := [["talker_0", "talker_1"], ["talker_2", "talker_3"], ["musician", "talker_2"], ["talker_1", "talker_3"], ["reader"], ["broom"], ["talker_0", "talker_2"]]
+
+
+func _make_group(at: Vector2i) -> Array:
+	var out := []
+	var kinds: Array = GROUPS[int(_rand(at.x, at.y, 52) * (GROUPS.size() - 0.001))]
+	for n in kinds.size():
+		var key: String = "worker_" + kinds[n]
+		var sp := _sheet_sprite(key)
+		if sp == null:
+			continue
+		var e := Sprites.entry(key)
+		# zwei Leute stehen einander in Blickrichtung +x und -x gegenüber
+		var row: Array = facing_row(Vector2.RIGHT if n == 0 else Vector2.LEFT, 2)
+		sp.region_rect = Rect2(0, row[0] * float(e.frame[1]), e.frame[0], e.frame[1])
+		sp.flip_h = row[1]
+		if sp.flip_h:
+			sp.offset.x = -(float(e.frame[0]) - Sprites.anchor(key).x)
+		var o := Vector2(0.0 if kinds.size() == 1 else -0.17 + 0.34 * n, 0.0)
+		sp.position = Defs.iso(Defs.view_corner(Vector2(at), 1.0) + Vector2(0.5, 0.5) + o)
+		out.append({"sprite": sp, "key": key, "phase": _rand(at.x, at.y, 53 + n)})
+	return out
+
+
 func _place_walker(sp: Sprite2D, w: Walker, key: String) -> void:
 	var moving := w.next != w.tile and w.state != Walker.State.WAIT
 	var prog := w.progress
@@ -1010,7 +1170,9 @@ func _place_walker(sp: Sprite2D, w: Walker, key: String) -> void:
 	# Rechtsverkehr: etwas zur rechten Straßenseite versetzt
 	var d: Vector2i = Walker.DIRS[w.dir]
 	if w.role != "ship":
-		p += Vector2(-d.y, d.x) * 0.16
+		var aside := Vector2(-d.y, d.x) * w.lane
+		w.shift = aside if w.shift == Vector2.ZERO else w.shift.lerp(aside, 0.12)   # in Kurven weich hinüber
+		p += w.shift
 	sp.position = Defs.tile_to_screen(p)
 	var lift := _bridge_lift(p) if w.role != "ship" else 0.0
 	var e := Sprites.entry(key)

@@ -34,6 +34,7 @@ var _overlay_index := 0
 var _demolish_btn: Button
 var _rotate_btn: Button
 var info: InfoPanel
+var quick: QuickMenu
 var messages: MessageFeed
 var minimap: Minimap
 var advisors: AdvisorWindow
@@ -93,6 +94,10 @@ func setup(s: GameScreen) -> void:
 	menu = GameMenu.new()
 	root.add_child(menu)
 	menu.setup(self)
+	quick = QuickMenu.new()
+	root.add_child(quick)
+	quick.setup(self)
+	view.menu_requested.connect(quick.open)
 	view.placement_hint.connect(_on_hint)
 	view.tool_changed.connect(_on_tool_changed)
 	view.building_clicked.connect(func(b): info.show_building(b))
@@ -333,7 +338,7 @@ func _show_overlay_state(i: int) -> void:
 
 
 ## Kleines Bild eines Wegebelags als Raute (Straße, Feldweg oder Platz)
-static func _surface_icon(kind: String) -> Texture2D:
+static func surface_icon(kind: String) -> Texture2D:
 	const W := 128
 	const H := 64
 	var img := Image.create(W, H, false, Image.FORMAT_RGBA8)
@@ -378,7 +383,7 @@ static func _surface_icon(kind: String) -> Texture2D:
 	return ImageTexture.create_from_image(img)
 
 
-static func _icon_rect(tex: Texture2D, size: Vector2) -> TextureRect:
+static func icon_rect(tex: Texture2D, size: Vector2) -> TextureRect:
 	var r := TextureRect.new()
 	r.texture = tex
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -389,7 +394,7 @@ static func _icon_rect(tex: Texture2D, size: Vector2) -> TextureRect:
 
 
 ## Graustufen für Gebäude, die der Stadtrang noch nicht erlaubt
-static func _locked_material() -> ShaderMaterial:
+static func locked_material() -> ShaderMaterial:
 	if _locked_mat == null:
 		var sh := Shader.new()
 		sh.code = """shader_type canvas_item;
@@ -434,9 +439,9 @@ func _fill_build_list() -> void:
 		h.offset_right = -4
 		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var unlocked := city.is_unlocked(id)
-		var icon := _icon_rect(_surface_icon(id), Vector2(66, 52)) if id in SURFACES else UITheme.thumb(thumb_key(id), Vector2(66, 52))
+		var icon := icon_rect(surface_icon(id), Vector2(66, 52)) if id in SURFACES else UITheme.thumb(thumb_key(id), Vector2(66, 52))
 		if not unlocked:
-			icon.material = _locked_material()
+			icon.material = locked_material()
 		h.add_child(icon)
 		var tv := UITheme.vbox(-3)
 		tv.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -495,6 +500,8 @@ static func thumb_key(id: String) -> String:
 
 func _on_tool_changed(t: String) -> void:
 	_demolish_btn.set_pressed_no_signal(t == "demolish")
+	if t == "move":
+		info.dismiss()
 	for b in _build_list.get_children():
 		if b is Button:
 			b.set_pressed_no_signal(b.get_meta("tool", "") == t)

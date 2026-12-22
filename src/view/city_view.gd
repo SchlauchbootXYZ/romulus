@@ -5,6 +5,7 @@ extends Node2D
 signal view_turned
 signal overlay_changed(kind: String)
 signal building_clicked(b: Building)
+signal menu_requested              ## Rechtsklick auf freies Gelände
 signal hover_changed(tile: Vector2i)
 signal tool_changed(tool: String)
 signal placement_hint(text: String, ok: bool)
@@ -21,7 +22,8 @@ var objects: ObjectLayer
 var ghosts: Node2D
 var camera: CameraController
 
-var tool := ""                  ## "", "road", "path", "plaza", "demolish" oder Gebäudetyp
+var tool := ""                  ## "", "road", "path", "plaza", "demolish", "move" oder Gebäudetyp
+var moving: Building = null     ## Gebäude, das mit dem Werkzeug „move“ versetzt wird
 var hover := Vector2i(-1, -1)
 var drag_start := Vector2i(-1, -1)
 var dragging := false
@@ -84,6 +86,8 @@ func setup(c: City) -> void:
 	camera.center_on_tile(start_tile(c))
 	c.tiles_changed.connect(func(r): terrain.refresh_tiles(r))
 	c.building_removed.connect(func(b):
+		if moving == b:
+			set_tool("")   # abgebrannt oder eingestürzt, während es versetzt wurde
 		if selected == b:
 			select(null))
 	terrain.set_grid(Settings.show_grid)
@@ -116,7 +120,7 @@ func turn_view(step: int) -> void:
 func can_rotate_building() -> bool:
 	if tool == "":
 		return selected != null and Building.turns(selected.type) > 1
-	return Building.turns(tool) > 1
+	return Building.turns(_tool_type()) > 1
 
 
 ## Dreht das Gebäude am Mauszeiger oder, ohne Werkzeug, das ausgewählte. Gibt es keines, dreht sich die Ansicht.
@@ -131,7 +135,7 @@ func rotate_tool(step: int) -> void:
 			objects.set_highlight(selected.id)
 			Audio.play("click", -6.0)
 		return
-	turn = posmod((turn if turn >= 0 else _plan_rot()) + step, Building.turns(tool))
+	turn = posmod((turn if turn >= 0 else _plan_rot()) + step, Building.turns(_tool_type()))
 	Audio.play("click", -6.0)
 	_update_preview()
 
@@ -146,10 +150,30 @@ func set_tool(t: String) -> void:
 		turn = -1
 	tool = t
 	dragging = false
+	if t != "move" and moving:
+		moving = null
+		objects.set_lifted(0)
 	_update_preview()
 	tool_changed.emit(tool)
 	if t != "":
 		select(null)
+
+
+## Gebäudetyp, um den es beim aktuellen Werkzeug geht
+func _tool_type() -> String:
+	return moving.type if tool == "move" and moving else tool
+
+
+## Nimmt ein Gebäude auf, um es an anderer Stelle abzusetzen.
+func start_move(b: Building) -> bool:
+	if b == null or b.kind == "ruin" or b.burning > 0:
+		return false
+	set_tool("")
+	moving = b
+	set_tool("move")
+	objects.set_lifted(b.id)
+	Audio.play("click")
+	return true
 
 
 func select(b: Building) -> void:
@@ -183,7 +207,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT:
-			if mb.pressed:
+			if mb.pressed and mb.double_click and tool == "" and start_move(city.building_at(hover.x, hover.y)):
+				dragging = false   # der erste Klick hat es schon ausgewählt
+			elif mb.pressed:
 				_update_hover()
 				drag_start = hover
 				dragging = true
@@ -193,7 +219,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				_apply()
 			get_viewport().set_input_as_handled()
 		elif mb.button_index == MOUSE_BUTTON_RIGHT and not mb.pressed:
-			cancel()
+			if tool == "" and not dragging and city.map.in_bounds(hover.x, hover.y) and city.building_at(hover.x, hover.y) == null:
+				select(null)
+				menu_requested.emit()
+			else:
+				cancel()
 			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("cancel"):
 		if cancel():
@@ -302,6 +332,19 @@ func _update_preview() -> void:
 					if city.map.occupant[i] != 0 or city.map.roads[i] != 0 or city.map.trees[i] != 0 or city.map.aqueducts[i] != 0:
 						_plan_tiles.append([Vector2i(x, y), false])
 			hint = "Abreißen / Roden" if not _plan_tiles.is_empty() else ""
+		"move":
+			var o := _building_origin(moving.type, hover)
+			var chk := city.can_move(moving, o.x, o.y)
+			var rot := turn if turn >= 0 else moving.rot if moving.rot_fixed or moving.kind == "decoration" else city.auto_rot(moving.type, o.x, o.y)
+			_plan.append({"type": moving.type, "x": o.x, "y": o.y, "ok": chk.ok, "side": chk.get("side", ""), "rot": rot, "key": _moved_key(rot, chk.get("side", ""))})
+			hint = "%s versetzen" % moving.name()
+			hint_ok = chk.ok
+			if not chk.ok:
+				hint += " · " + chk.reason
+			elif not _access_preview(moving.type, o):
+				hint += " · keine Straße in der Nähe"
+			if Building.turns(moving.type) > 1:
+				hint += " · E/Q dreht"
 		_:
 			var def := Defs.building(tool)
 			var s := int(def.size)
@@ -403,6 +446,9 @@ func _apply() -> void:
 			building_clicked.emit(b)
 			Audio.play("click")
 		return
+	if tool == "move":
+		_drop_moved()
+		return
 	var built := 0
 	var before := city.treasury
 	match tool:
@@ -434,6 +480,31 @@ func _apply() -> void:
 		Audio.play({"demolish": "demolish", "road": "road", "path": "road", "plaza": "road", "aqueduct": "road"}.get(tool, "build"))
 		_float_cost(before - city.treasury)
 	_update_preview()
+
+
+## Setzt das aufgenommene Gebäude ab, wenn der Platz passt; sonst bleibt es am Mauszeiger.
+func _drop_moved() -> void:
+	if _plan.is_empty() or not _plan[0].ok:
+		return
+	var b := moving
+	var at := _plan[0] as Dictionary
+	var rot := turn
+	set_tool("")
+	if city.move_building(b, at.x, at.y, rot):
+		Audio.play("build")
+	select(b)
+
+
+## Bild des aufgenommenen Gebäudes in der geplanten Ausrichtung
+func _moved_key(rot: int, side: String) -> String:
+	var old := [moving.rot, moving.side]
+	moving.rot = rot
+	if moving.side != "" and side != "":
+		moving.side = side
+	var key := moving.sprite_key(Defs.view_turn)
+	moving.rot = old[0]
+	moving.side = old[1]
+	return key
 
 
 ## Lässt die Baukosten vom Bauplatz aufsteigen.
@@ -512,6 +583,8 @@ func _show_ghosts() -> void:
 
 
 func _ghost_key(e: Dictionary) -> String:
+	if e.has("key"):
+		return e.key
 	var type: String = e.type
 	var rot := (int(e.get("rot", 0)) + Defs.view_turn) % 4 if Building.turns(type) > 1 else 0
 	var suffix := Building.turn_suffix(rot)

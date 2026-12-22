@@ -34,6 +34,12 @@ func close() -> void:
 	hud.view.select(null)
 
 
+## Schließt das Fenster, ohne die Auswahl anzurühren
+func dismiss() -> void:
+	visible = false
+	building = null
+
+
 func _process(delta: float) -> void:
 	if not visible:
 		return
@@ -87,6 +93,11 @@ func _rebuild() -> void:
 		turn.custom_minimum_size = Vector2(34, 34)
 		turn.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		head.add_child(turn)
+	if b.kind != "ruin" and b.burning <= 0:
+		var move := UITheme.icon_button("move", "Gebäude versetzen (Doppelklick auf das Gebäude)", func(): hud.view.start_move(b))
+		move.custom_minimum_size = Vector2(34, 34)
+		move.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		head.add_child(move)
 	var x := UITheme.icon_button("close", "Schließen (Esc)", close)
 	x.custom_minimum_size = Vector2(34, 34)
 	x.size_flags_vertical = Control.SIZE_SHRINK_BEGIN

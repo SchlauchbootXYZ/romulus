@@ -46,6 +46,8 @@ static func build(city: City, blocks := 3, rich := false) -> Rect2i:
 		_place_near(city, t, area.grow(8))
 	if rich:
 		_build_aqueduct(city, area)
+		for t in ["circus", "stadium"]:
+			_place_near(city, t, area.grow(1))
 	city._recompute_roads()
 	city.treasury -= 100000
 	city.treasury = maxi(city.treasury, 2000)
@@ -68,6 +70,11 @@ static func _plan(blocks: int, rich: bool) -> Array:
 	if rich:
 		plans[7] = ["theater", "", "house", "", "", "house", "house", "baths", ""]
 		plans[8] = ["house", "doctor", "house", "park", "", "house", "", "", "engineer"]
+		plans += [
+			["palaestra", "", "house", "", "", "house", "ball_court", "house", "house"],
+			["house", "market", "house", "well", "garden", "prefecture", "house", "house", "house"],
+			["amphitheater", "", "house", "", "", "house", "house", "engineer", "house"],
+		]
 	var out := []
 	for i in blocks * blocks:
 		out.append(plans[i % plans.size()])

@@ -12,7 +12,11 @@ freies Spiel ohne Kampagne, für Linux, Windows und macOS.
 
 - **Lebendige Stadt**: Jede Versorgung ist sichtbar. Wasserträger, Priester, Marktfrauen,
   Vigiles, Steuereintreiber und Lastkarren laufen durch die Straßen. Ein Haus bekommt nur, was
-  tatsächlich an seiner Tür vorbeikommt.
+  tatsächlich an seiner Tür vorbeikommt. Dazwischen sind Bürger, Kinder, Soldaten und Hunde unterwegs.
+- **Menschen in den Gebäuden**: Das Publikum jubelt im Theater, in den Thermen wird gebadet, Schüler sitzen vor
+  der Schule, Gläubige bringen Opfer, und in den Betrieben wird gearbeitet.
+- **Spiele und Sport**: Ballspielplatz, Palaestra, Stadion mit Läufern und der Circus mit Wagenrennen.
+- **Schnell gebaut**: Ein Rechtsklick auf freies Gelände öffnet ein Baumenü, ein Doppelklick versetzt ein Gebäude.
 - **Natürliche Landschaft**: Wälder mit Unterholz, Felsklippen, Bäche mit Kiesufer, Brandung und Meerestiefe,
   steinerne Bogenbrücken, Bergmassive und Blumenwiesen. Bäume wiegen sich im Wind.
 - **Tag und Nacht, vier Jahreszeiten**: Abends gehen in den Fenstern die Lampen an, im Herbst färbt sich das Laub.
@@ -27,7 +31,7 @@ freies Spiel ohne Kampagne, für Linux, Windows und macOS.
   Waren stapeln sich und fahren auf Karren durch die Stadt.
 - **Wirtschaftskreisläufe**: Farmen, Fischer, Holzfäller, Tongruben, Marmorbrüche und Eisenminen,
   Werkstätten für Keramik, Olivenöl, Wein, Möbel und Waffen. Lager und Kornspeicher, Märkte mit Einkäufern.
-  59 Gebäude und Anlagen, 15 Waren.
+  63 Gebäude und Anlagen, 15 Waren.
 - **Sechs Gottheiten** (Jupiter, Ceres, Neptun, Venus, Merkur, Vulcanus) mit Gunst, Segen, Zorn
   und Festen.
 - **Risiken**: Brände mit Funkenflug und baufällige Gebäude, die einstürzen. Eine Ruine lässt sich anklicken und
@@ -53,7 +57,14 @@ freies Spiel ohne Kampagne, für Linux, Windows und macOS.
 | ![Stadtgründung](docs/screenshots/kartenwahl.jpg) | ![Rangaufstieg](docs/screenshots/rangaufstieg.jpg) |
 | ![Weltkarte und Handel](docs/screenshots/weltkarte.jpg) | ![Berater](docs/screenshots/berater.jpg) |
 
-![Nahansicht mit Tempel, Markt und Gärten](docs/screenshots/platz.jpg)
+![Nahansicht mit Forum, Platz und Theater](docs/screenshots/platz.jpg)
+
+![Wagenrennen im Circus](docs/screenshots/circus.jpg)
+
+| | |
+|---|---|
+| ![Publikum im Theater](docs/screenshots/theater.jpg) | ![Läufer im Stadion](docs/screenshots/stadion.jpg) |
+| ![Baumenü per Rechtsklick](docs/screenshots/schnellmenue.jpg) | ![Theater versetzen](docs/screenshots/versetzen.jpg) |
 
 ![Die Stadt bei Nacht](docs/screenshots/nacht.jpg)
 
@@ -103,6 +114,8 @@ wo die Spielstände liegen, steht auf der [Download-Seite](DOWNLOAD.md#starten).
 | Eingabe | Wirkung |
 |---|---|
 | Linke Maustaste | auswählen, bauen; ziehen für Straßenzüge, Häuserreihen und Abrissflächen |
+| Doppelklick auf ein Gebäude | Gebäude aufnehmen und an anderer Stelle absetzen (kostenlos) |
+| Rechte Maustaste auf freies Gelände | Schnellmenü mit Wegen, den wichtigsten Gebäuden und Abriss |
 | Rechte Maustaste / Esc | Werkzeug abbrechen |
 | Rechte oder mittlere Maustaste ziehen | Ansicht verschieben |
 | Mausrad | zoomen |

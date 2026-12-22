@@ -11,6 +11,8 @@
 	"librarian":      { "name": "Bibliothekar" },
 	"actor":          { "name": "Schauspieler" },
 	"gladiator":      { "name": "Gladiator" },
+	"athlete":        { "name": "Athlet" },
+	"charioteer":     { "name": "Wagenlenker" },
 	"tax_collector":  { "name": "Steuereintreiber" },
 	"prefect":        { "name": "Vigil" },
 	"engineer":       { "name": "Baumeister" },

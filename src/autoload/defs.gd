@@ -32,7 +32,7 @@ const BUILD_CATEGORIES := ["housing", "roads", "food", "industry", "storage", "w
 const BUILD_CATEGORY_NAMES := {
 	"housing": "Wohnen", "roads": "Wege & Plätze", "food": "Nahrung", "industry": "Industrie",
 	"storage": "Lager & Handel", "water_health": "Wasser & Gesundheit", "religion": "Religion",
-	"culture": "Bildung & Kultur", "admin": "Verwaltung & Schutz", "parks": "Gärten & Parks",
+	"culture": "Kultur, Spiele & Sport", "admin": "Verwaltung & Schutz", "parks": "Gärten & Parks",
 	"decoration": "Denkmäler",
 }
 
@@ -49,6 +49,7 @@ const FARM_STAGES := [8.0, 26.0, 46.0, 66.0, 84.0]
 const SERVICE_NAMES := {
 	"water": "Wasser", "religion": "Religion", "health": "Medicus", "baths": "Thermen",
 	"education": "Schule", "library": "Bibliothek", "theater": "Theater", "arena": "Amphitheater",
+	"sport": "Sport", "races": "Wagenrennen",
 	"tax": "Steuereintreiber", "fire": "Vigiles", "repair": "Baumeister",
 }
 ## Dienste, die Häuser als Bedürfnis haben können (alles außer Steuer/Feuer/Reparatur)
