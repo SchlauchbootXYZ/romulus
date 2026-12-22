@@ -2,7 +2,7 @@
 
 **Städtebau in der römischen Antike** – gründe eine Kolonie am Rand des Imperiums, versorge ihre
 Bewohner, besänftige die Götter und handle über das Mare Nostrum. Isometrische 2D-Ansicht,
-freies Spiel ohne Kampagne, für Linux (macOS folgt später).
+freies Spiel ohne Kampagne, für Linux, Windows und macOS.
 
 ![Eine gewachsene Stadt im Tal des Tiberis](docs/screenshots/stadt.jpg)
 
@@ -59,9 +59,9 @@ freies Spiel ohne Kampagne, für Linux (macOS folgt später).
 
 ## Installieren und spielen
 
-**[Aktuellen Build herunterladen](DOWNLOAD.md)**
+**[Aktuellen Build für Linux, Windows oder macOS herunterladen](DOWNLOAD.md)**
 
-Die CI baut das Paket bei jedem Push auf `main` neu und tauscht es dort aus. Für Versionsmarken `v*`
+Die CI baut die Pakete bei jedem Push auf `main` neu und tauscht sie dort aus. Für Versionsmarken `v*`
 legt sie außerdem ein eigenes Release an.
 
 **Linux** (x86_64):
@@ -71,9 +71,12 @@ tar -xzf Romulus-linux-x86_64.tar.gz
 ./Romulus.x86_64
 ```
 
-**macOS**: vorerst ausgesetzt. Das Export-Preset bleibt im Projekt, Pakete gibt es derzeit nur für Linux.
+**Windows** (x86_64): ZIP entpacken und `Romulus.exe` starten.
 
-Spielstände und Einstellungen liegen unter `~/.local/share/godot/app_userdata/Romulus`.
+**macOS** (Apple Silicon und Intel): ZIP entpacken und `Romulus` öffnen.
+
+Windows und macOS warnen beim ersten Start, weil die Programme nicht signiert sind. Wie du sie freigibst und
+wo die Spielstände liegen, steht auf der [Download-Seite](DOWNLOAD.md#starten).
 
 ## Steuerung
 
@@ -120,11 +123,12 @@ godot --path .                                     # Spiel starten
 godot --headless --path . --import                 # Ressourcen importieren
 godot --headless --path . res://tests/run_tests.tscn   # Simulationstests
 godot --headless --path . --export-release Linux build/linux/Romulus.x86_64
+godot --headless --path . --export-release Windows build/windows/Romulus.exe
 godot --headless --path . --export-release macOS build/macos/Romulus.zip
 ```
 
 Für den Export braucht Godot die Exportvorlagen. `tools/ci/fetch_templates.py` lädt gezielt nur
-die Vorlagen für Linux statt des gesamten Archivs (1,3 GB); mit `--macos` kommt die für macOS dazu.
+die Vorlagen für eine Plattform (`Linux`, `Windows` oder `macOS`) statt des gesamten Archivs (1,3 GB).
 
 | Ordner | Inhalt |
 |---|---|

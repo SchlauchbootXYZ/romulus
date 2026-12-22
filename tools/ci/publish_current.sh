@@ -1,18 +1,14 @@
 #!/usr/bin/env bash
-# Legt das fertige Paket als fortlaufendes Release ab, auf das DOWNLOAD.md verlinkt.
-# Es gibt davon immer genau eins: Marke, Paket und Beschreibung werden bei jedem Lauf ersetzt.
+# Legt die fertigen Pakete als fortlaufendes Release ab, auf das DOWNLOAD.md verlinkt.
+# Es gibt davon immer genau eins: Marke, Pakete und Beschreibung werden bei jedem Lauf ersetzt.
 #
-# Aufruf: publish_current.sh <Paket> [Marke]
+# Aufruf: [TAG=Marke] publish_current.sh <Paket> …
 # Erwartet GH_TOKEN, GITHUB_REPOSITORY, GITHUB_SHA und die Historie im Arbeitsverzeichnis.
 set -euo pipefail
-package="$1"
-tag="${2:-aktuell}"
-name="$(basename "$package")"
+tag="${TAG:-aktuell}"
 short="${GITHUB_SHA:0:7}"
 version="$(sed -n 's|^config/version="\(.*\)"$|\1|p' project.godot)"
 built="$(TZ=Europe/Berlin date '+%d.%m.%Y, %H:%M Uhr')"
-size="$(( $(stat -c %s "$package") / 1000000 )) MB"
-sum="$(sha256sum "$package" | cut -d' ' -f1)"
 notes="$(mktemp)"
 
 # Änderungen auf main; bei Merges zählt der Titel des Pull Requests statt „Merge pull request …“.
@@ -28,28 +24,46 @@ changes() {
   done < <(git rev-list --first-parent --max-count=5 "$GITHUB_SHA")
 }
 
+# Eine Tabellenzeile je Paket
+downloads() {
+  local package name system
+  for package in "$@"; do
+    name="$(basename "$package")"
+    case "$name" in
+      *linux*) system="Linux (x86_64)" ;;
+      *windows*) system="Windows (x86_64)" ;;
+      *macos*) system="macOS (Apple Silicon und Intel)" ;;
+      *) system="Sonstiges" ;;
+    esac
+    printf '| %s | [%s](https://github.com/%s/releases/download/%s/%s) | %s MB |\n' \
+      "$system" "$name" "$GITHUB_REPOSITORY" "$tag" "$name" "$(( $(stat -c %s "$package") / 1000000 ))"
+  done
+}
+
 cat > "$notes" <<NOTES
 **Version $version** vom $built, Stand $GITHUB_SHA
 
-**[Romulus für Linux herunterladen](https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$name)** ($size, x86_64)
+| System | Download | Größe |
+|---|---|---|
+$(downloads "$@")
 
 ### Zuletzt geändert
 
 $(changes)
 
-### Prüfsumme (SHA-256)
+### Prüfsummen (SHA-256)
 
 \`\`\`
-$sum  $name
+$(cd "$(dirname "$1")" && sha256sum "${@##*/}")
 \`\`\`
 NOTES
 
 title="Romulus – aktueller Build ($short)"
 if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
   gh api --silent -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag" -f sha="$GITHUB_SHA" -F force=true
-  gh release upload "$tag" "$package" --repo "$GITHUB_REPOSITORY" --clobber
+  gh release upload "$tag" "$@" --repo "$GITHUB_REPOSITORY" --clobber
   gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "$title" --notes-file "$notes" --prerelease
 else
-  gh release create "$tag" "$package" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+  gh release create "$tag" "$@" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
     --title "$title" --notes-file "$notes" --prerelease
 fi

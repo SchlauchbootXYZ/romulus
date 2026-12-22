@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Lädt nur die benötigten Godot-Exportvorlagen (Linux, mit --macos auch macOS).
+"""Lädt nur die benötigten Godot-Exportvorlagen für eine Plattform.
 
 Das offizielle Vorlagenarchiv (.tpz) ist über 1 GB groß und enthält alle
 Plattformen. Weil es ein ZIP ist, lassen sich einzelne Einträge per
 HTTP-Range-Anfrage gezielt lesen; so wird nur ein Bruchteil übertragen.
 
-Aufruf: python3 tools/ci/fetch_templates.py [--macos] [Version, z. B. 4.8-stable]
+Aufruf: python3 tools/ci/fetch_templates.py [Linux|Windows|macOS] [Version, z. B. 4.8-stable]
+Ohne Plattform werden die Vorlagen für Linux geladen.
 """
 import io
 import os
@@ -14,7 +15,11 @@ import sys
 import urllib.request
 import zipfile
 
-WANTED = ["version.txt", "linux_release.x86_64", "linux_debug.x86_64"]
+TEMPLATES = {
+    "Linux": ["linux_release.x86_64", "linux_debug.x86_64"],
+    "Windows": ["windows_release_x86_64.exe", "windows_debug_x86_64.exe"],
+    "macOS": ["macos.zip"],
+}
 
 
 class RangeFile(io.RawIOBase):
@@ -56,8 +61,9 @@ class RangeFile(io.RawIOBase):
 
 
 def main() -> None:
-    args = [a for a in sys.argv[1:] if a != "--macos"]
-    wanted = WANTED + (["macos.zip"] if "--macos" in sys.argv else [])
+    args = sys.argv[1:]
+    platform = args.pop(0) if args and args[0] in TEMPLATES else "Linux"
+    wanted = ["version.txt"] + TEMPLATES[platform]
     release = args[0] if args else os.environ.get("GODOT_RELEASE", "4.8-stable")
     url = f"https://github.com/godotengine/godot/releases/download/{release}/Godot_v{release}_export_templates.tpz"
     version = release.replace("-", ".")

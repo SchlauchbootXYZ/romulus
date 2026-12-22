@@ -43,11 +43,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS ist vorerst ausgesetzt; das Export-Preset „macOS“ bleibt für später erhalten.
         include:
           - preset: Linux
             output: build/linux/Romulus.x86_64
             package: Romulus-linux-x86_64.tar.gz
+          - preset: Windows
+            output: build/windows/Romulus.exe
+            package: Romulus-windows-x86_64.zip
+          - preset: macOS
+            output: build/macos/Romulus.zip
+            package: Romulus-macos-universal.zip
     steps:
       - uses: actions/checkout@v4
 
@@ -59,11 +64,11 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.local/share/godot/export_templates
-          key: godot-templates-linux-${{ env.GODOT_RELEASE }}
+          key: godot-templates-${{ matrix.preset }}-${{ env.GODOT_RELEASE }}
 
       - name: Exportvorlagen laden
         if: steps.templates.outputs.cache-hit != 'true'
-        run: python3 tools/ci/fetch_templates.py "$GODOT_RELEASE"
+        run: python3 tools/ci/fetch_templates.py "${{ matrix.preset }}" "$GODOT_RELEASE"
 
       - name: Ressourcen importieren
         run: godot --headless --path . --import
@@ -77,18 +82,19 @@ jobs:
       - name: Verpacken
         run: |
           mkdir -p dist
-          if [[ "${{ matrix.preset }}" == "Linux" ]]; then
-            tar -czf "dist/${{ matrix.package }}" -C build/linux Romulus.x86_64
-          else
-            cp "${{ matrix.output }}" "dist/${{ matrix.package }}"
-          fi
+          case "${{ matrix.preset }}" in
+            Linux) tar -czf "dist/${{ matrix.package }}" -C build/linux Romulus.x86_64 ;;
+            Windows) (cd build/windows && zip -q "$GITHUB_WORKSPACE/dist/${{ matrix.package }}" Romulus.exe) ;;
+            macOS) cp "${{ matrix.output }}" "dist/${{ matrix.package }}" ;;
+          esac
           ls -la dist
 
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.package }}
           path: dist/${{ matrix.package }}
-          retention-days: 14
+          # Die Pakete von main liegen dauerhaft im Release; drei Plattformen füllen sonst schnell den Speicher.
+          retention-days: 3
 
   current:
     name: Aktuellen Build bereitstellen
@@ -105,13 +111,13 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: Romulus-linux-x86_64.tar.gz
           path: dist
+          merge-multiple: true
 
-      - name: Paket für die Download-Seite austauschen
+      - name: Pakete für die Download-Seite austauschen
         env:
           GH_TOKEN: ${{ github.token }}
-        run: tools/ci/publish_current.sh dist/Romulus-linux-x86_64.tar.gz
+        run: tools/ci/publish_current.sh dist/*
 
   release:
     name: Veröffentlichen
