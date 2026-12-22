@@ -28,6 +28,8 @@ var partner: String = ""          ## Handelsstadt
 var wait: int = 0
 var last := Vector2i(-1, -1)
 var anim: float = 0.0
+var lane := 0.16                  ## Abstand von der Straßenmitte nach rechts, nicht gespeichert
+var shift := Vector2.ZERO         ## aktueller Versatz der Figur (Darstellung), nicht gespeichert
 
 
 func position() -> Vector2:

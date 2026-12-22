@@ -333,6 +333,12 @@ def rotate(flip=False):
     return '<g transform="translate(64 0) scale(-1 1)">%s</g>' % s if flip else s
 
 
+def move():
+    """Vier Pfeile: Gebäude versetzen."""
+    tips = [P((32, 4), (41, 16), (23, 16)), P((32, 60), (41, 48), (23, 48)), P((4, 32), (16, 23), (16, 41)), P((60, 32), (48, 23), (48, 41))]
+    return line("M32 14V50M14 32H50", 5.5) + "".join(path(t) for t in tips)
+
+
 def play(n):
     if n == 0:
         return rect(18, 14, 9, 36, 2) + rect(37, 14, 9, 36, 2)
@@ -371,7 +377,7 @@ ICONS = {
     "zoom_in": lambda: loupe(True), "zoom_out": lambda: loupe(False),
     "housing": domus, "roads": road, "food": wheat, "industry": anvil, "storage": amphora, "water_health": aqueduct, "religion": temple, "culture": mask,
     "admin": eagle, "parks": tree, "decoration": column, "demolish": pick, "overlay": eye, "advisors": scroll, "world": globe, "trade": ship, "rotate": rotate,
-    "rotate_left": lambda: rotate(True), "money": coin, "people": lambda: bust(20, 22, 0.85, 0.65) + bust(44, 22, 0.85, 0.65) + bust(32, 20, 1.15), "mood": laurel, "labor": anvil,
+    "rotate_left": lambda: rotate(True), "move": move, "money": coin, "people": lambda: bust(20, 22, 0.85, 0.65) + bust(44, 22, 0.85, 0.65) + bust(32, 20, 1.15), "mood": laurel, "labor": anvil,
     "finance": coin, "population": lambda: bust(20, 22, 0.85, 0.65) + bust(44, 22, 0.85, 0.65) + bust(32, 20, 1.15), "supply": amphora, "gods": bolt, "overview": column,
     "speed_0": lambda: play(0), "speed_1": lambda: play(1), "speed_2": lambda: play(2), "speed_3": lambda: play(3), "speed_4": lambda: play(4),
     "menu": lambda: rect(12, 15, 40, 6, 3) + rect(12, 29, 40, 6, 3) + rect(12, 43, 40, 6, 3), "close": cross, "settings": gear, "fire": flame, "scales": scales, "warn": helmet,

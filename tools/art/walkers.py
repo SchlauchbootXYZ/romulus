@@ -70,6 +70,9 @@ class Rig:
 
     def slab(self, f0, r0, z0, f1, r1, z1, mat):
         """Quader im lokalen System."""
+        if abs(self.fx) > 0.01 and abs(self.fy) > 0.01:   # schräge Blickrichtung
+            v = [self.p(f, r, z) for z in (z0, z1) for (f, r) in ((f0, r0), (f1, r0), (f1, r1), (f0, r1))]
+            return lib.mesh("slab", v, [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], mat)
         a, b = self.p(f0, r0, z0), self.p(f1, r1, z1)
         return lib.box(min(a[0], b[0]), min(a[1], b[1]), min(a[2], b[2]), max(a[0], b[0]), max(a[1], b[1]), max(a[2], b[2]), mat, bevel=0.002 * self.s)
 
@@ -947,6 +950,8 @@ def clothing():
             "bone": m("bone", (0.92, 0.88, 0.78)), "clay_wet": m("clay_wet", (0.60, 0.38, 0.26), rough=0.45, noise=0.25, scale=20),
             "ore": m("ore2", (0.48, 0.30, 0.24), rough=0.6, noise=0.5, scale=24), "terracotta_dark": m("terra_dark", (0.52, 0.25, 0.16), noise=0.2, scale=20),
             "oiljar": m("oiljar", (0.80, 0.66, 0.42), noise=0.2, scale=20), "winejar": m("winejar", (0.64, 0.33, 0.24), noise=0.2, scale=20),
+            "horse_brown": m("horse_brown", (0.40, 0.22, 0.12), rough=0.5, noise=0.2, scale=22), "horse_white": m("horse_white", (0.82, 0.77, 0.70), rough=0.55, noise=0.15, scale=22),
+            "horse_black": m("horse_black", (0.16, 0.13, 0.12), rough=0.45, noise=0.2, scale=22), "dog": m("dog", (0.62, 0.44, 0.27), noise=0.35, scale=16),
             "blade": m("blade", (0.80, 0.82, 0.85), rough=0.25, noise=0.1), "bread": m("bread", (0.78, 0.52, 0.26), noise=0.3, scale=30),
             "cloth_red_striped": mt.cloth((0.70, 0.22, 0.16), "saddle", True), "net": m("net2", (0.58, 0.54, 0.42), noise=0.6, scale=110)}
 
@@ -960,17 +965,22 @@ def catalog_items():
         yield "worker_" + key, fn, radius, 0.8
 
 
-def render_sheet(key, fn, out_dir, manifest, radius, height=1.0):
+D = math.sqrt(0.5)
+FACINGS = [(1, 0), (0, -1)]                        # se, ne; sw und nw spiegelt das Spiel
+FACINGS_8 = FACINGS + [(D, D), (-D, -D), (D, -D)]  # dazu s, n, e; w spiegelt das Spiel
+
+
+def render_sheet(key, fn, out_dir, manifest, radius, height=1.0, facings=FACINGS, shadow=True, ext=".png"):
     """Rendert alle Bilder, richtet sie am Anker aus und schneidet gemeinsam leeren Rand ab."""
     M = clothing()
     tmp = out_dir + "_tmp_%s.png" % key
     bounds = [(-radius, -radius, 0), (radius, radius, 0), (0, 0, height)]
     shots = []
-    for facing in [(1, 0), (0, -1)]:
+    for facing in facings:
         for f in range(FRAMES):
             lib.clear()
             fn(M, f / FRAMES, facing)
-            a, _ = lib.render(tmp, (0, 0), shadow=True, margin=2, extra_bounds=bounds, catcher_pad=radius)
+            a, _ = lib.render(tmp, (0, 0), shadow=shadow, margin=2, extra_bounds=bounds, catcher_pad=radius)
             im = Image.open(tmp).convert("RGBA")
             shots.append((im, int(round(a[0])), int(round(a[1]))))
     os.remove(tmp)
@@ -986,11 +996,15 @@ def render_sheet(key, fn, out_dir, manifest, radius, height=1.0):
         b = c.getchannel("A").point(lambda v: 255 if v > 3 else 0).getbbox()
         box = b if box is None else (min(box[0], b[0]), min(box[1], b[1]), max(box[2], b[2]), max(box[3], b[3]))
     fw, fh = box[2] - box[0], box[3] - box[1]
-    sheet = Image.new("RGBA", (fw * FRAMES, fh * 2), (0, 0, 0, 0))
+    sheet = Image.new("RGBA", (fw * FRAMES, fh * len(facings)), (0, 0, 0, 0))
     for i, c in enumerate(frames):
         sheet.paste(c.crop(box), ((i % FRAMES) * fw, (i // FRAMES) * fh))
-    sheet.save(out_dir + key + ".png", optimize=True)
-    manifest.add(key, key + ".png", [ax - box[0], ay - box[1]], [fw * FRAMES, fh * 2], [0, 0], frame=[fw, fh], frames=FRAMES, dirs=["se", "ne"])
+    if ext == ".webp":
+        sheet.save(out_dir + key + ext, quality=90, alpha_quality=100, method=5)
+    else:
+        sheet.save(out_dir + key + ext, optimize=True)
+    manifest.add(key, key + ext, [ax - box[0], ay - box[1]], [fw * FRAMES, fh * len(facings)], [0, 0], frame=[fw, fh], frames=FRAMES,
+                 dirs=["se", "ne", "s", "n", "e"][:len(facings)])
 
 
 def render_all(out_dir, manifest, only=None):

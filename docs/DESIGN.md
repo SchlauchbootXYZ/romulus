@@ -99,6 +99,8 @@ von 2 Feldern um den Walker erhält Zugang zum Dienst für 1,5 Monate.
 | Thermen | Thermen (3×3) | Bademeister |
 | Bildung | Schule (2×2), Bibliothek (2×2) | Lehrer, Bibliothekar |
 | Unterhaltung | Theater (3×3), Amphitheater (4×4) | Schauspieler, Gladiator |
+| Sport | Ballspielplatz (2×2), Palaestra (3×3), Stadion (4×4) | Athlet |
+| Wagenrennen | Circus (5×5) | Wagenlenker |
 | Brandschutz | Vigiles-Wache (1×1) | Vigil (setzt Brandrisiko zurück, löscht Feuer) |
 | Bauschutz | Baumeisterei (1×1) | Baumeister (setzt Verfall zurück) |
 | Steuern | Forum (2×2) | Steuereintreiber |
@@ -114,7 +116,7 @@ von 2 Feldern um den Walker erhält Zugang zum Dienst für 1,5 Monate.
 
 ## Ziele
 
-Eine feste Folge von 16 Aufgaben (`src/sim/goals.gd`) führt durch den Aufbau. Immer ist nur eine offen; ist sie erfüllt,
+Eine feste Folge von 17 Aufgaben (`src/sim/goals.gd`) führt durch den Aufbau. Immer ist nur eine offen; ist sie erfüllt,
 schickt Rom die Belohnung (100 bis 2.000 Dn, Einnahmeart „Geschenke“) und die nächste erscheint. Spielstände von vor
 dieser Funktion überspringen Erreichtes ohne Belohnung.
 
@@ -149,7 +151,15 @@ Handel. Die Effizienz eines Gebäudes ist Beschäftigte / Bedarf.
 
 Stimmung 0–100 aus Arbeitslosigkeit, Steuersatz, Löhnen, Nahrungsversorgung und Unterhaltung.
 Bei guter Stimmung kommen Einwanderergruppen über die Via zu freien Häusern; bei schlechter Stimmung
-oder hoher Arbeitslosigkeit wandern Bewohner ab.
+oder hoher Arbeitslosigkeit wandern Bewohner ab. Zugang zu Sport hebt die Stimmung um bis zu 4 Punkte, Wagenrennen um bis zu 6.
+Kein Haus braucht sie für den Aufstieg.
+
+## Versetzen und Baumenü
+
+* Ein Doppelklick (oder der Knopf im Gebäudefenster) nimmt ein Gebäude auf (`City.can_move`, `move_building`). Bewohner,
+  Waren, Stufe und Personal ziehen mit, es kostet nichts. Der eigene alte Platz zählt als frei, Karren suchen den Weg zur neuen Tür.
+  Ruinen und brennende Gebäude bleiben stehen.
+* Ein Rechtsklick auf freies Gelände öffnet das Baumenü (`src/ui/quick_menu.gd`). Mit gewähltem Werkzeug bricht er dieses ab.
 
 ## Risiken
 
@@ -208,6 +218,10 @@ kein Handel, Import oder Export (mit Mindestvorrat).
   festgetreten, am Wegrand stehen Büsche, Blumen, Krüge und Kisten.
 * Arbeit ist sichtbar (`src/view/work_scenes.gd`): Farmen reifen in Stufen und werden abgeerntet, Handwerker
   arbeiten vor der Werkstatt, Vorräte liegen als Stapel, Karren zeigen ihre Ware. Rein optisch, ohne Einfluss auf die Simulation.
+* Passanten (`src/view/passersby.gd`) sind reine Darstellung: etwa einer je 5,5 Einwohner, höchstens 300, nachts weniger.
+* Zuschauer sind Bildstreifen mit vier Phasen je Richtung (`tools/art/games.py`), das Gebäude spart sie aus. Im Amphitheater
+  bleiben die vorderen Ränge leer, damit die Arena zu sehen ist. Spina und vordere Bauten des Circus sind eigene Ebenen,
+  hinter denen die Gespanne vorbeifahren.
 * Materialien (`tools/art/materials.py`) sind prozedural: abgeplatzter Putz über Ziegeln, Quader mit Fugen,
   geäderter Marmor, Bretter, Stroh, Schmutz in Ecken und am Boden. Dachziegel sind einzelne Geometrie.
 * Boden: neun kachelbare Schichten von 2048 × 1024 px (Gras, Wiese, Waldboden, trockenes Gras, Sand, Fels, Erde, Flussbett,

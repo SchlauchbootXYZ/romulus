@@ -78,10 +78,10 @@ static func _value(b: Building, kind: String) -> int:
 			return 250 if b.tax_timer > 0 else 1
 		"entertainment":
 			var n := 0
-			for s in ["theater", "arena", "baths"]:
+			for s in ["theater", "arena", "baths", "sport", "races"]:
 				if b.services.has(s):
 					n += 1
-			return [1, 120, 190, 250][n]
+			return [1, 110, 160, 200, 230, 250][n]
 		"education":
 			var n := int(b.services.has("education")) + int(b.services.has("library"))
 			return [1, 170, 250][n]

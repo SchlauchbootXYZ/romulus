@@ -72,6 +72,21 @@ func _go(w: Walker, dest: Vector2i, state: int = S.GO) -> bool:
 	return true
 
 
+## Ein Gebäude ist umgezogen: Wer zu seiner alten Tür unterwegs ist, nimmt ab dem nächsten Feld den neuen Weg.
+func reroute(b: Building, old_door: Vector2i) -> void:
+	if not city.has_access(b):
+		return
+	for w: Walker in city.walkers.values():
+		if (w.home != b.id and w.target != b.id) or not w.has_path() or w.path.back() != old_door:
+			continue
+		var p := city.road_path(w.next, b.access)
+		if p.is_empty():
+			continue
+		if w.next != w.tile:
+			p.push_front(w.tile)
+		w.set_path(p)
+
+
 # ================================================================ Haupt-Update
 func update_all() -> void:
 	for w: Walker in city.walkers.values():

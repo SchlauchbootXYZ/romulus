@@ -174,6 +174,11 @@ func can_place(type: String, x: int, y: int, free := false) -> Dictionary:
 		return {"ok": false, "reason": "Nur einmal erlaubt"}
 	if not free and treasury < int(def.cost):
 		return {"ok": false, "reason": "Nicht genug Denare"}
+	return _check_site(def, x, y)
+
+
+## Passt das Gelände zum Gebäude?
+func _check_site(def: Dictionary, x: int, y: int) -> Dictionary:
 	var s := int(def.size)
 	var req: String = def.get("requires", "")
 	if req == "shore":
@@ -334,6 +339,52 @@ func _front_has_road(x: int, y: int, size: int, r: int) -> bool:
 		if map.has_road(t.x, t.y):
 			return true
 	return false
+
+
+## Kann das Gebäude nach (x, y) umziehen? Sein bisheriger Platz zählt dabei als frei. Der Umzug kostet nichts.
+func can_move(b: Building, x: int, y: int) -> Dictionary:
+	if b.kind == "ruin":
+		return {"ok": false, "reason": "Trümmer lassen sich nicht versetzen"}
+	if b.burning > 0:
+		return {"ok": false, "reason": "Das Gebäude brennt"}
+	_mark(b, 0)
+	var check := _check_site(b.def, x, y)
+	_mark(b, b.id)
+	return check
+
+
+## Versetzt ein Gebäude samt Bewohnern, Waren und Belegschaft. rot < 0 behält die Ausrichtung bei
+## oder wendet es, wenn es nicht von Hand gedreht wurde, zur neuen Straße.
+func move_building(b: Building, x: int, y: int, rot := -1) -> bool:
+	var check := can_move(b, x, y)
+	if not check.ok or not buildings.has(b.id):
+		return false
+	var door := b.access
+	_mark(b, 0)
+	building_removed.emit(b)
+	b.x = x
+	b.y = y
+	b.side = check.get("side", "")
+	if rot >= 0:
+		b.rot = rot % Building.turns(b.type)
+		b.rot_fixed = true
+	if b.def.get("requires", "") == "fertile":
+		b.fertility_factor = clampf(_avg_fertility(x, y, b.size) / 170.0, 0.45, 1.25)
+	_occupy(b)
+	_update_access(b)
+	_desir_dirty = true
+	_labor_dirty = true
+	building_added.emit(b)
+	if b.kind == "waterworks":
+		aqueducts.recompute()
+	walker_ai.reroute(b, door)
+	return true
+
+
+func _mark(b: Building, id: int) -> void:
+	for ty in range(b.y, b.y + b.size):
+		for tx in range(b.x, b.x + b.size):
+			map.occupant[map.idx(tx, ty)] = id
 
 
 func _occupy(b: Building) -> void:
@@ -1210,6 +1261,8 @@ func _update_sentiment() -> void:
 	target += float(wage - DEFAULT_WAGE) * 4.0
 	var fed := 0
 	var entertained := 0
+	var sporty := 0
+	var racing := 0
 	var total := 0
 	for b: Building in buildings.values():
 		if b.is_house() and b.pop > 0:
@@ -1218,9 +1271,14 @@ func _update_sentiment() -> void:
 				fed += b.pop
 			if b.services.has("theater") or b.services.has("arena") or b.services.has("baths"):
 				entertained += b.pop
+			if b.services.has("sport"):
+				sporty += b.pop
+			if b.services.has("races"):
+				racing += b.pop
 	if total > 0:
 		target += (float(fed) / total - 0.6) * 25.0
 		target += float(entertained) / total * 10.0
+		target += float(sporty) / total * 4.0 + float(racing) / total * 6.0
 	if population < 400:
 		target += 8.0   # Pioniergeist einer jungen Kolonie
 	if effects.get("venus_blessing", 0) > 0:

@@ -232,6 +232,30 @@
 		"desirability": [-2, 4], "fire": 4, "damage": 6,
 		"desc": "Gladiatorenkämpfe begeistern die Massen – und die Patrizier."
 	},
+	"ball_court": {
+		"name": "Ballspielplatz", "category": "culture", "kind": "service", "service": "sport", "walker": "athlete",
+		"size": 2, "cost": 60, "workers": 2, "labor": "services", "rank": 1,
+		"desirability": [3, 2], "fire": 1, "damage": 1,
+		"desc": "Trigon ist das Lieblingsspiel der Römer: drei Spieler, ein Ball, viel Gelächter. Sport hebt die Stimmung."
+	},
+	"palaestra": {
+		"name": "Palaestra", "category": "culture", "kind": "service", "service": "sport", "walker": "athlete",
+		"size": 3, "cost": 180, "workers": 6, "labor": "services", "rank": 2,
+		"desirability": [5, 4], "fire": 3, "damage": 3,
+		"desc": "Übungshof mit Säulenhallen für Ringer, Läufer und Gewichtheber. Sport hebt die Stimmung."
+	},
+	"stadium": {
+		"name": "Stadion", "category": "culture", "kind": "service", "service": "sport", "walker": "athlete",
+		"size": 4, "cost": 350, "workers": 10, "labor": "services", "rank": 3,
+		"desirability": [6, 5], "fire": 2, "damage": 5,
+		"desc": "Wettläufe und Diskuswerfen vor vollen Rängen. Sport hebt die Stimmung."
+	},
+	"circus": {
+		"name": "Circus", "category": "culture", "kind": "service", "service": "races", "walker": "charioteer",
+		"size": 5, "cost": 900, "workers": 24, "labor": "services", "rank": 4,
+		"desirability": [-3, 5], "fire": 5, "damage": 6,
+		"desc": "Vier Parteien, sieben Runden, eine Ziellinie. Beim Wagenrennen vergisst die ganze Stadt ihre Sorgen."
+	},
 
 	"forum": {
 		"name": "Forum", "category": "admin", "kind": "service", "service": "tax", "walker": "tax_collector",

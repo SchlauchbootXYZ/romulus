@@ -27,7 +27,7 @@ def main():
     if not lib.LIGHTS:
         import nature
         nature.render_all(OUT, manifest, only)
-    for modname in ["houses", "buildings", "waterworks"] if lib.LIGHTS else ["houses", "buildings", "waterworks", "walkers", "icons"]:
+    for modname in ["houses", "buildings", "games", "waterworks"] if lib.LIGHTS else ["houses", "buildings", "games", "waterworks", "walkers", "people", "icons"]:
         path = os.path.join(HERE, modname + ".py")
         if os.path.exists(path):
             mod = __import__(modname)

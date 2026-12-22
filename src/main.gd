@@ -114,6 +114,11 @@ func _start_scripted() -> void:
 				gs.hud.menu._settings_page()
 			"save":
 				gs.hud.menu._save_page()
+	if Game.args.has("move"):
+		for b: Building in gs.city.buildings.values():
+			if b.type == Game.arg("move"):
+				gs.view.start_move(b)
+				break
 	if Game.args.has("category"):
 		gs.hud._select_category(Game.arg("category"))
 	if Game.args.has("tool"):
@@ -123,6 +128,9 @@ func _start_scripted() -> void:
 		var m := Game.arg("mouse").split(",")
 		await get_tree().process_frame
 		Input.warp_mouse(Vector2(float(m[0]), float(m[1])))
+		if Game.args.has("quick"):
+			await get_tree().process_frame
+			gs.hud.quick.open()
 		if Game.args.has("drag"):
 			var d := Game.arg("drag").split(",")
 			var press := InputEventMouseButton.new()

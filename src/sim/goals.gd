@@ -18,6 +18,7 @@ const LIST := [
 	{"id": "insula", "name": "Hoch hinaus", "hint": "Versorge ein Haus so gut, dass es zur Insula wird.", "icon": "housing", "reward": 500},
 	{"id": "rank3", "name": "Eigenes Stadtrecht", "hint": "Werde zum Municipium.", "icon": "people", "reward": 600},
 	{"id": "rank4", "name": "Kolonie von Rang", "hint": "Werde zur Colonia.", "icon": "people", "reward": 1000},
+	{"id": "races", "name": "Vier Parteien, ein Ziel", "hint": "Baue einen Circus und lass die Gespanne um die Wette fahren.", "icon": "mood", "reward": 1200},
 	{"id": "rank5", "name": "Wetteifern mit Rom", "hint": "Werde zur Urbs.", "icon": "people", "reward": 2000},
 	{"id": "arch", "name": "Triumph!", "hint": "Setze deiner Stadt mit einem Triumphbogen ein Denkmal.", "icon": "gods", "reward": 2000},
 ]
@@ -53,6 +54,8 @@ static func progress(c: City, id: String) -> Array:
 			return _built(c, [["clay_pit"], ["pottery"]])
 		"culture":
 			return _built(c, [["school"], ["theater"], ["baths"]])
+		"races":
+			return _built(c, [["circus"]])
 		"arch":
 			return _built(c, [["triumphal_arch"]])
 		"aqueduct":
