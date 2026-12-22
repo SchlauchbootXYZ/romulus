@@ -272,8 +272,10 @@ func _draw_regions(scale: float) -> void:
 			var x := -width * 0.5
 			for ch: String in l[0]:
 				if pass_ == 0:
-					_canvas.draw_string_outline(font, Vector2(x, size * 0.35), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, maxi(3, size / 6), halo)
+					_canvas.draw_string_outline(font, Vector2(x, size * 0.35), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, maxi(6, size / 4), halo)
 				else:
+					# feine Kontur in Schriftfarbe: kräftigt die dünnen Striche der Titelschrift
+					_canvas.draw_string_outline(font, Vector2(x, size * 0.35), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 1, ink)
 					_canvas.draw_string(font, Vector2(x, size * 0.35), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, ink)
 				x += font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + gap
 	_canvas.draw_set_transform(Vector2.ZERO)

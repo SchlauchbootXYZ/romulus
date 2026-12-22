@@ -51,6 +51,10 @@ freies Spiel ohne Kampagne, für Linux (macOS folgt später).
 
 ![Felder in verschiedenen Reifestufen](docs/screenshots/felder.jpg)
 
+![Reichweite eines Brunnens](docs/screenshots/reichweite.jpg)
+
+![Dieselbe Stadt von der anderen Seite](docs/screenshots/drehen.jpg)
+
 ![Overlay Attraktivität](docs/screenshots/overlay.jpg)
 
 ## Installieren und spielen

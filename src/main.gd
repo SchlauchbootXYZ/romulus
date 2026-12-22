@@ -92,7 +92,7 @@ func _start_scripted() -> void:
 	if Game.args.has("world"):
 		gs.hud.world.open()
 		if Game.args.has("world_zoom"):
-			gs.hud.world._set_view(float(Game.arg("world_zoom")), Vector2(0.52, 0.42))
+			gs.hud.world._set_view.call_deferred(float(Game.arg("world_zoom")), Vector2(0.52, 0.42))
 	if Game.args.has("menu"):
 		gs.hud.menu.open()
 		match Game.arg("menu"):
