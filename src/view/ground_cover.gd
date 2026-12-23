@@ -11,6 +11,7 @@ const HIDE_ZOOM := 0.34            ## weiter draußen wären die Halme kleiner a
 const EARTH := [CityMap.Terrain.GRASS, CityMap.Terrain.MEADOW, CityMap.Terrain.FOREST]
 
 var city: City
+var nature: NatureAtlas
 var _grass: Dictionary = {}        ## Block -> Node2D
 var _flowers: Dictionary = {}      ## Block -> Node2D
 var _meadows := FastNoiseLite.new()
@@ -20,6 +21,7 @@ var _tint := Color.WHITE
 
 func setup(c: City) -> void:
 	city = c
+	nature = NatureAtlas.for_map(c.map)
 	_meadows.seed = int(Defs.maps[c.map_id].seed)
 	_meadows.frequency = 0.052
 	_meadows.domain_warp_enabled = true
@@ -59,8 +61,11 @@ func set_season(tint: Vector3, blooming: bool) -> void:
 		n.visible = blooming
 
 
+var enabled := true                ## aus in der Grafikstufe Niedrig
+
+
 func set_zoom(z: float) -> void:
-	visible = z > HIDE_ZOOM
+	visible = enabled and z > HIDE_ZOOM
 
 
 func is_open(x: int, y: int) -> bool:
@@ -127,16 +132,14 @@ static func _pick(s: Array, salt: int) -> int:
 
 
 func _put(n: Node2D, spots: Array, key: Callable, size: float, vary: float) -> void:
-	# nach Bild sortiert, damit die Grafikkarte wenig umschalten muss
-	var by_key := {}
+	var quads := Quads.new()
 	for s: Array in spots:
-		by_key.get_or_add(key.call(s), []).append(s)
-	for k: String in by_key:
-		var tex := Sprites.texture(k)
-		if tex == null:
+		var k: String = key.call(s)
+		if not nature.has(k):
 			continue
-		var a := Sprites.anchor(k)
-		for s: Array in by_key[k]:
-			var sc := Sprites.scale_of(k) * (size + vary * (_pick(s, 4) % 100) * 0.01)
-			var light := 0.86 + 0.22 * (_pick(s, 5) % 100) * 0.01
-			n.draw_texture_rect(tex, Rect2(Defs.tile_to_screen(s[0]) - a * sc, tex.get_size() * sc), false, Color(light, light, light * 0.97))
+		var part := nature.region(k)
+		var sc := Sprites.scale_of(k) * (size + vary * (_pick(s, 4) % 100) * 0.01)
+		var light := 0.86 + 0.22 * (_pick(s, 5) % 100) * 0.01
+		var tone := Color(light, light, light * 0.97)
+		quads.add(Rect2(Defs.tile_to_screen(s[0]) - Sprites.anchor(k) * sc, part.size * sc), part, tone, tone)
+	quads.draw(n, nature.texture)

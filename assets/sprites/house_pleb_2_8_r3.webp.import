@@ -15,10 +15,10 @@ dest_files=["res://.godot/imported/house_pleb_2_8_r3.webp-d0b5585b90bbc870ec2f6e
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

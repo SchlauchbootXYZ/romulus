@@ -72,7 +72,9 @@ func _apply() -> void:
 	# ohne Tageslauf steht die Sonne am frühen Nachmittag still
 	var sun := 13.5 if day else hour
 	view.objects.casts.set_sun(sun, 1.0 - 0.85 * rain)
-	view.objects.set_surface(lerpf(1.0, 0.45, CastShadows.visibility(sun) * (1.0 - 0.85 * rain)), weather.wet * clear)
+	# ohne wandernde Schatten (Grafikstufe Niedrig) bleiben die mitgemalten kräftig
+	var cast := CastShadows.visibility(sun) if Settings.quality > Settings.Quality.LOW else 0.0
+	view.objects.set_surface(lerpf(1.0, 0.45, cast * (1.0 - 0.85 * rain)), weather.wet * clear)
 	view.objects.set_glow(0.0 if day else glow_at(hour))
 	view.sky.set_night(0.0 if day else darkness(hour))
 	var at := fposmod(float(view.city.tick) / Defs.TICKS_PER_MONTH, 12.0)

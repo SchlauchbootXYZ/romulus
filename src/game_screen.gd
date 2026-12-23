@@ -27,7 +27,7 @@ func setup(c: City) -> void:
 	c.month_passed.connect(func():
 		if Settings.autosave and c.month_index() % 12 == 0:
 			Game.take_snapshot()
-			Game.save_game("Autosave"))
+			Game.save_in_background("Autosave"))
 
 
 func _exit_tree() -> void:

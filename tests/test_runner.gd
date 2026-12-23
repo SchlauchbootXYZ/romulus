@@ -1,5 +1,6 @@
 extends Node
 ## Headless-Tests: godot --headless --path . res://tests/run_tests.tscn
+## Nur einzelne: … res://tests/run_tests.tscn -- --only=test_roles,test_weather
 
 var _failed := 0
 var _passed := 0
@@ -8,9 +9,10 @@ var _current := ""
 
 func _ready() -> void:
 	var t0 := Time.get_ticks_msec()
+	var only := Game.arg("only").split(",", false)
 	for m in get_method_list():
 		var n: String = m.name
-		if n.begins_with("test_") and n != "test_":
+		if n.begins_with("test_") and n != "test_" and (only.is_empty() or n in only):
 			_current = n
 			var before := _failed
 			var checks := _passed + _failed
@@ -464,6 +466,8 @@ func test_roles() -> void:
 	var view := CityView.new()
 	add_child(view)
 	view.setup(c)
+	view.camera.center_on_tile(Vector2(carter.tile))      # Figuren außerhalb des Bildes bekommen kein Sprite
+	view.camera.force_update_scroll()
 	view.objects._process(0.1)
 	var id: int = carter.id
 	var sp: Sprite2D = view.objects._walkers[id]
@@ -1162,6 +1166,68 @@ func test_ground_cover() -> void:
 	check(blooming > 100 and blooming < c.map.size * c.map.size / 2, "Blumen wachsen in Streifen (%d Felder)" % blooming)
 	check(wrong == 0, "keine Blumen auf Wasser und Wegen")
 	cover.free()
+
+
+func test_nature_atlas() -> void:
+	var c := City.create("campania")
+	var atlas := NatureAtlas.for_map(c.map)
+	var size := atlas.texture.get_size()
+	var bad := []
+	var taken := []
+	for key: String in Sprites.entries:
+		if not atlas.has(key):
+			continue
+		var r := atlas.region(key)
+		var mid := r.get_center().y / size.y
+		var band := 0
+		while band < 3 and mid > atlas.bands[band]:
+			band += 1
+		if band != NatureAtlas.kind_of(key) or not Rect2(Vector2.ZERO, size).encloses(r) or taken.any(func(q: Rect2) -> bool: return q.grow(8.0).intersects(r)):
+			bad.append(key)
+		taken.append(r)
+	check(taken.size() > 60 and bad.is_empty(), "Jedes Bild liegt frei in seinem Band (%s)" % [bad])
+	var missing := []
+	for i in c.map.size * c.map.size:
+		if c.map.trees[i] > 0 and not atlas.has("tree_%s_%d" % [c.map.tree_style, c.map.trees[i]]):
+			missing.append(i)
+	check(missing.is_empty(), "Alle Bäume der Karte sind dabei")
+
+
+func test_quality() -> void:
+	var before := Settings.quality
+	var c := City.create("tiber")
+	DemoBuilder.build(c, 2, false)
+	var view := CityView.new()
+	add_child(view)
+	view.setup(c)
+	for q: Settings.Quality in [Settings.Quality.LOW, Settings.Quality.HIGH, Settings.Quality.MEDIUM]:
+		Settings.quality = q
+		view.apply_quality()
+		view.terrain._process(0.0)
+		view.objects.casts.set_sun(12.0, 1.0)
+		check(view.objects.casts.visible == (q > Settings.Quality.LOW), "Wandernde Schatten nur ab Mittel")
+		check((view.terrain._canvas == null) == (q == Settings.Quality.HIGH), "Nur bei Hoch entsteht der Boden in voller Auflösung")
+		check(view.terrain.material_ref.shader.code.contains("#define THRIFT %d\n" % (Settings.Quality.HIGH - q)), "Der Boden kennt die Stufe")
+	check(Passersby.target(1000, 0.0) < 1000 / Passersby.PER_CITIZENS, "Unter Hoch sind weniger Passanten unterwegs")
+	view.free()
+	Settings.quality = before
+	var img := Image.create(64, 32, false, Image.FORMAT_RGBA8)
+	check(Sprites.halved(img).get_size() == Vector2(64, 32), "Halbierte Bilder behalten nach außen ihre Größe")
+
+
+func test_background_save() -> void:
+	var c := City.create("tiber")
+	run_months(c, 1)
+	var was := Game.city
+	Game.city = c
+	Game.save_in_background("test_faden")
+	var expected := JSON.stringify(c.to_dict())
+	c.treasury += 5000                 # was danach geschieht, gehört nicht mehr in den Spielstand
+	Game.finish_writing()
+	var f := FileAccess.open_compressed(Game._path("test_faden"), FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	check(f != null and f.get_as_text() == expected, "Der Spielstand entspricht dem Augenblick des Speicherns")
+	Game.delete_save("test_faden")
+	Game.city = was
 
 
 func test_start_screen() -> void:

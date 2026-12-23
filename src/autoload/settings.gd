@@ -15,6 +15,9 @@ var autosave := true
 var show_grid := false
 var day_night := true
 var weather := true
+enum Quality { LOW, MEDIUM, HIGH }
+var quality := Quality.HIGH
+var show_fps := false
 
 
 func _ready() -> void:
@@ -74,6 +77,8 @@ func load_settings() -> void:
 	show_grid = cfg.get_value("game", "show_grid", show_grid)
 	day_night = cfg.get_value("game", "day_night", day_night)
 	weather = cfg.get_value("game", "weather", weather)
+	quality = clampi(int(cfg.get_value("display", "quality", quality)), Quality.LOW, Quality.HIGH) as Quality
+	show_fps = cfg.get_value("display", "show_fps", show_fps)
 
 
 func save_settings() -> void:
@@ -88,6 +93,8 @@ func save_settings() -> void:
 	cfg.set_value("game", "show_grid", show_grid)
 	cfg.set_value("game", "day_night", day_night)
 	cfg.set_value("game", "weather", weather)
+	cfg.set_value("display", "quality", int(quality))
+	cfg.set_value("display", "show_fps", show_fps)
 	cfg.save(PATH)
 
 
@@ -97,6 +104,22 @@ func apply() -> void:
 		if DisplayServer.window_get_mode() != mode and (fullscreen or DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN):
 			DisplayServer.window_set_mode(mode)
 	changed.emit()
+
+
+## Shader in der Fassung der Grafikstufe: Die Stufe kommt als THRIFT (0 = Hoch, 2 = Niedrig) in den Quelltext.
+func shader(path: String) -> Shader:
+	var full: Shader = load(path)
+	if quality == Quality.HIGH:
+		return full
+	var id := "%s|%d" % [path, quality]
+	if not _shaders.has(id):
+		var s := Shader.new()
+		s.code = full.code.replace("shader_type canvas_item;", "shader_type canvas_item;\n#define THRIFT %d" % (Quality.HIGH - quality))
+		_shaders[id] = s
+	return _shaders[id]
+
+
+var _shaders := {}
 
 
 ## Effektiver Skalierungsfaktor der Oberfläche (Benutzerwahl × Bildschirm-DPI)

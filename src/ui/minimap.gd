@@ -11,26 +11,29 @@ const COLORS := [
 var city: City
 var view: CityView
 var _tex: ImageTexture
-var _img: Image
+var _task := -1                    ## Weichzeichnen im Hintergrund
 var _timer := 0.0
+var _data := PackedByteArray()
+var _row := 0                      ## bis hierhin ist das nächste Bild gerechnet
+const ROWS := 5                    ## Zeilen je Bild: alles auf einmal ließe das Spiel alle anderthalb Sekunden stocken
 
 
 func setup(c: City, v: CityView) -> void:
 	city = c
 	view = v
-	_img = Image.create(c.map.size, c.map.size, false, Image.FORMAT_RGB8)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	_rebuild()
+	_data.resize(c.map.size * c.map.size * 3)
+	_scan(c.map.size)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	tooltip_text = "Übersichtskarte – klicken zum Springen"
 
 
-func _rebuild() -> void:
+## Rechnet die nächsten Zeilen; nach der letzten erscheint das neue Bild.
+func _scan(rows: int) -> void:
 	var m := city.map
 	var n := m.size
-	var data := PackedByteArray()
-	data.resize(n * n * 3)
-	for i in n * n:
+	var last := mini(_row + rows, n)
+	for i in range(_row * n, last * n):
 		var c: Color = COLORS[m.terrain[i]]
 		if m.trees[i] > 0:
 			c = Color(0.2, 0.33, 0.16)
@@ -50,17 +53,42 @@ func _rebuild() -> void:
 			var b: Building = city.buildings.get(id)
 			if b:
 				c = _building_color(b)
-		data[i * 3] = int(c.r * 255)
-		data[i * 3 + 1] = int(c.g * 255)
-		data[i * 3 + 2] = int(c.b * 255)
-	_img.set_data(n, n, false, Image.FORMAT_RGB8, data)
-	# weich hochgerechnet, damit Ufer und Waldränder rund statt treppig aussehen
-	_img.resize(n * 4, n * 4, Image.INTERPOLATE_CUBIC)
+		_data[i * 3] = int(c.r * 255)
+		_data[i * 3 + 1] = int(c.g * 255)
+		_data[i * 3 + 2] = int(c.b * 255)
+	_row = last % n
+	if _row > 0:
+		return
+	_timer = 1.0
 	if _tex == null:
-		_tex = ImageTexture.create_from_image(_img)
+		_show(_soften(_data, n))
 	else:
-		_tex.update(_img)
-	queue_redraw()
+		_finish()
+		_task = WorkerThreadPool.add_task(func(copy := _data.duplicate()) -> void: _show.call_deferred(_soften(copy, n)))
+
+
+## Weich hochgerechnet, damit Ufer und Waldränder rund statt treppig aussehen
+static func _soften(data: PackedByteArray, n: int) -> Image:
+	var img := Image.create_from_data(n, n, false, Image.FORMAT_RGB8, data)
+	img.resize(n * 4, n * 4, Image.INTERPOLATE_CUBIC)
+	return img
+
+
+func _show(img: Image) -> void:
+	if _tex == null:
+		_tex = ImageTexture.create_from_image(img)
+	else:
+		_tex.update(img)
+
+
+func _finish() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+
+
+func _exit_tree() -> void:
+	_finish()
 
 
 func _building_color(b: Building) -> Color:
@@ -85,10 +113,8 @@ func _building_color(b: Building) -> Color:
 func _process(delta: float) -> void:
 	_timer -= delta
 	if _timer <= 0.0:
-		_timer = 1.5
-		_rebuild()
-	else:
-		queue_redraw()
+		_scan(ROWS)
+	queue_redraw()
 
 
 ## Feldkoordinaten -> Kartenpunkt, mit der Blickrichtung der Stadtansicht

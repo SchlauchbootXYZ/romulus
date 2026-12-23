@@ -150,17 +150,18 @@ func shown_turn(view := 0) -> int:
 	return ((SIDES.find(side) if side != "" else rot) + view) % 4
 
 
-## Sprite-Schlüssel für die Darstellung; view = Vierteldrehungen der Stadtansicht
-func sprite_key(view := 0) -> String:
+## Sprite-Schlüssel für die Darstellung; view = Vierteldrehungen der Stadtansicht, ahead = 1: die nächste Ausbau- oder Reifestufe
+func sprite_key(view := 0, ahead := 0) -> String:
 	if kind == "ruin":
 		return "ruin_%d" % (1 + (x + y) % 2)
 	if is_house():
 		var ht := "pleb" if house_type() == "pleb" else "villa"
-		if level == 0:
+		var stage := level + ahead
+		if stage == 0:
 			return "house_%s_0_0" % ht
-		return "house_%s_%d_%d%s" % [ht, level, variant % Defs.house_skins(ht, level), turn_suffix(shown_turn(view))]
+		return "house_%s_%d_%d%s" % [ht, stage, variant % maxi(Defs.house_skins(ht, stage), 1), turn_suffix(shown_turn(view))]
 	if kind == "farm" and type.begins_with("farm_"):
-		return "%s_%d%s" % [type, farm_stage(), turn_suffix(shown_turn(view))]
+		return "%s_%d%s" % [type, farm_stage() + ahead, turn_suffix(shown_turn(view))]
 	if type in Defs.VARIED_SPRITES:
 		return "%s_%d" % [type, variant % 2]
 	if side != "":

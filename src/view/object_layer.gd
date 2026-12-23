@@ -18,7 +18,7 @@ var dim_others := false
 var reached: Dictionary = {}        ## id -> true: vom ausgewählten Gebäude versorgt
 
 var _buildings: Dictionary = {}    ## id -> Array[Sprite2D]
-var _statics: Dictionary = {}      ## Feldindex -> Sprite2D
+var _statics: Dictionary = {}      ## Feldindex -> Scenery
 var _aqueducts: Dictionary = {}    ## Feldindex -> [Bogen, Schatten]
 var decor: DecorView
 var shadows: Node2D                ## liegt unter allen Objekten
@@ -34,10 +34,10 @@ var _smoke_tex_light: Texture2D
 
 const BRIDGE_LIFT := 0.22 * 39.2     ## Scheitelhöhe der Brücken in Pixeln (BRIDGE_TOP in waterworks.py)
 
-var _crags: Array = []             ## Sprite2D-Streifen der Bergstöcke
+var _crags: Array = []             ## Scenery-Streifen der Bergstöcke
 var _crag_tiles: Dictionary = {}   ## Feldindex -> true, wenn ein Bergstock darauf steht
-var _wind: ShaderMaterial          ## Bäume und Schilf im Wind, immergrün
-var _wind_leaf: ShaderMaterial     ## dasselbe mit Laub, das sich im Herbst färbt
+var nature: NatureAtlas            ## Bäume, Felsen und Kleinkram auf einem Bild
+var _nature: ShaderMaterial        ## ihr gemeinsamer Werkstoff, siehe nature.gdshader
 var _paints: Dictionary = {}        ## umgefärbte Abkömmlinge von _solid
 var _solid: ShaderMaterial         ## Gebäude und Kleinkram, siehe solid.gdshader
 var _glow: ShaderMaterial
@@ -64,9 +64,12 @@ func setup(c: City) -> void:
 	_fire_tex = _make_soft_dot(Color(1.0, 0.75, 0.3))
 	_smoke_tex = _make_soft_dot(Color(0.35, 0.33, 0.32))
 	_smoke_tex_light = _make_soft_dot(Color.WHITE)
-	_wind = ShaderMaterial.new()
-	_wind.shader = load("res://src/view/wind.gdshader")
-	_wind_leaf = _wind.duplicate()
+	nature = NatureAtlas.for_map(city.map)
+	_nature = ShaderMaterial.new()
+	_nature.shader = load("res://src/view/nature.gdshader")
+	_nature.set_shader_parameter("bands", Vector3(nature.bands[0], nature.bands[1], nature.bands[2]))
+	if casts:
+		casts.nature = nature.texture
 	_solid = ShaderMaterial.new()
 	_solid.shader = load("res://src/view/solid.gdshader")
 	_glow = ShaderMaterial.new()
@@ -252,6 +255,12 @@ func _add_building(b: Building) -> void:
 		s.material = paint_material(key, b.roof, b.plaster)
 		add_child(s)
 	_buildings[b.id] = sprites
+	if b.is_house() or b.kind == "farm":
+		var next := b.sprite_key(Defs.view_turn, 1)
+		Sprites.prefetch(next)
+		Sprites.prefetch(next + "_n")
+		if b.roof != 0 or b.plaster != 0:
+			Sprites.prefetch(next + "_m")
 	_add_layers(b, key, tint)
 	_add_lights(b, key)
 	if b.burning > 0:
@@ -743,30 +752,30 @@ func _refresh_static(x: int, y: int) -> void:
 				_:
 					key = _wayside_key(x, y) if m.is_flat(x, y) else _hillside_key(x, y)
 	_refresh_bridge(x, y)
-	var old: Sprite2D = _statics.get(i)
+	var old: Scenery = _statics.get(i)
 	if key == "":
 		if old:
 			old.queue_free()
 			_statics.erase(i)
 		return
-	var tex := Sprites.texture(key)
-	if tex == null:
+	if not nature.has(key):
 		return
-	if old and old.texture == tex:
+	if old and old.part == nature.region(key):
 		return
 	if old:
 		old.queue_free()
 	var a := Sprites.anchor(key)
 	var sc := Sprites.scale_of(key)
 	var top := Defs.site(Vector2(x, y), 1.0)
-	var sp := Sprite2D.new()
-	sp.texture = tex
-	sp.centered = false
+	var sp := Scenery.new()
+	sp.atlas = nature.texture
+	sp.part = nature.region(key)
+	sp.material = _nature
+	sp.tone.a = nature.sway_alpha(key)
 	sp.scale = Vector2(sc, sc)
 	if key == "prop_lantern_0":
 		sp.position = Defs.tile_to_screen(Vector2(x, y) + _lantern_spot(x, y))
 		sp.offset = -a
-		sp.material = _solid
 		_add_lamp(sp, sc)
 		add_child(sp)
 		_statics[i] = sp
@@ -774,9 +783,6 @@ func _refresh_static(x: int, y: int) -> void:
 	if key.begins_with("prop_"):
 		sp.position = Defs.tile_to_screen(Vector2(x, y) + _wayside_spot(x, y))
 		sp.offset = -a
-		sp.material = _solid
-		if key.begins_with("prop_reed") or key.begins_with("prop_tall"):
-			sp.material = _wind
 		add_child(sp)
 		_statics[i] = sp
 		return
@@ -793,10 +799,9 @@ func _refresh_static(x: int, y: int) -> void:
 		sp.scale *= size
 		var light := 0.86 + 0.20 * _rand(x, y, 4)
 		var warm := (_rand(x / 5, y / 5, 5) - 0.4) * 0.16 + (_rand(x, y, 6) - 0.5) * 0.10
-		sp.modulate = Color(light * (1.0 + warm), light, light * (1.0 - warm * 0.8))
-		sp.material = _wind_leaf if LEAFY.get(city.map.tree_style, []).has(int(key.get_slice("_", 2))) else _wind
+		sp.tone = Color(light * (1.0 + warm), light, light * (1.0 - warm * 0.8), sp.tone.a)
 	elif key.begins_with("rock_ore"):
-		sp.modulate = ORE_TONE
+		sp.tone = ORE_TONE
 	elif key.begins_with("rock_") and not city.map.is_rock(x, y):
 		# lose Brocken am Hang, mal faustgroß, mal mannshoch
 		var size := 0.45 + 0.65 * _rand(x, y, 62)
@@ -805,34 +810,29 @@ func _refresh_static(x: int, y: int) -> void:
 		sp.scale *= size
 	sp.offset = (origin - sp.position + jitter) / sp.scale.x
 	if tree:
-		sp.set_meta("foot", a + Vector2(0.0, STRIP * 0.5 / sc))
+		sp.foot = a + Vector2(0.0, STRIP * 0.5 / sc)
 	add_child(sp)
 	_statics[i] = sp
 
 
-## Laubbäume je Waldart (Nummern der Bilder); alle anderen sind immergrün
-const LEAFY := {"mixed": [1, 2, 5, 7, 8, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 24], "pine": [14, 15, 17, 21, 23, 24], "palm": [22]}
-
-
 func set_season(leaf_color: Vector3, amount: float) -> void:
-	_wind_leaf.set_shader_parameter("leaf_color", leaf_color)
-	_wind_leaf.set_shader_parameter("leaf_mix", amount)
+	_nature.set_shader_parameter("leaf_color", leaf_color)
+	_nature.set_shader_parameter("leaf_mix", amount)
 
 
 ## painted: Stärke der mitgemalten Schatten neben den wandernden; wet: nasse Dächer und Blätter
 func set_surface(painted: float, wet: float) -> void:
-	for m: ShaderMaterial in [_solid, _wind, _wind_leaf] + _paints.values():
+	for m: ShaderMaterial in [_solid, _nature] + _paints.values():
 		m.set_shader_parameter("painted", painted)
 		m.set_shader_parameter("wet", wet)
 
 
-## Für die wandernden Schatten: [Bild, Fußpunkt, Fußpunkt im Bild, Maßstab] eines Baums oder []
+## Für die wandernden Schatten: [Ausschnitt auf dem Bild der Landschaft, Fußpunkt, Fußpunkt im Ausschnitt, Maßstab] eines Baums oder []
 func tree_at(x: int, y: int) -> Array:
-	var sp: Sprite2D = _statics.get(city.map.idx(x, y))
-	if sp == null or not sp.has_meta("foot"):
+	var sp: Scenery = _statics.get(city.map.idx(x, y))
+	if sp == null or sp.foot == Vector2.INF:
 		return []
-	var foot: Vector2 = sp.get_meta("foot")
-	return [sp.texture, sp.position + (sp.offset + foot) * sp.scale.x, foot, sp.scale.x]
+	return [sp.part, sp.position + (sp.offset + sp.foot) * sp.scale.x, sp.foot, sp.scale.x]
 
 
 ## Helligkeit der Fenster und Laternen, 0 am Tag
@@ -861,43 +861,56 @@ func _add_lights(b: Building, key: String) -> void:
 		sp.visible = _glow_now > 0.0
 		add_child(sp)
 	# Schein auf Straße und Wiese ringsum: das Nachtbild selbst endet mit dem Grundstück
-	var spill := _spill(key)
-	if spill:
-		var g := Sprite2D.new()
-		g.texture = spill
-		g.centered = false
-		g.material = _glow
-		g.scale = Vector2.ONE * Sprites.scale_of(key) * SPILL_STEP
-		g.position = Defs.site(Vector2(b.x, b.y), b.size) - (Sprites.anchor(key) + Vector2.ONE * SPILL_PAD) * Sprites.scale_of(key) + Vector2(0.0, 5.0)
-		g.modulate.a = strips[0].modulate.a if not strips.is_empty() else 0.5
-		g.visible = _glow_now > 0.0
-		shadows.add_child(g)
-		strips.append(g)
+	var g := Sprite2D.new()
+	_spill(key, g)
+	g.centered = false
+	g.material = _glow
+	g.scale = Vector2.ONE * Sprites.scale_of(key) * SPILL_STEP
+	g.position = Defs.site(Vector2(b.x, b.y), b.size) - (Sprites.anchor(key) + Vector2.ONE * SPILL_PAD) * Sprites.scale_of(key) + Vector2(0.0, 5.0)
+	g.modulate.a = strips[0].modulate.a if not strips.is_empty() else 0.5
+	g.visible = _glow_now > 0.0
+	shadows.add_child(g)
+	strips.append(g)
 	_lights[b.id] = strips
 
 
 const SPILL_PAD := 96         ## Bildpunkte, die der Schein über das Nachtbild hinausreicht
 const SPILL_STEP := 4         ## Verkleinerung des weichgezeichneten Bildes
-static var _spills := {}
+static var _spills := {}      ## Bildname -> Texture2D oder, solange noch gerechnet wird, Array der wartenden Sprite2D
 
 
-## Weichgezeichnetes Nachtbild eines Gebäudes für den Boden ringsum
-static func _spill(key: String) -> Texture2D:
-	if not _spills.has(key):
-		var src := Sprites.texture(key).get_image()
-		if src.is_compressed():
-			src.decompress()
-		src.convert(Image.FORMAT_RGB8)
-		var full := src.get_size() + Vector2i.ONE * SPILL_PAD * 2
-		var img := Image.create(full.x, full.y, false, Image.FORMAT_RGB8)
-		img.blit_rect(src, Rect2i(Vector2i.ZERO, src.get_size()), Vector2i.ONE * SPILL_PAD)
-		# in Stufen verkleinern (mittelt) und weich wieder vergrößern
-		for step: int in [2, 4, 8, 16, 32]:
-			img.resize(maxi(full.x / step, 2), maxi(full.y / step, 2), Image.INTERPOLATE_BILINEAR)
-		for step: int in [16, 8, SPILL_STEP]:
-			img.resize(maxi(full.x / step, 2), maxi(full.y / step, 2), Image.INTERPOLATE_CUBIC)
-		_spills[key] = ImageTexture.create_from_image(img)
-	return _spills[key]
+## Gibt dem Sprite das weichgezeichnete Nachtbild eines Gebäudes für den Boden ringsum. Gerechnet wird im Hintergrund.
+static func _spill(key: String, sp: Sprite2D) -> void:
+	var known: Variant = _spills.get(key)
+	if known is Texture2D:
+		sp.texture = known
+	elif known is Array:
+		known.append(weakref(sp))
+	else:
+		_spills[key] = [weakref(sp)]
+		var src := Sprites.image(key)
+		WorkerThreadPool.add_task(func() -> void: _spill_done.call_deferred(key, _soften(src)))
+
+
+static func _spill_done(key: String, img: Image) -> void:
+	var tex := ImageTexture.create_from_image(img)
+	for w: WeakRef in _spills[key]:
+		if w.get_ref():
+			w.get_ref().texture = tex
+	_spills[key] = tex
+
+
+static func _soften(src: Image) -> Image:
+	src.convert(Image.FORMAT_RGB8)
+	var full := src.get_size() + Vector2i.ONE * SPILL_PAD * 2
+	var img := Image.create(full.x, full.y, false, Image.FORMAT_RGB8)
+	img.blit_rect(src, Rect2i(Vector2i.ZERO, src.get_size()), Vector2i.ONE * SPILL_PAD)
+	# in Stufen verkleinern (mittelt) und weich wieder vergrößern
+	for step: int in [2, 4, 8, 16, 32]:
+		img.resize(maxi(full.x / step, 2), maxi(full.y / step, 2), Image.INTERPOLATE_BILINEAR)
+	for step: int in [16, 8, SPILL_STEP]:
+		img.resize(maxi(full.x / step, 2), maxi(full.y / step, 2), Image.INTERPOLATE_CUBIC)
+	return img
 
 
 ## Laternen stehen an Straßenecken zwischen den Häusern, nicht draußen an der Via.
@@ -922,12 +935,12 @@ func _lantern_spot(x: int, y: int) -> Vector2:
 
 
 ## Lichtschein am Boden und an der Lampe selbst; beide leuchten nur nachts
-func _add_lamp(post: Sprite2D, sc: float) -> void:
+func _add_lamp(post: Node2D, sc: float) -> void:
 	add_lamp_glow(post, Vector2(3.0, -15.0), 1.0)
 
 
 ## Lichtschein um ein brennendes Licht; at = Flamme im Verhältnis zum Fußpunkt
-func add_lamp_glow(post: Sprite2D, at: Vector2, strength: float) -> void:
+func add_lamp_glow(post: Node2D, at: Vector2, strength: float) -> void:
 	var sc := post.scale.x
 	if _lamp_tex == null:
 		_lamp_tex = _make_soft_dot(Color.WHITE)
@@ -977,15 +990,23 @@ func _place_crags() -> void:
 			for i in s:
 				_crag_tiles[city.map.idx(at.x + i, at.y + j)] = true
 		var key: String = c[2]
-		var tex := Sprites.texture(key)
+		var tex := nature.part(key)
 		if tex == null:
 			continue
 		# zur Mitte des Gebirges hin höher, um die Mitte der Grundfläche vergrößert
 		var sc := Sprites.scale_of(key)
 		var grown := sc * (0.86 + 0.24 * _rand(at.x, at.y, 33) + 0.035 * mini(_mountain_depth(at + Vector2i(s / 2, s / 2)), 8))
 		var foot := Vector2(0.0, s * STRIP * 0.5)
-		for sp: Sprite2D in make_strips(tex, Sprites.anchor(key) + foot / sc - foot / grown, grown, at, s):
-			sp.modulate = ORE_TONE if key.begins_with("crag_ore") else Color.WHITE
+		for strip: Sprite2D in make_strips(tex, Sprites.anchor(key) + foot / sc - foot / grown, grown, at, s):
+			var sp := Scenery.new()
+			sp.atlas = nature.texture
+			sp.part = Rect2(nature.region(key).position + strip.region_rect.position, strip.region_rect.size)
+			sp.offset = strip.offset
+			sp.scale = strip.scale
+			sp.position = strip.position
+			strip.free()
+			sp.tone = ORE_TONE if key.begins_with("crag_ore") else Color.WHITE
+			sp.material = _nature
 			add_child(sp)
 			_crags.append(sp)
 
@@ -1284,6 +1305,11 @@ func _process(delta: float) -> void:
 			_walkers.erase(id)
 	for w: Walker in city.walkers.values():
 		var sp: Sprite2D = _walkers.get(w.id)
+		# außerhalb des Bildes genügt es, die Figur wegzulassen
+		if not _seen.has_point(Defs.tile_to_screen(Vector2(w.tile))):
+			if sp:
+				sp.visible = false
+			continue
 		var key := _walker_key(w)
 		if sp == null:
 			sp = _sheet_sprite(key)
@@ -1296,6 +1322,7 @@ func _process(delta: float) -> void:
 			sp.scale = Vector2.ONE * _figure_scale(key)
 			sp.offset = -Sprites.anchor(key)
 			sp.set_meta("key", key)
+		sp.visible = true
 		_place_walker(sp, w, key)
 	# Brennende Gebäude nachziehen
 	for b: Building in city.buildings.values():

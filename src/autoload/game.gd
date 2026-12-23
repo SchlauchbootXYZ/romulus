@@ -13,6 +13,7 @@ var args := {}
 var main: Node = null          ## Wurzelknoten (src/main.gd)
 var snapshot: Image = null     ## Bild der Stadt für den nächsten Spielstand (siehe take_snapshot)
 var _saved_tick := 0
+var _writing := -1             ## laufende Speicheraufgabe im Hintergrund
 
 
 func _ready() -> void:
@@ -20,6 +21,8 @@ func _ready() -> void:
 		if a.begins_with("--"):
 			var kv := a.substr(2).split("=", true, 1)
 			args[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	if args.has("quality"):      # nur für diesen Lauf: low, medium oder high
+		Settings.quality = maxi(["low", "medium", "high"].find(arg("quality")), 0) as Settings.Quality
 
 
 func arg(key: String, default: String = "") -> String:
@@ -66,21 +69,56 @@ func _path(name: String) -> String:
 func save_game(name: String) -> bool:
 	if city == null:
 		return false
-	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
-	var f := FileAccess.open_compressed(_path(name), FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
-	if f == null:
+	finish_writing()
+	if not _write(_path(name), city.to_dict(), _meta(name), snapshot):
 		return false
-	f.store_string(JSON.stringify(city.to_dict()))
-	f.close()
 	_saved_tick = city.tick
-	if snapshot:
-		snapshot.save_jpg(_path(name) + ".jpg", 0.85)
-	var meta := {
+	return true
+
+
+## Speichert, ohne das laufende Spiel anzuhalten: Hier entsteht nur eine Abschrift, den Rest erledigt ein Hintergrundfaden.
+func save_in_background(name: String) -> void:
+	if city == null:
+		return
+	finish_writing()
+	var copy := var_to_bytes(city.to_dict())
+	_writing = WorkerThreadPool.add_task(_write_copy.bind(_path(name), copy, _meta(name), snapshot))
+	_saved_tick = city.tick
+
+
+## Wartet auf eine laufende Hintergrundspeicherung, bevor jemand die Spielstände anfasst.
+func finish_writing() -> void:
+	if _writing >= 0:
+		WorkerThreadPool.wait_for_task_completion(_writing)
+		_writing = -1
+
+
+func _exit_tree() -> void:
+	finish_writing()
+
+
+func _meta(name: String) -> Dictionary:
+	return {
 		"name": name, "map": city.name, "map_id": city.map_id, "date": city.date_text(),
 		"population": city.population, "saved": Time.get_datetime_string_from_system(false, true),
 		"unix": Time.get_unix_time_from_system(),
 	}
-	var mf := FileAccess.open(_path(name) + ".meta", FileAccess.WRITE)
+
+
+static func _write_copy(path: String, copy: PackedByteArray, meta: Dictionary, picture: Image) -> void:
+	_write(path, bytes_to_var(copy), meta, picture)
+
+
+static func _write(path: String, data: Dictionary, meta: Dictionary, picture: Image) -> bool:
+	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
+	var f := FileAccess.open_compressed(path, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+	if f == null:
+		return false
+	f.store_string(JSON.stringify(data))
+	f.close()
+	if picture:
+		picture.save_jpg(path + ".jpg", 0.85)
+	var mf := FileAccess.open(path + ".meta", FileAccess.WRITE)
 	if mf:
 		mf.store_string(JSON.stringify(meta))
 	return true
@@ -112,6 +150,7 @@ func save_picture(save: Dictionary) -> Texture2D:
 
 
 func list_saves() -> Array:
+	finish_writing()
 	var out := []
 	var d := DirAccess.open(SAVE_DIR)
 	if d == null:
@@ -128,12 +167,14 @@ func list_saves() -> Array:
 
 
 func delete_save(file: String) -> void:
+	finish_writing()
 	DirAccess.remove_absolute("%s/%s.sav" % [SAVE_DIR, file])
 	DirAccess.remove_absolute("%s/%s.sav.meta" % [SAVE_DIR, file])
 	DirAccess.remove_absolute("%s/%s.sav.jpg" % [SAVE_DIR, file])
 
 
 func load_game(file: String) -> bool:
+	finish_writing()
 	var path := "%s/%s.sav" % [SAVE_DIR, file]
 	var f := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	if f == null:

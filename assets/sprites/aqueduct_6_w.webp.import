@@ -15,10 +15,10 @@ dest_files=["res://.godot/imported/aqueduct_6_w.webp-1f4913f22ab35b9467e3cbb280b
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

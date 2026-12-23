@@ -8,6 +8,7 @@ const MANIFEST := "res://assets/sprites/manifest.json"
 var entries: Dictionary = {}
 var _cache: Dictionary = {}
 var _thumbs: Dictionary = {}
+var _coming: Dictionary = {}          ## Pfade, die im Hintergrund laden
 
 
 func _ready() -> void:
@@ -29,9 +30,51 @@ func texture(key: String) -> Texture2D:
 	var e: Dictionary = entries.get(key, {})
 	if e.is_empty():
 		return null
-	var tex: Texture2D = load("res://assets/sprites/" + e.file)
+	var path: String = "res://assets/sprites/" + e.file
+	var tex: Texture2D
+	if _coming.erase(path):
+		tex = ResourceLoader.load_threaded_get(path)
+	else:
+		tex = load(path)
+	if Settings.quality == Settings.Quality.LOW:
+		tex = halved(tex.get_image())
 	_cache[key] = tex
 	return tex
+
+
+## Bild in halber Kantenlänge, das nach außen seine alte Größe behält: ein Viertel des Grafikspeichers. Die Bilder
+## liegen drei- bis vierfach vor, sichtbar wird der Unterschied erst beim nahen Heranzoomen.
+static func halved(img: Image) -> Texture2D:
+	var size := img.get_size()
+	if img.is_compressed():
+		img.decompress()
+	if size.x < 8 or size.y < 8:
+		return ImageTexture.create_from_image(img)
+	img.clear_mipmaps()
+	img.resize(size.x / 2, size.y / 2, Image.INTERPOLATE_BILINEAR)
+	img.generate_mipmaps()
+	var tex := ImageTexture.create_from_image(img)
+	tex.set_size_override(size)
+	return tex
+
+
+## Lädt ein Bild, das bald gebraucht wird, im Hintergrund, damit das Spiel beim ersten Zeigen nicht stockt.
+func prefetch(key: String) -> void:
+	if _cache.has(key) or not entries.has(key):
+		return
+	var path: String = "res://assets/sprites/" + entries[key].file
+	if not _coming.has(path) and ResourceLoader.load_threaded_request(path) == OK:
+		_coming[path] = true
+
+
+## Bilddaten in RGBA, ohne das Bild im Grafikspeicher zu behalten
+func image(key: String) -> Image:
+	var img := (load("res://assets/sprites/" + entries[key].file) as Texture2D).get_image()
+	if img.is_compressed():
+		img.decompress()
+	img.clear_mipmaps()
+	img.convert(Image.FORMAT_RGBA8)
+	return img
 
 
 ## Bildpixel -> Spielpixel bei Zoom 1
@@ -55,11 +98,7 @@ func thumbnail(key: String) -> Texture2D:
 	var tex := texture(key)
 	if tex == null:
 		return null
-	var img := tex.get_image()
-	if img == null:
-		return tex
-	if img.is_compressed():
-		img.decompress()
+	var img := image(key)
 	var e: Dictionary = entries[key]
 	var region := Rect2i(Vector2i.ZERO, img.get_size())
 	if e.has("frame"):

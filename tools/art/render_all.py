@@ -34,6 +34,8 @@ def main():
             mod = __import__(modname)
             mod.render_all(OUT, manifest, only)
     manifest.save()
+    import heights
+    heights.main()
     print("Fertig in %.1f s, %d Einträge" % (time.time() - start, len(manifest.data)))
 
 

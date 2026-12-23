@@ -12,6 +12,7 @@ var _mist: Polygon2D
 var _hearths: Node2D
 var _puff: GradientTexture2D
 var _clouds: ShaderMaterial
+var _cloud_quad: Polygon2D
 var _birds: Node2D
 var _flocks: Array = []
 var _time := 0.0
@@ -41,6 +42,7 @@ func setup(c: City) -> void:
 	quad.polygon = PackedVector2Array([Vector2(0, -over.y), Vector2(_extent.x + over.x, _extent.y * 0.5), Vector2(0, _extent.y + over.y), Vector2(-_extent.x - over.x, _extent.y * 0.5)])
 	quad.material = mat
 	add_child(quad)
+	_cloud_quad = quad
 	_mist = Polygon2D.new()
 	_mist.polygon = quad.polygon
 	_mist.material = ShaderMaterial.new()
@@ -81,6 +83,10 @@ func _flock(at: float) -> Dictionary:
 	return {"p": mid + dir * _extent.x * (at * 2.0 - 1.0), "v": dir * randf_range(48.0, 66.0), "from": mid, "birds": birds}
 
 
+func set_clouds(on: bool) -> void:
+	_cloud_quad.visible = on
+
+
 func set_damp(tex: Texture2D) -> void:
 	_mist.material.set_shader_parameter("damp", tex)
 
@@ -116,7 +122,7 @@ func _draw_hearths() -> void:
 	var seen := get_viewport().get_canvas_transform().affine_inverse() * get_viewport_rect()
 	seen = seen.grow(90.0)
 	for b: Building in city.buildings.values():
-		if b.kind != "house" or b.level < 1 or b.burning > 0 or hash(b.id) % 100 >= 34:
+		if b.kind != "house" or b.level < 1 or b.burning > 0 or hash(b.id) % 100 >= [0, 17, 34][Settings.quality]:
 			continue
 		var at := Defs.tile_to_screen(Vector2(b.x, b.y) + Vector2.ONE * b.size * 0.5) - Vector2(0.0, 20.0 * b.size + 4.0 * b.level)
 		if not seen.has_point(at):

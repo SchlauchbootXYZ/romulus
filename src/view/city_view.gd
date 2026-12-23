@@ -35,6 +35,7 @@ var selected: Building = null
 var overlay := ""
 var sky: SkyLayer
 var rain: ColorRect
+var _grade: ColorRect
 var day: DayCycle
 var reach := {"kind": "", "field": PackedByteArray()}   ## Einzugsgebiet des ausgewählten Gebäudes
 var reached: Array = []         ## Gebäude, die es versorgt
@@ -99,6 +100,7 @@ func setup(c: City) -> void:
 	grade.material = ShaderMaterial.new()
 	grade.material.shader = load("res://src/view/grade.gdshader")
 	grade_layer.add_child(grade)
+	_grade = grade
 	add_child(grade_layer)
 	day = DayCycle.new()
 	ghosts = Node2D.new()
@@ -122,6 +124,18 @@ func setup(c: City) -> void:
 	c.tiles_changed.connect(func(_r): _reach_stale = true)
 	c.building_added.connect(func(_b): _reach_stale = true)
 	c.building_removed.connect(func(_b): _reach_stale = true)
+	Settings.changed.connect(apply_quality)
+	apply_quality()
+
+
+## Grafikstufe, auch mitten im Spiel umschaltbar. Was wegfällt, steht in docs/DESIGN.md.
+func apply_quality() -> void:
+	var rich := Settings.quality > Settings.Quality.LOW
+	terrain.apply_quality()
+	objects.casts.apply_quality()
+	sky.set_clouds(rich)
+	_grade.visible = rich
+	objects.cover.enabled = rich
 
 
 static func _lot_kind(b: Building) -> int:
