@@ -456,11 +456,13 @@ static func _ramp(colors: Array) -> Gradient:
 
 
 static func _make_soft_dot(c: Color) -> Texture2D:
-	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
-	for y in 32:
-		for x in 32:
-			var d := Vector2(x - 15.5, y - 15.5).length() / 16.0
-			var a := clampf(1.0 - d, 0.0, 1.0)
+	const N := 128
+	var img := Image.create(N, N, false, Image.FORMAT_RGBA8)
+	for y in N:
+		for x in N:
+			# läuft am Rand mit waagerechter Tangente aus: keine sichtbare Kante, kein Raster
+			var d := Vector2(x - N * 0.5 + 0.5, y - N * 0.5 + 0.5).length() / (N * 0.5 - 1.0)
+			var a := 1.0 - smoothstep(0.0, 1.0, d)
 			img.set_pixel(x, y, Color(c.r, c.g, c.b, a * a))
 	return ImageTexture.create_from_image(img)
 
@@ -837,7 +839,44 @@ func _add_lights(b: Building, key: String) -> void:
 		sp.modulate.a = 0.02 + 0.96 * _rand(b.x, b.y, 40)
 		sp.visible = _glow_now > 0.0
 		add_child(sp)
+	# Schein auf Straße und Wiese ringsum: das Nachtbild selbst endet mit dem Grundstück
+	var spill := _spill(key)
+	if spill:
+		var g := Sprite2D.new()
+		g.texture = spill
+		g.centered = false
+		g.material = _glow
+		g.scale = Vector2.ONE * Sprites.scale_of(key) * SPILL_STEP
+		g.position = Defs.site(Vector2(b.x, b.y), b.size) - (Sprites.anchor(key) + Vector2.ONE * SPILL_PAD) * Sprites.scale_of(key) + Vector2(0.0, 5.0)
+		g.modulate.a = strips[0].modulate.a if not strips.is_empty() else 0.5
+		g.visible = _glow_now > 0.0
+		shadows.add_child(g)
+		strips.append(g)
 	_lights[b.id] = strips
+
+
+const SPILL_PAD := 96         ## Bildpunkte, die der Schein über das Nachtbild hinausreicht
+const SPILL_STEP := 4         ## Verkleinerung des weichgezeichneten Bildes
+static var _spills := {}
+
+
+## Weichgezeichnetes Nachtbild eines Gebäudes für den Boden ringsum
+static func _spill(key: String) -> Texture2D:
+	if not _spills.has(key):
+		var src := Sprites.texture(key).get_image()
+		if src.is_compressed():
+			src.decompress()
+		src.convert(Image.FORMAT_RGB8)
+		var full := src.get_size() + Vector2i.ONE * SPILL_PAD * 2
+		var img := Image.create(full.x, full.y, false, Image.FORMAT_RGB8)
+		img.blit_rect(src, Rect2i(Vector2i.ZERO, src.get_size()), Vector2i.ONE * SPILL_PAD)
+		# in Stufen verkleinern (mittelt) und weich wieder vergrößern
+		for step: int in [2, 4, 8, 16, 32]:
+			img.resize(maxi(full.x / step, 2), maxi(full.y / step, 2), Image.INTERPOLATE_BILINEAR)
+		for step: int in [16, 8, SPILL_STEP]:
+			img.resize(maxi(full.x / step, 2), maxi(full.y / step, 2), Image.INTERPOLATE_CUBIC)
+		_spills[key] = ImageTexture.create_from_image(img)
+	return _spills[key]
 
 
 ## Laternen stehen an Straßenecken zwischen den Häusern, nicht draußen an der Via.

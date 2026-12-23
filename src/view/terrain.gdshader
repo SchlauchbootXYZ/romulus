@@ -83,7 +83,22 @@ vec2 to_tile(vec2 w) {
 }
 
 float height_at(vec2 w) {
-	return textureLod(height_map, (clamp(to_tile(w), vec2(0.0), vec2(map_size)) + 0.5) / (map_size + 1.0), 0.0).r * 255.0 * rise;
+	vec2 t = to_tile(w);
+	vec2 c = clamp(t, vec2(0.0), vec2(map_size));
+	float out_d = length(t - c);
+	if (out_d < 0.01) {
+		return textureLod(height_map, (c + 0.5) / (map_size + 1.0), 0.0).r * 255.0 * rise;
+	}
+	// Jenseits der Karte wird das Randprofil mit dem Abstand immer weicher und läuft flach aus.
+	// Starr verlängert würfe es harte Licht- und Schattenkeile bis in den Dunst.
+	float sum = 0.0;
+	for (int j = -2; j <= 2; j++) {
+		for (int i = -2; i <= 2; i++) {
+			vec2 q = clamp(c + vec2(float(i), float(j)) * out_d * 0.45, vec2(0.0), vec2(map_size));
+			sum += textureLod(height_map, (q + 0.5) / (map_size + 1.0), 0.0).r;
+		}
+	}
+	return sum / 25.0 * 255.0 * rise * smoothstep(20.0, 0.0, out_d);
 }
 
 void vertex() {
@@ -260,6 +275,15 @@ void fragment() {
 	vec2 muv = p / map_size;
 	vec4 ma = texture(mask_a, muv);
 	vec4 mb = texture(mask_b, muv);
+	// Jenseits der Karte laufen Wald, Fels und Sand bald aus. Starr verlängert
+	// zögen sie ihren Schatten als dunkle Streifen mit harter Kante bis in den Dunst.
+	float beyond = length(p - clamp(p, vec2(0.0), vec2(map_size)));
+	if (beyond > 0.0) {
+		float ebb = smoothstep(4.5, 0.0, beyond + (nz.b - 0.5) * 3.0 * min(beyond, 1.0));
+		mb.g = min(mb.g + ma.b * (1.0 - ebb), 1.0);
+		ma.ba *= ebb;
+		mb.r *= ebb;
+	}
 	float n1 = nz_fine.r - 0.5;
 	float n2 = nz_fine.g - 0.5;
 	float n3 = nz.b - 0.5;
@@ -602,12 +626,14 @@ void fragment() {
 	}
 
 	// Licht von links: Hänge, die nach links abfallen, leuchten, die andere Seite liegt im Schatten
-	col *= clamp(1.0 + dot(incline / rise, vec2(0.19, -0.15)), 0.62, 1.22);
+	// weich begrenzt, damit an steilen Stellen keine Kante entsteht
+	float tilt = dot(incline / rise, vec2(0.19, -0.15));
+	col *= 1.0 + (tilt > 0.0 ? 0.24 : 0.40) * tanh(tilt / (tilt > 0.0 ? 0.24 : 0.40));
 
 	// Kartenrand
 	float edge_d = min(min(p.x, p.y), min(map_size - p.x, map_size - p.y));
 	// das Land läuft hinter der Grenze weiter und versinkt langsam im Dunst; ein feiner Strich zeigt die Grenze
-	col *= mix(0.62, 1.0, smoothstep(-1.2, 0.0, edge_d));
+	col *= mix(0.70, 1.0, smoothstep(-9.0, 0.0, edge_d));
 	col = mix(col, vec3(0.93, 0.80, 0.52), 0.18 * smoothstep(0.07, 0.03, abs(edge_d)));
 	col = mix(col, border_color.rgb, smoothstep(-1.0, -22.0, edge_d + 3.0 * n3));
 
