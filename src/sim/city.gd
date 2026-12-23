@@ -14,7 +14,7 @@ signal goal_reached(goal: Dictionary)
 
 const T := CityMap.Terrain
 const DEFAULT_WAGE := 6
-const RECORD_KEYS := ["taxes", "exports", "gifts", "wages", "construction", "upkeep", "imports", "festivals"]
+const RECORD_KEYS := ["taxes", "exports", "gifts", "wages", "construction", "upkeep", "tribute", "imports", "festivals"]
 
 var map_id: String = ""
 var name: String = ""                  ## vom Spieler gewählt, sonst der Name der Karte
@@ -1391,6 +1391,11 @@ func monthly_upkeep() -> int:
 	return roundi(worth * Defs.UPKEEP_RATE)
 
 
+## Anteil der Steuern, den Rom verlangt. Je höher der Rang der Stadt, desto mehr.
+func tribute_rate() -> float:
+	return float(Defs.ranks[rank].get("tribute", 0.0))
+
+
 func _end_of_month() -> void:
 	var m := month_index()
 	# Löhne
@@ -1404,6 +1409,7 @@ func _end_of_month() -> void:
 			taxes += b.pop * float(b.levels()[b.level].wealth) * tax_rate / 100.0 / 12.0
 	taxes *= 1.0 + perk("tax")
 	earn(int(round(taxes)), "taxes")
+	spend(int(round(taxes * tribute_rate())), "tribute")
 	_update_sentiment()
 	_update_gods()
 	for k in effects.keys():
@@ -1438,7 +1444,7 @@ func _update_sentiment() -> void:
 	if workforce > 0:
 		var unemployment := float(workforce - employed) / float(workforce) * 100.0
 		target -= minf(35.0, maxf(0.0, unemployment - 6.0) * 1.2)
-	target -= float(tax_rate - 8) * 3.0
+	target -= float(tax_rate - 8) * 3.0 + maxi(0, tax_rate - 10) * 2.0   # über 10 % wächst der Unmut schneller
 	target += float(wage - DEFAULT_WAGE) * 4.0
 	var fed := 0
 	var entertained := 0

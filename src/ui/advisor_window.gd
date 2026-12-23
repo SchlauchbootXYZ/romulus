@@ -252,13 +252,15 @@ func _page_finance(page: VBoxContainer) -> void:
 			if b.tax_timer > 0:
 				reg += b.pop
 	_text(page, "%d %% der Bevölkerung werden von Steuereintreibern erfasst." % (roundi(100.0 * reg / pop) if pop > 0 else 0), "Small")
+	if city.tribute_rate() > 0.0:
+		_text(page, "Als %s gibt die Stadt %d %% ihrer Steuern an Rom ab." % [Defs.ranks[city.rank].name, roundi(city.tribute_rate() * 100)], "Small")
 	page.add_child(HSeparator.new())
 	var g := _table(page, 3)
 	_cell(g, "", UITheme.ACCENT, true)
 	_cell(g, "Dieses Jahr", UITheme.ACCENT, true)
 	_cell(g, "Letztes Jahr", UITheme.ACCENT, true)
 	var rows := [["Einnahmen", ""], ["Steuern", "taxes"], ["Exporte", "exports"], ["Geschenke der Götter", "gifts"],
-			["Ausgaben", ""], ["Löhne", "wages"], ["Instandhaltung", "upkeep"], ["Bauten & Routen", "construction"], ["Importe", "imports"], ["Feste", "festivals"]]
+			["Ausgaben", ""], ["Löhne", "wages"], ["Instandhaltung", "upkeep"], ["Abgabe an Rom", "tribute"], ["Bauten & Routen", "construction"], ["Importe", "imports"], ["Feste", "festivals"]]
 	for r in rows:
 		if r[1] == "":
 			_cell(g, r[0], UITheme.ACCENT, true)
@@ -273,7 +275,7 @@ func _page_finance(page: VBoxContainer) -> void:
 	for k in ["taxes", "exports", "gifts"]:
 		net_this += int(city.records.this.get(k, 0))
 		net_last += int(city.records.last.get(k, 0))
-	for k in ["wages", "upkeep", "construction", "imports", "festivals"]:
+	for k in ["wages", "upkeep", "tribute", "construction", "imports", "festivals"]:
 		net_this -= int(city.records.this.get(k, 0))
 		net_last -= int(city.records.last.get(k, 0))
 	_cell(g, "Saldo", UITheme.ACCENT, true)

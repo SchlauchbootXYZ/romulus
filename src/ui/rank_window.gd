@@ -52,6 +52,8 @@ func open(rank: int) -> void:
 	_content.add_child(band)
 	var quote := _line(r.desc, "", 20)
 	quote.add_theme_font_override("font", UITheme.italic_font)
+	if hud.city.tribute_rate() > 0.0:
+		_line("Rom verlangt nun %d %% der Steuern als Abgabe." % roundi(hud.city.tribute_rate() * 100), "Small", 16)
 	var fresh := []
 	for type: String in Defs.buildings:
 		if int(Defs.buildings[type].get("rank", 0)) == rank:

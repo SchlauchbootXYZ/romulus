@@ -47,6 +47,7 @@ freies Spiel ohne Kampagne, für Linux, Windows und macOS.
   110 Gebäude und Anlagen, 16 Waren.
 - **Baustoffe**: Gebaut wird mit Holz, Stein, Ton und Marmor. Ein Vorrat reicht für den Anfang, danach liefern eigene
   Betriebe oder der Handel. Ein Abriss bringt die Hälfte zurück.
+- **Knappe Kasse**: Löhne und Instandhaltung wachsen mit der Stadt, und ab dem Municipium verlangt Rom einen Teil der Steuern.
 - **Sechs Gottheiten** (Jupiter, Ceres, Neptun, Venus, Merkur, Vulcanus) mit Gunst, Segen, Zorn
   und Festen.
 - **Risiken**: Brände mit Funkenflug und baufällige Gebäude, die einstürzen. Eine Ruine lässt sich anklicken und

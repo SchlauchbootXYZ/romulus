@@ -169,12 +169,12 @@
 		"desc": "Hier entstehen Frachtschiffe mit größerem Laderaum: Schiffe handeln 20 Einheiten mehr je Ware und Besuch. Muss am Ufer stehen."
 	},
 	"lighthouse": {
-		"name": "Leuchtturm", "category": "harbour", "kind": "public", "size": 3, "cost": 1200,
+		"name": "Leuchtturm", "category": "harbour", "kind": "public", "size": 3, "cost": 2000,
 		"materials": { "timber": 40, "stone": 200, "marble": 40 }, "workers": 6, "labor": "commerce", "requires": "shore", "perks": { "visits": 0.25, "mood": 1 }, "unique": true, "fire": 3, "damage": 4, "rank": 3, "desirability": [14, 6],
 		"desc": "Sein Feuer weist den Weg in den Hafen: Handelsschiffe kommen um ein Viertel häufiger. Muss am Ufer stehen."
 	},
 	"naval_harbour": {
-		"name": "Kriegshafen", "category": "harbour", "kind": "public", "size": 4, "cost": 1100,
+		"name": "Kriegshafen", "category": "harbour", "kind": "public", "size": 4, "cost": 2200,
 		"materials": { "timber": 120, "stone": 120, "clay": 40 }, "workers": 20, "labor": "admin", "requires": "shore", "perks": { "route": 0.25, "mood": 1 }, "unique": true, "fire": 4, "damage": 4, "rank": 4, "desirability": [3, 4],
 		"desc": "Schiffshäuser, Arsenal und Wachturm. Die Flotte hält Piraten fern: Seerouten kosten 25 % weniger, und das Volk fühlt sich sicher."
 	},
@@ -262,7 +262,7 @@
 	},
 	"amphitheater": {
 		"name": "Amphitheater", "category": "culture", "kind": "service", "service": "arena", "walker": "gladiator",
-		"size": 4, "cost": 400, "materials": { "timber": 40, "stone": 140, "marble": 20 }, "workers": 16, "labor": "services", "rank": 4,
+		"size": 4, "cost": 900, "materials": { "timber": 40, "stone": 140, "marble": 20 }, "workers": 16, "labor": "services", "rank": 4,
 		"desirability": [-2, 4], "fire": 4, "damage": 6,
 		"desc": "Gladiatorenkämpfe begeistern die Massen – und die Patrizier."
 	},
@@ -280,13 +280,13 @@
 	},
 	"stadium": {
 		"name": "Stadion", "category": "culture", "kind": "service", "service": "sport", "walker": "athlete",
-		"size": 4, "cost": 350, "materials": { "timber": 20, "stone": 90 }, "workers": 10, "labor": "services", "rank": 3,
+		"size": 4, "cost": 700, "materials": { "timber": 20, "stone": 90 }, "workers": 10, "labor": "services", "rank": 3,
 		"desirability": [6, 5], "fire": 2, "damage": 5,
 		"desc": "Wettläufe und Diskuswerfen vor vollen Rängen. Sport hebt die Stimmung."
 	},
 	"circus": {
 		"name": "Circus", "category": "culture", "kind": "service", "service": "races", "walker": "charioteer",
-		"size": 5, "cost": 900, "materials": { "timber": 60, "stone": 200, "marble": 30 }, "workers": 24, "labor": "services", "rank": 4,
+		"size": 5, "cost": 2000, "materials": { "timber": 60, "stone": 200, "marble": 30 }, "workers": 24, "labor": "services", "rank": 4,
 		"desirability": [-3, 5], "fire": 5, "damage": 6,
 		"desc": "Vier Parteien, sieben Runden, eine Ziellinie. Beim Wagenrennen vergisst die ganze Stadt ihre Sorgen."
 	},
@@ -379,47 +379,47 @@
 		"desc": "Ein prächtiges Reiterstandbild auf Marmorsockel."
 	},
 	"victory_column": {
-		"name": "Siegessäule", "category": "decoration", "kind": "decoration", "size": 2, "cost": 700,
+		"name": "Siegessäule", "category": "decoration", "kind": "decoration", "size": 2, "cost": 1500,
 		"materials": { "stone": 50, "marble": 50 }, "perks": { "mood": 1 }, "unique": true, "rank": 3, "desirability": [14, 5],
 		"desc": "Ein Reliefband erzählt in Spiralen vom Ruhm der Legionen, oben glänzt das vergoldete Standbild."
 	},
 	"triumphal_arch": {
-		"name": "Triumphbogen", "category": "decoration", "kind": "decoration", "size": 3, "cost": 1200,
+		"name": "Triumphbogen", "category": "decoration", "kind": "decoration", "size": 3, "cost": 4000,
 		"materials": { "stone": 80, "marble": 100 }, "rank": 5, "unique": true, "desirability": [20, 6], "perks": { "mood": 2 },
 		"desc": "Das Denkmal einer großen Stadt. Nur einmal erlaubt."
 	},
 	"colossus": {
-		"name": "Koloss", "category": "decoration", "kind": "decoration", "size": 3, "cost": 2400,
+		"name": "Koloss", "category": "decoration", "kind": "decoration", "size": 3, "cost": 6000,
 		"materials": { "stone": 220, "marble": 120 }, "perks": { "mood": 3 }, "unique": true, "rank": 5, "desirability": [26, 8],
 		"desc": "Ein Sonnengott aus Bronze, höher als jedes Haus. Man sieht ihn aus der ganzen Stadt."
 	},
 	"residence": {
-		"name": "Statthaltersitz", "category": "decoration", "kind": "public", "size": 4, "cost": 900,
+		"name": "Statthaltersitz", "category": "decoration", "kind": "public", "size": 4, "cost": 2000,
 		"materials": { "timber": 40, "stone": 90, "clay": 50, "marble": 40 }, "workers": 10, "labor": "admin", "perks": { "tax": 0.05, "mood": 1 }, "unique": true, "fire": 4, "damage": 4, "rank": 3, "desirability": [12, 5],
 		"desc": "Peristylvilla mit Wohnturm, Garten und Empfangshof. Der Statthalter hält seine Beamten zu Sorgfalt an: 5 % mehr Steuern."
 	},
 	"basilica": {
-		"name": "Basilika", "category": "decoration", "kind": "public", "size": 4, "cost": 1000,
+		"name": "Basilika", "category": "decoration", "kind": "public", "size": 4, "cost": 2000,
 		"materials": { "timber": 50, "stone": 140, "clay": 40, "marble": 60 }, "workers": 14, "labor": "admin", "perks": { "sell": 0.1, "mood": 1 }, "unique": true, "fire": 3, "damage": 4, "rank": 4, "desirability": [12, 5],
 		"desc": "Gerichtshalle und Börse in einem. Verbindliche Verträge bringen 10 % bessere Verkaufspreise im Handel."
 	},
 	"senate": {
-		"name": "Senat", "category": "decoration", "kind": "service", "size": 4, "cost": 600,
+		"name": "Senat", "category": "decoration", "kind": "service", "size": 4, "cost": 3000,
 		"service": "tax", "walker": "tax_collector", "unique": true, "materials": { "timber": 40, "stone": 120, "clay": 40, "marble": 60 }, "workers": 16, "labor": "admin", "rank": 4, "desirability": [10, 5], "fire": 2, "damage": 4, "perks": { "tax": 0.2, "mood": 1 },
 		"desc": "Sitz der Stadtverwaltung. Erhöht die Steuereinnahmen der ganzen Stadt um ein Fünftel."
 	},
 	"rotunda": {
-		"name": "Rundtempel", "category": "decoration", "kind": "service", "size": 4, "cost": 1300,
+		"name": "Rundtempel", "category": "decoration", "kind": "service", "size": 4, "cost": 2800,
 		"materials": { "stone": 160, "clay": 60, "marble": 90 }, "service": "religion", "walker": "priest", "workers": 10, "labor": "services", "perks": { "favor": 10, "mood": 1 }, "unique": true, "fire": 1, "damage": 3, "rank": 4, "desirability": [16, 6],
 		"desc": "Kuppelbau für alle Götter zugleich. Seine Priester segnen die Häuser, und jeder Gott schaut etwas gnädiger auf die Stadt."
 	},
 	"temple_precinct": {
-		"name": "Tempelbezirk", "category": "decoration", "kind": "service", "size": 6, "cost": 2600,
+		"name": "Tempelbezirk", "category": "decoration", "kind": "service", "size": 6, "cost": 7000,
 		"materials": { "timber": 60, "stone": 320, "clay": 80, "marble": 180 }, "service": "religion", "walker": "priest", "workers": 18, "labor": "services", "perks": { "favor": 20, "mood": 2 }, "unique": true, "fire": 2, "damage": 3, "rank": 5, "desirability": [22, 8],
 		"desc": "Großer Tempel in einem von Säulenhallen umschlossenen heiligen Hof. Hebt die Gunst aller Götter deutlich."
 	},
 	"palace": {
-		"name": "Kaiserpalast", "category": "decoration", "kind": "public", "size": 6, "cost": 3000,
+		"name": "Kaiserpalast", "category": "decoration", "kind": "public", "size": 6, "cost": 9000,
 		"materials": { "timber": 100, "stone": 300, "clay": 100, "marble": 200 }, "workers": 24, "labor": "admin", "perks": { "mood": 5, "tax": 0.1 }, "unique": true, "fire": 3, "damage": 4, "rank": 5, "desirability": [24, 8],
 		"desc": "Residenz mit Kuppelsaal, Seitenflügeln und Wasserparterre. Wo der Kaiser wohnt, ist das Volk stolz: bessere Stimmung und 10 % mehr Steuern."
 	},

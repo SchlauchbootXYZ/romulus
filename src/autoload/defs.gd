@@ -72,7 +72,8 @@ const GOOD_CONSUMPTION := {"pottery": 0.12, "oil": 0.12, "furniture": 0.08, "win
 ## Baustoffe, die Gebäude neben Denaren kosten (buildings.json, „materials“)
 const MATERIALS := ["timber", "stone", "clay", "marble"]
 const SALVAGE := 0.5                  # Anteil der Baustoffe, der bei Abriss und Wiederaufbau erhalten bleibt
-const UPKEEP_RATE := 0.012            # Instandhaltung je Monat im Verhältnis zu den Baukosten
+const RAW_SHARE := 0.75               # so weit füllen Rohstoffe und Nahrung ein Lagerhaus, der Rest bleibt fertigen Waren vorbehalten
+const UPKEEP_RATE := 0.013            # Instandhaltung je Monat im Verhältnis zu den Baukosten
 const FOOD_PER_PERSON_YEAR := 0.6
 
 # Geländetypen (siehe CityMap.Terrain)

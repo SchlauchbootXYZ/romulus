@@ -185,7 +185,10 @@ Waren in Einheiten, Karren tragen 10 Einheiten.
 * **Werkstätten (2×2)**: Töpferei (Ton → Keramik), Ölpresse (Oliven → Öl), Kelterei (Trauben → Wein),
   Schreinerei (Holz → Möbel), Schmiede (Eisen → Waffen, nur Handel).
 * **Logistik**: Erzeuger liefern per Karren an Werkstätten, sonst an Kornspeicher (Nahrung) bzw.
-  Lagerhaus. Werkstätten holen fehlende Rohstoffe aus Lagerhäusern. Märkte kaufen in Speichern ein.
+  Lagerhaus. Werkstätten holen fehlende Rohstoffe aus Lagerhäusern. Märkte kaufen in Speichern ein, und zwar dort, wo sie
+  das meiste von dem bekommen, was ihnen fehlt; kurze Wege zählen mit.
+* Rohstoffe und Nahrung füllen ein Lagerhaus nur zu drei Vierteln (`Defs.RAW_SHARE`). Der Rest bleibt fertigen Waren
+  vorbehalten, damit ein Berg Ton nicht die Töpfereien lahmlegt.
 
 ## Baustoffe
 
@@ -208,9 +211,25 @@ Handel. Die Effizienz eines Gebäudes ist Beschäftigte / Bedarf.
 * Lohn: 6 Denare pro Arbeiter und Jahr (monatlich gezahlt, einstellbar 2–12).
 * Steuer: Steuersatz (Standard 9 %) × Wohlstand der Hausstufe pro Bewohner und Jahr, nur für Häuser,
   die ein Steuereintreiber besucht hat.
-* Wohlstand Plebejer: 0, 20, 30, 45, 60, 80, 100, 130; Patrizier: 0, 400, 600, 900.
-* Instandhaltung: 1,2 % des Baupreises aller Gebäude außer Häusern und Zierde je Monat (`City.monthly_upkeep`).
-* Handel bringt das meiste Geld.
+* Wohlstand Plebejer: 0, 20, 30, 45, 56, 68, 80, 96; Patrizier: 0, 280, 420, 620.
+* Abgabe an Rom (`tribute` in `data/ranks.json`, `City.tribute_rate`): Anteil der Steuern, den die Stadt abgibt. Bis Oppidum nichts,
+  Municipium 12 %, Colonia 30 %, Urbs 40 %, Metropolis 45 %. So bleibt Geld auch in großen Städten von Wert.
+* Instandhaltung: 1,3 % des Baupreises aller Gebäude außer Häusern und Zierde je Monat (`City.monthly_upkeep`).
+* Unmut über Steuern: 3 Stimmungspunkte je Prozentpunkt über 8 %, ab 10 % sind es 5.
+* Große Bauten (Circus, Stadion, Amphitheater, Prachtbauten) kosten 700 bis 9.000 Dn und sind das Ziel, auf das eine reiche Stadt spart.
+
+### Balance prüfen
+
+`tests/balance_run.tscn` spielt eine lange Partie ohne Darstellung. Ein automatischer Statthalter (`tests/auto_mayor.gd`) baut nach
+den normalen Regeln und bezahlt alles; je Spieljahr erscheint eine Zeile mit Einwohnern, Kasse, Einnahmen, Ausgaben und Wartezeiten.
+
+```sh
+godot --headless --path . res://tests/balance_run.tscn -- --map=africa --years=20
+```
+
+`--no-trade` spielt ohne Handel, `--no-luxury` ohne Villen und Prachtbauten, `--greedy` mit möglichst hohen Steuern. Richtwerte: Die Kasse
+rutscht nie ins Minus, Geld ist bis etwa Jahr 8 knapp, Municipium nach drei bis sechs Jahren, Colonia nach acht bis dreizehn.
+Ab etwa Jahr 13 spart der Statthalter wieder an, weil er Urbs mit seinem Blockraster nicht erreicht; die Werte ab diesem Rang sind geschätzt.
 
 ## Stimmung & Einwanderung
 
