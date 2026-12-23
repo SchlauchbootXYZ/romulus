@@ -336,8 +336,10 @@ kein Handel, Import oder Export (mit Mindestvorrat).
 
 - Titelbild (`tools/art/keyart.py`): eigene Landschaft in echten Maßen, ohne Spielgrafik. Gräser, Ähren, Stroh und Steine sind
   Geometrie, Menschen und Tiere verschmolzene Abstandsfelder, der Himmel rechnet die Luftstreuung. Dunst und Farbe folgen in 2D.
-- Aussehen (`src/ui/start_theme.gd`): glatte Flächen, Milchglas (`frost.gdshader`), eine Akzentfarbe, keine Verläufe und
-  Zierleisten. Das Menü liegt in einer Leiste am unteren Rand, damit die Landschaft frei bleibt.
+- Das Menü steht auf der roten Wand einer Tempelfront (`tools/art/temple.py`) mit „ROMULUS“ in Bronze am Gebälk. Einen Untertitel
+  gibt es nicht. Der Tempel füllt die Bildhöhe und steht links, damit Hof und Hirten rechts frei bleiben.
+- Aussehen (`src/ui/start_theme.gd`): Der wichtigste Knopf ist eine Marmortafel mit Griffen (tabula ansata), die übrigen Einträge
+  sind Schrift auf der Wand. Unterseiten nutzen die Marmortafeln des Spiels über einer roten Leiste mit Goldkante.
 - „Weiterspielen“ zeigt den jüngsten Spielstand mit Bild, Name, Einwohnern und Datum.
 - Die Stadt erhält beim Gründen einen eigenen Namen; vorgeschlagen wird `city` aus `data/maps.json`.
 - Zu jedem Spielstand gehört ein Vorschaubild (`<name>.sav.jpg`), aufgenommen vor dem Öffnen des Menüs.

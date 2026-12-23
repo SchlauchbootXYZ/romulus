@@ -7,7 +7,7 @@ import os
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-NIGHT, PAPER = (15, 17, 19), (247, 246, 242)           # wie in src/ui/start_theme.gd
+NIGHT, PAPER = (15, 17, 19), (247, 246, 242)
 SIZE, GAP = 112, 22
 
 

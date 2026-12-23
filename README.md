@@ -1,8 +1,7 @@
 # Romulus
 
-**Städtebau in der römischen Antike** – gründe eine Kolonie am Rand des Imperiums, versorge ihre
-Bewohner, besänftige die Götter und handle über das Mare Nostrum. Isometrische 2D-Ansicht,
-freies Spiel ohne Kampagne, für Linux, Windows und macOS.
+Gründe eine Kolonie am Rand des römischen Imperiums, versorge ihre Bewohner, besänftige die Götter und handle über
+das Mare Nostrum. Isometrische 2D-Ansicht, freies Spiel ohne Kampagne, für Linux, Windows und macOS.
 
 ![Startbildschirm](docs/screenshots/hauptmenue.jpg)
 
@@ -210,7 +209,7 @@ die Vorlagen für eine Plattform (`Linux`, `Windows` oder `macOS`) statt des ges
 | `src/ui` | Menüs, HUD, Infofenster, Berater, Weltkarte |
 | `src/autoload` | Spieldaten, Einstellungen, Sprites, Audio, Spielzustand |
 | `data` | Spielwerte als JSON (Gebäude, Waren, Häuser, Ränge, Götter, Handel, Karten) |
-| `tools/art` | Blender- und Python-Pipeline für Gebäude, Figuren, Natur, Boden (`ground.py`), Oberfläche (`ui.py`), Titelbild (`keyart.py`, eigene 3D-Landschaft in 4K), Startbild (`splash.py`), Symbole und Weltkarte |
+| `tools/art` | Blender- und Python-Pipeline für Gebäude, Figuren, Natur, Boden (`ground.py`), Oberfläche (`ui.py`), Titelbild (`keyart.py`, eigene 3D-Landschaft in 4K), Startbild (`splash.py`), Tempel im Hauptmenü (`temple.py`), Symbole und Weltkarte |
 | `tools/audio` | Synthese der Musik und Klangeffekte |
 | `tests` | Simulationstests (Wachstum, Speichern/Laden, Feuer, Handel, Götter …) |
 | `docs/DESIGN.md` | Design-Dokument mit allen Regeln und Werten |
