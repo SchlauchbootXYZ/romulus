@@ -20,6 +20,7 @@ var reached: Dictionary = {}        ## id -> true: vom ausgewählten Gebäude ve
 var _buildings: Dictionary = {}    ## id -> Array[Sprite2D]
 var _statics: Dictionary = {}      ## Feldindex -> Sprite2D
 var _aqueducts: Dictionary = {}    ## Feldindex -> [Bogen, Schatten]
+var decor: DecorView
 var shadows: Node2D                ## liegt unter allen Objekten
 var bridges: Node2D                ## Brücken: über den Schatten, unter den Figuren
 var _walkers: Dictionary = {}      ## id -> Sprite2D
@@ -37,6 +38,7 @@ var _crags: Array = []             ## Sprite2D-Streifen der Bergstöcke
 var _crag_tiles: Dictionary = {}   ## Feldindex -> true, wenn ein Bergstock darauf steht
 var _wind: ShaderMaterial          ## Bäume und Schilf im Wind, immergrün
 var _wind_leaf: ShaderMaterial     ## dasselbe mit Laub, das sich im Herbst färbt
+var _paints: Dictionary = {}        ## umgefärbte Abkömmlinge von _solid
 var _solid: ShaderMaterial         ## Gebäude und Kleinkram, siehe solid.gdshader
 var _glow: ShaderMaterial
 var cover: GroundCover             ## Grasschöpfe und Blumen am Boden
@@ -47,6 +49,8 @@ var _lamp_glow: ShaderMaterial
 var _lights: Dictionary = {}       ## Gebäude-ID -> Streifen des Nachtlichts
 var _bridges: Dictionary = {}      ## Feldindex -> Sprite2D
 var lifted_id := 0                 ## Gebäude, das gerade versetzt wird: durchscheinend
+var boats := Boats.new()           ## Boote auf dem Wasser, nur Darstellung
+var _boats: Dictionary = {}
 var passersby := Passersby.new()   ## Leute auf den Straßen, nur Darstellung
 var _strollers: Dictionary = {}    ## Passant (id) -> Sprite2D
 var _groups: Dictionary = {}       ## Platzfeld -> Array[{sprite, …}]: Grüppchen auf den Plätzen
@@ -78,6 +82,8 @@ func setup(c: City) -> void:
 		_add_building(b)
 	refresh_aqueducts()
 	city.aqueducts.changed.connect(refresh_aqueducts)
+	decor = DecorView.new(city, self)
+	city.heights_changed.connect(rebuild)
 	city.building_added.connect(_on_added)
 	city.building_removed.connect(_on_removed)
 	city.building_updated.connect(_on_updated)
@@ -104,6 +110,7 @@ func rebuild() -> void:
 	for i in _aqueducts.keys():
 		_drop_aqueduct(i)
 	refresh_aqueducts()
+	decor.rebuild()
 	cover.rebuild()
 	casts.rebuild()
 	_work_timer = 0.0
@@ -242,7 +249,7 @@ func _add_building(b: Building) -> void:
 	var tint := _base_modulate(b)
 	for s: Sprite2D in sprites:
 		s.modulate = tint
-		s.material = _solid
+		s.material = paint_material(key, b.roof, b.plaster)
 		add_child(s)
 	_buildings[b.id] = sprites
 	_add_layers(b, key, tint)
@@ -251,6 +258,20 @@ func _add_building(b: Building) -> void:
 		_add_fire(b)
 	if b.id == highlight_id:
 		set_highlight(b.id)
+
+
+## Werkstoff für ein Gebäude; gewählte Dach- und Putzfarben legt er über die Farbflächen aus <Bild>_m.
+func paint_material(key: String, roof: int, plaster: int) -> ShaderMaterial:
+	if roof == 0 and plaster == 0 or not Sprites.has(key + "_m"):
+		return _solid
+	var id := "%s|%d|%d" % [key, roof, plaster]
+	if not _paints.has(id):
+		var m: ShaderMaterial = _solid.duplicate()
+		m.set_shader_parameter("mask", Sprites.texture(key + "_m"))
+		m.set_shader_parameter("roof", Defs.ROOF_COLORS[roof % Defs.ROOF_COLORS.size()][1])
+		m.set_shader_parameter("wall", Defs.PLASTER_COLORS[plaster % Defs.PLASTER_COLORS.size()][1])
+		_paints[id] = m
+	return _paints[id]
 
 
 ## Aufbauten, hinter denen Figuren vorbeiziehen (Spina und vordere Bauten des Circus)
@@ -540,7 +561,7 @@ func _build_work(b: Building, sig: int) -> Dictionary:
 
 ## Maßstab von Figuren und Stapeln; Schiffe und Waren behalten ihre Größe
 static func _figure_scale(key: String) -> float:
-	var small := key.begins_with("walker_") and key != "walker_ship" or key.begins_with("worker_")
+	var small := key.begins_with("walker_") and not key.begins_with("walker_ship") or key.begins_with("worker_")
 	return Sprites.scale_of(key) * (PEOPLE_SCALE if small else 1.0)
 
 
@@ -702,7 +723,7 @@ func _refresh_static(x: int, y: int) -> void:
 	var key := ""
 	if m.roads[i] == 1:
 		key = _lantern_key(x, y)
-	elif m.occupant[i] == 0 and m.roads[i] == 0 and m.aqueducts[i] == 0:
+	elif m.occupant[i] == 0 and m.roads[i] == 0 and m.aqueducts[i] == 0 and m.barriers[i] == 0 and m.pools[i] == 0 and m.paving[i] != Decor.RETAINING:
 		if m.trees[i] > 0:
 			key = _tree_key(x, y)
 		else:
@@ -800,7 +821,7 @@ func set_season(leaf_color: Vector3, amount: float) -> void:
 
 ## painted: Stärke der mitgemalten Schatten neben den wandernden; wet: nasse Dächer und Blätter
 func set_surface(painted: float, wet: float) -> void:
-	for m: ShaderMaterial in [_solid, _wind, _wind_leaf]:
+	for m: ShaderMaterial in [_solid, _wind, _wind_leaf] + _paints.values():
 		m.set_shader_parameter("painted", painted)
 		m.set_shader_parameter("wet", wet)
 
@@ -902,9 +923,15 @@ func _lantern_spot(x: int, y: int) -> Vector2:
 
 ## Lichtschein am Boden und an der Lampe selbst; beide leuchten nur nachts
 func _add_lamp(post: Sprite2D, sc: float) -> void:
+	add_lamp_glow(post, Vector2(3.0, -15.0), 1.0)
+
+
+## Lichtschein um ein brennendes Licht; at = Flamme im Verhältnis zum Fußpunkt
+func add_lamp_glow(post: Sprite2D, at: Vector2, strength: float) -> void:
+	var sc := post.scale.x
 	if _lamp_tex == null:
 		_lamp_tex = _make_soft_dot(Color.WHITE)
-	for part: Array in [[Vector2(0.0, 0.0), Vector2(150.0, 78.0), Color(0.66, 0.36, 0.13)], [Vector2(3.0, -15.0), Vector2(34.0, 34.0), Color(1.0, 0.70, 0.34)]]:
+	for part: Array in [[Vector2(0.0, 0.0), Vector2(150.0, 78.0) * strength, Color(0.66, 0.36, 0.13)], [at, Vector2(34.0, 34.0) * strength, Color(1.0, 0.70, 0.34)]]:
 		var g := Sprite2D.new()
 		g.texture = _lamp_tex
 		g.material = _lamp_glow
@@ -1181,6 +1208,57 @@ static func _hash(x: int, y: int) -> int:
 
 
 # ================================================================ Walker
+## Die vorderste Figur an einem Punkt der Karte: {sprite, key, seed, walker, building} oder {}.
+func person_at(at: Vector2) -> Dictionary:
+	var found := {}
+	var best := -INF
+	var all := []
+	for id in _walkers:
+		all.append([_walkers[id], _walkers[id].get_meta("key"), id, city.walkers.get(id), null])
+	for id in _strollers:
+		all.append([_strollers[id], passersby.people[id].type if passersby.people.has(id) else "", id + 500000, null, null])
+	for id in _boats:
+		all.append([_boats[id], boats.fleet[id].type if boats.fleet.has(id) else "", id + 700000, null, null])
+	for t: Vector2i in _groups:
+		for n in _groups[t].size():
+			all.append([_groups[t][n].sprite, _groups[t][n].key, 900000 + t.x * 4096 + t.y * 8 + n, null, null])
+	for id in _work:
+		for n in _work[id].actors.size():
+			all.append([_work[id].actors[n].sprite, _work[id].actors[n].key, 7000000 + id * 32 + n, null, city.buildings.get(id)])
+	for p: Array in all:
+		var sp: Sprite2D = p[0]
+		if not sp.is_visible_in_tree() or sp.modulate.a < 0.3 or not body_of(sp, p[1]).has_point(at):
+			continue
+		var depth := sp.position.y
+		if depth > best and Roles.PEOPLE.has("walker_cart" if String(p[1]).begins_with("walker_cart") else p[1]):
+			best = depth
+			found = {"sprite": sp, "key": p[1], "seed": p[2], "walker": p[3], "building": p[4]}
+	return found
+
+
+## Umriss des Körpers auf der Karte; etwas großzügig, damit man auch laufende Figuren trifft
+static func body_of(sp: Sprite2D, key: String) -> Rect2:
+	var foot := sp.position + Vector2(0.0, (sp.offset.y + Sprites.anchor(key).y) * sp.scale.y)
+	var half := 8.0
+	var tall := 36.0
+	if key.begins_with("walker_cart") or key.begins_with("walker_caravan") or key.begins_with("worker_chariot"):
+		half = 22.0
+		tall = 38.0
+	elif key.begins_with("walker_boat"):
+		half = 26.0
+	elif key.begins_with("walker_ship"):
+		half = 46.0
+		tall = 80.0
+	elif key.begins_with("worker_duel") or key == "worker_wrestlers":
+		half = 14.0
+	elif key in ["walker_dog", "worker_pig"]:
+		half = 11.0
+		tall = 18.0
+	elif key.begins_with("walker_child"):
+		tall = 26.0
+	return Rect2(foot.x - half, foot.y - tall, half * 2.0, tall + 4.0)
+
+
 ## Karren zeigen, was sie geladen haben.
 static func _walker_key(w: Walker) -> String:
 	if w.type == "cart":
@@ -1227,25 +1305,32 @@ func _process(delta: float) -> void:
 			_on_updated(b)
 
 
-## Passanten und Grüppchen auf den Plätzen
-func _update_street_life(delta: float) -> void:
-	passersby.update(city, _glow_now)
-	for id in _strollers.keys():
-		if not passersby.people.has(id):
-			_strollers[id].queue_free()
-			_strollers.erase(id)
-	for id in passersby.people:
-		var w: Walker = passersby.people[id]
-		var sp: Sprite2D = _strollers.get(id)
+## Bilder für Figuren, die nur zur Darstellung unterwegs sind
+func _show_extras(sprites: Dictionary, extras: Dictionary, alpha: Callable) -> void:
+	for id in sprites.keys():
+		if not extras.has(id):
+			sprites[id].queue_free()
+			sprites.erase(id)
+	for id in extras:
+		var w: Walker = extras[id]
+		var sp: Sprite2D = sprites.get(id)
 		if sp == null:
 			sp = _sheet_sprite(w.type)
 			if sp == null:
 				continue
-			_strollers[id] = sp
+			sprites[id] = sp
 		sp.visible = _seen.has_point(Defs.tile_to_screen(Vector2(w.tile)))
 		if sp.visible:
 			_place_walker(sp, w, w.type)
-			sp.modulate.a = passersby.alpha(w, tick_frac)
+			sp.modulate.a = alpha.call(w, tick_frac)
+
+
+## Passanten, Boote und Grüppchen auf den Plätzen
+func _update_street_life(delta: float) -> void:
+	passersby.update(city, _glow_now)
+	_show_extras(_strollers, passersby.people, passersby.alpha)
+	boats.update(city, _glow_now)
+	_show_extras(_boats, boats.fleet, boats.alpha)
 	_groups_timer -= delta
 	if _groups_timer <= 0.0:
 		_groups_timer = 1.5

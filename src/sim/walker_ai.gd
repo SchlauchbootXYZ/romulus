@@ -632,10 +632,15 @@ func _fight_fire(w: Walker) -> void:
 
 
 # ================================================================ Handel
+## Kornstädte schicken große Zweimaster, alle anderen das übliche Handelsschiff.
+static func ship_type(partner: Dictionary) -> String:
+	return "ship_corbita" if partner.get("sells", {}).has("wheat") or partner.get("sells", {}).has("marble") else "ship"
+
+
 func spawn_trader(partner: String, sea: bool, target: Building) -> Walker:
 	var w: Walker
 	if sea:
-		w = _spawn("ship", "ship", null, city.map.sea_entry)
+		w = _spawn(ship_type(city.trade.partner(partner)), "ship", null, city.map.sea_entry)
 		w.speed = Defs.WALKER_SPEED * 0.8
 		var dock_tile := dock_water_tile(target)
 		var p := city.water_grid.get_id_path(city.map.sea_entry, dock_tile)

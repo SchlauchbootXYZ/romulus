@@ -63,6 +63,17 @@ func _start_scripted() -> void:
 			c.treasury += 20000
 			for p in c.trade.routes.keys().slice(0, 4):
 				c.trade.open_route(p)
+	# Schaustücke: Garten mit allem Zierrat, Regierungsviertel, Hafen
+	var shows := {"garden": DemoBuilder.garden, "hillside": DemoBuilder.hillside, "monuments": DemoBuilder.monuments, "harbour": DemoBuilder.harbour}
+	for part: String in shows:
+		if Game.args.has(part):
+			var at: Vector2i = shows[part].call(c)
+			if not Game.args.has("camera"):
+				Game.args["camera"] = "%d,%d" % [at.x, at.y]
+	if Game.args.has("colors"):      # bunte Häuser
+		for b: Building in c.buildings.values():
+			if b.is_house():
+				c.set_look(b, [b.variant, b.id * 5 % 8, b.id * 3 % 8])
 	if Game.args.has("fire"):
 		var n := 0
 		for b: Building in c.buildings.values():
@@ -71,6 +82,7 @@ func _start_scripted() -> void:
 				n += 1
 				if n >= int(Game.arg("fire")):
 					break
+	c.creative = Game.args.has("creative")
 	start_city(c)
 	var gs: GameScreen = current
 	if Game.args.has("clean"):
@@ -123,7 +135,22 @@ func _start_scripted() -> void:
 		gs.hud._select_category(Game.arg("category"))
 	if Game.args.has("tool"):
 		gs.view.set_tool(Game.arg("tool"))
+	if Game.args.has("photo"):
+		gs.hud.photo.open()
 	Game.speed_index = int(Game.arg("speed", "1"))
+	if Game.args.has("person"):      # Hinweis zu einer Figur dieser Art, für Bildschirmfotos
+		await get_tree().create_timer(0.5).timeout
+		var all: Dictionary = gs.view.objects._walkers.merged({})
+		for id in all:
+			if String(all[id].get_meta("key")).begins_with("walker_" + Game.arg("person")):
+				gs.view.camera.center_on_tile(c.walkers[id].position())
+				for i in 3:      # erst dann steht die Figur an ihrem Platz
+					await get_tree().process_frame
+				if not is_instance_valid(all[id]) or not c.walkers.has(id):
+					continue
+				gs.view.person_clicked.emit({"sprite": all[id], "key": all[id].get_meta("key"), "seed": id, "walker": c.walkers[id], "building": null})
+				gs.hud.person_tip._left = 999.0
+				break
 	if Game.args.has("mouse"):
 		var m := Game.arg("mouse").split(",")
 		await get_tree().process_frame

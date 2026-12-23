@@ -13,6 +13,7 @@ var _page: Control
 var _selected_map := "tiber"
 var _cards: Dictionary = {}
 var _name: LineEdit
+var _creative: CheckBox
 
 
 func _ready() -> void:
@@ -217,6 +218,12 @@ func _maps_page() -> void:
 	_name.add_theme_font_size_override("font_size", 20)
 	_name.text_submitted.connect(func(_t): _found())
 	h.add_child(_name)
+	_creative = CheckBox.new()
+	_creative.text = "Kreativmodus"
+	_creative.tooltip_text = "Bauen ohne Kosten, Baustoffe und Ränge. Im Spielmenü jederzeit umschaltbar."
+	_creative.focus_mode = Control.FOCUS_NONE
+	_creative.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(_creative)
 	var go := UITheme.button("Stadt gründen", _found, "BigButton")
 	go.custom_minimum_size.x = 260
 	h.add_child(go)
@@ -225,7 +232,7 @@ func _maps_page() -> void:
 
 
 func _found() -> void:
-	Game.new_game(_selected_map, _name.text.strip_edges())
+	Game.new_game(_selected_map, _name.text.strip_edges(), _creative.button_pressed)
 
 
 func _map_card(id: String) -> Control:

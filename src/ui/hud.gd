@@ -3,7 +3,7 @@ extends CanvasLayer
 ## Oberfläche im Spiel: Kopfleiste, Baumenü, Minikarte, Infofenster, Meldungen.
 
 const LOCKED_INK := Color(0.46, 0.40, 0.32)
-const SURFACES := ["road", "path", "plaza"]
+const SURFACES := ["road", "path", "plaza", "paving_marble", "paving_basalt", "paving_brick", "paving_mosaic", "paving_gravel", "stairs", "terrace", "basin"]
 const SPEED_LABELS := ["Pause", "1×", "2×", "4×", "8×"]
 const BAR_HEIGHT := 62.0
 const SIDE_WIDTH := 316.0
@@ -35,6 +35,10 @@ var _overlay_menu: PopupMenu
 var _overlay_index := 0
 var _demolish_btn: Button
 var _rotate_btn: Button
+var _undo_btn: Button
+var _redo_btn: Button
+var _copy_btn: Button
+var photo: PhotoMode
 var info: InfoPanel
 var quick: QuickMenu
 var messages: MessageFeed
@@ -43,6 +47,7 @@ var advisors: AdvisorWindow
 var world: WorldMap
 var menu: GameMenu
 var goals: GoalPanel
+var person_tip: PersonTip
 var rank_window: RankWindow
 var _stat_timer := 0.0
 
@@ -81,6 +86,9 @@ func setup(s: GameScreen) -> void:
 	_status.offset_bottom = -6
 	_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_status)
+	person_tip = PersonTip.new()
+	root.add_child(person_tip)
+	person_tip.setup(self)
 	goals = GoalPanel.new()
 	root.add_child(goals)
 	goals.setup(self)
@@ -100,6 +108,9 @@ func setup(s: GameScreen) -> void:
 	root.add_child(quick)
 	quick.setup(self)
 	view.menu_requested.connect(quick.open)
+	photo = PhotoMode.new()
+	add_child(photo)
+	photo.setup(self)
 	view.placement_hint.connect(_on_hint)
 	view.tool_changed.connect(_on_tool_changed)
 	view.building_clicked.connect(func(b): info.show_building(b))
@@ -202,8 +213,8 @@ func _update_speed_buttons() -> void:
 
 
 func _update_stats() -> void:
-	_money.text = UITheme.money(city.treasury)
-	_money.add_theme_color_override("font_color", UITheme.BAD_LIGHT if city.treasury < 0 else UITheme.CREAM)
+	_money.text = "unbegrenzt" if city.creative else UITheme.money(city.treasury)
+	_money.add_theme_color_override("font_color", UITheme.BAD_LIGHT if city.treasury < 0 and not city.creative else UITheme.CREAM)
 	_pop.text = UITheme.money(city.population)
 	var m := city.sentiment
 	_mood.text = "begeistert" if m >= 80 else "zufrieden" if m >= 60 else "gelassen" if m >= 45 else "unruhig" if m >= 30 else "wütend"
@@ -219,12 +230,12 @@ func _update_stats() -> void:
 		_jobs.text = "%d %% frei" % roundi(u)
 		_jobs.add_theme_color_override("font_color", UITheme.BAD_LIGHT if u > 15 else UITheme.CREAM)
 	for g: String in _materials:
-		_materials[g].text = UITheme.money(city.material_stock(g))
+		_materials[g].text = "∞" if city.creative else UITheme.money(city.material_stock(g))
 	for c: Array in _costs:
 		if is_instance_valid(c[0]):
-			c[0].add_theme_color_override("font_color", UITheme.INK_DIM if city.material_stock(c[1]) >= int(c[2]) else UITheme.BAD)
+			c[0].add_theme_color_override("font_color", UITheme.INK_DIM if city.creative or city.material_stock(c[1]) >= int(c[2]) else UITheme.BAD)
 	_date.text = city.date_text()
-	_rank.text = Defs.ranks[city.rank].name
+	_rank.text = Defs.ranks[city.rank].name + (" · Kreativmodus" if city.creative else "")
 
 
 func _process(delta: float) -> void:
@@ -269,7 +280,7 @@ func _build_side_panel() -> void:
 		minimap.add_child(b)
 	# Bauarten; die letzte Kachel ist der Abriss
 	var grid := GridContainer.new()
-	grid.columns = 6
+	grid.columns = 7
 	grid.add_theme_constant_override("h_separation", 4)
 	grid.add_theme_constant_override("v_separation", 4)
 	v.add_child(grid)
@@ -306,6 +317,20 @@ func _build_side_panel() -> void:
 	_overlay_btn.toggle_mode = true
 	var adv := UITheme.icon_button("advisors", "Übersicht über Arbeit, Finanzen, Versorgung und Götter", func(): advisors.open("overview"), "Berater")
 	var wm := UITheme.icon_button("world", "Handel mit den Städten des Mittelmeers (M)", func(): world.open(), "Handel")
+	# Werkzeuge für Schönbauer
+	var craft := UITheme.hbox(4)
+	v.add_child(craft)
+	v.move_child(craft, tools.get_index())
+	_undo_btn = UITheme.icon_button("undo", "", view.undo)
+	_redo_btn = UITheme.icon_button("redo", "Wiederherstellen (Strg+Y)", view.redo)
+	_copy_btn = UITheme.icon_button("copy", "Bereich kopieren und anderswo nachbauen (Strg+C)", func(): view.set_tool("copy" if view.tool not in ["copy", "paste"] else ""))
+	_copy_btn.toggle_mode = true
+	var cam := UITheme.icon_button("camera", "Fotomodus: Tageszeit und Wetter wählen, Bild speichern (F12)", func(): photo.open())
+	for b: Button in [_undo_btn, _redo_btn, _copy_btn, cam]:
+		_tile(b)
+		craft.add_child(b)
+	city.history.changed.connect(_update_undo)
+	_update_undo()
 	for b: Button in [_rotate_btn, _overlay_btn, adv, wm]:
 		b.custom_minimum_size = Vector2(0, 56)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -318,6 +343,12 @@ func _build_side_panel() -> void:
 	_overlay_btn.add_child(_overlay_menu)
 	view.overlay_changed.connect(func(kind: String): _show_overlay_state(Overlays.KINDS.find(kind) + 1))
 	_show_overlay_state(0)
+
+
+func _update_undo() -> void:
+	_undo_btn.disabled = not city.history.can_undo()
+	_redo_btn.disabled = not city.history.can_redo()
+	_undo_btn.tooltip_text = "Rückgängig (Strg+Z)" + (": " + city.history.undo_name() if city.history.can_undo() else "")
 
 
 static func _tile(b: Button) -> void:
@@ -361,6 +392,48 @@ static func surface_icon(kind: String) -> Texture2D:
 			var grain := float(absi((x * 73856093) ^ (y * 19349663)) % 100) / 100.0
 			var c: Color
 			match kind:
+				"paving_marble":
+					c = Color(0.92, 0.90, 0.85) if (int(u * 4.0) + int(v * 4.0)) % 2 == 0 else Color(0.46, 0.53, 0.50)
+					var r := Vector2(u - 0.5, v - 0.5).length()
+					if r < 0.24:
+						c = Color(0.53, 0.25, 0.22) if r < 0.20 else Color(0.92, 0.88, 0.78)
+					c = c.darkened(grain * 0.08)
+				"paving_basalt":
+					var k := Vector2(floorf(u * 6.0 + 0.4 * sin(v * 9.0)), floorf(v * 6.0 + 0.4 * sin(u * 11.0)))
+					var f := Vector2(fposmod(u * 6.0 + 0.4 * sin(v * 9.0), 1.0), fposmod(v * 6.0 + 0.4 * sin(u * 11.0), 1.0))
+					c = Color(0.38, 0.40, 0.45).lightened(0.12 * fposmod(k.x * 0.37 + k.y * 0.61, 1.0)).darkened(0.45 if minf(f.x, f.y) < 0.14 else grain * 0.08)
+					if minf(minf(u, 1.0 - u), minf(v, 1.0 - v)) < 0.08:
+						c = Color(0.82, 0.75, 0.62)
+				"paving_brick":
+					var q := Vector2(u, v) * 8.0
+					var lay := posmod(int(q.x) - int(q.y), 4) < 2
+					var seam := fposmod(q.y if lay else q.x, 1.0) < 0.18
+					c = (Color(0.72, 0.43, 0.29) if lay else Color(0.62, 0.34, 0.23)).darkened(0.35 if seam else grain * 0.10)
+				"paving_mosaic":
+					var p := Vector2(floorf(u * 26.0) + 0.5, floorf(v * 26.0) + 0.5) / 26.0 - Vector2(0.5, 0.5)
+					var r := p.length()
+					var petal := 0.30 * absf(cos(p.angle() * 4.0)) + 0.08
+					c = Color(0.64, 0.27, 0.18) if r < petal else (Color(0.82, 0.62, 0.28) if absf(r - 0.40) < 0.03 else Color(0.91, 0.87, 0.77))
+					if maxf(absf(p.x), absf(p.y)) > 0.43:
+						c = Color(0.20, 0.20, 0.24)
+					c = c.darkened(grain * 0.12)
+				"paving_gravel":
+					c = Color(0.84, 0.78, 0.65).darkened(grain * 0.22)
+					if minf(minf(u, 1.0 - u), minf(v, 1.0 - v)) < 0.06:
+						c = Color(0.62, 0.55, 0.45)
+				"stairs":
+					var f := fposmod(v * 6.0, 1.0)
+					c = Color(0.88, 0.81, 0.68).darkened((0.38 if f > 0.68 else 0.0) + grain * 0.06)
+					if minf(u, 1.0 - u) < 0.09:
+						c = Color(0.93, 0.88, 0.77)
+				"terrace":
+					c = Color(0.52, 0.60, 0.28).darkened(grain * 0.12)
+					if u > 0.72 or v > 0.72:
+						var row := fposmod(maxf(u, v) * 14.0, 1.0)
+						c = Color(0.72, 0.64, 0.50).darkened(0.35 if row < 0.2 or fposmod(minf(u, v) * 6.0, 1.0) < 0.08 else grain * 0.10)
+				"basin":
+					var rim := minf(minf(u, 1.0 - u), minf(v, 1.0 - v))
+					c = Color(0.90, 0.84, 0.72).darkened(grain * 0.06) if rim < 0.13 else Color(0.22, 0.52, 0.60).lightened(0.25 * absf(sin(u * 17.0 + 3.0 * sin(v * 9.0))) * grain + 0.06).darkened(0.25 if rim < 0.18 else 0.0)
 				"plaza":
 					var d := absf(u - 0.5) + absf(v - 0.5)
 					var edge := minf(minf(u, 1.0 - u), minf(v, 1.0 - v))
@@ -529,13 +602,16 @@ static func thumb_key(id: String) -> String:
 			return id + "_4"
 		_ when id in Defs.VARIED_SPRITES:
 			return id + "_0"
-		"fishing_wharf", "dock":
+		_ when id in Decor.BARRIERS:
+			return id + "_5"
+		_ when Defs.building(id).get("requires", "") == "shore":
 			return id + "_px"
 	return id
 
 
 func _on_tool_changed(t: String) -> void:
 	_demolish_btn.set_pressed_no_signal(t == "demolish")
+	_copy_btn.set_pressed_no_signal(t in ["copy", "paste"])
 	if t == "move":
 		info.dismiss()
 	for b in _build_list.get_children():
@@ -561,9 +637,13 @@ func _on_hover(t: Vector2i) -> void:
 	if b:
 		parts = [b.name()]
 	elif city.map.roads[i] != 0:
-		parts = ["Brücke" if city.map.is_water(t.x, t.y) else {CityMap.PLAZA: "Platz", CityMap.PATH: "Feldweg"}.get(city.map.roads[i], "Straße")]
+		parts = ["Brücke" if city.map.is_water(t.x, t.y) else {CityMap.PLAZA: Defs.building(Decor.PAVINGS[mini(city.map.paving[i], Decor.PAVINGS.size() - 1)]).name, CityMap.PATH: "Feldweg"}.get(city.map.roads[i], "Straße")]
 	elif city.map.trees[i] != 0:
 		parts.append("Bäume")
+	if city.map.pools[i] != 0:
+		parts.push_front(Defs.building(Decor.BASIN).name)
+	elif city.map.barriers[i] != 0:
+		parts.push_front(Defs.building(city.decor.barrier_at(t.x, t.y)).name + (" mit Tor" if city.decor.gate(t.x, t.y) != 0 else ""))
 	if city.map.aqueducts[i] != 0:
 		parts.push_front("Aquädukt (%s)" % ("Wasser fließt" if city.map.aqueducts[i] == Aqueducts.WET else "trocken"))
 	var f := city.map.fertility[i]
@@ -579,12 +659,33 @@ func _on_hover(t: Vector2i) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
+	if event.ctrl_pressed:
+		# Buchstabe laut Tastaturbelegung: auf deutschen Tastaturen sind Y und Z vertauscht
+		match event.keycode:
+			KEY_Z:
+				if event.shift_pressed:
+					view.redo()
+				else:
+					view.undo()
+			KEY_Y:
+				view.redo()
+			KEY_C:
+				view.set_tool("copy")
+			_:
+				return
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("toggle_pause"):
 		Game.set_speed(0 if Game.speed_index != 0 else maxi(1, Game.last_speed))
 	elif event.is_action_pressed("speed_up"):
 		Game.set_speed(mini(Game.speed_index + 1, Game.SPEEDS.size() - 1))
 	elif event.is_action_pressed("speed_down"):
 		Game.set_speed(maxi(Game.speed_index - 1, 0))
+	elif event.is_action_pressed("photo_mode"):
+		photo.open()
+	elif event.is_action_pressed("look_form") and view.cycle_look(0) or event.is_action_pressed("look_roof") and view.cycle_look(1) or event.is_action_pressed("look_plaster") and view.cycle_look(2):
+		if info.visible:
+			info.refresh_soon()
 	elif event.is_action_pressed("toggle_grid"):
 		Settings.show_grid = not Settings.show_grid
 		view.terrain.set_grid(Settings.show_grid)
@@ -634,3 +735,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	else:
 		return
 	get_viewport().set_input_as_handled()
+
+
+func refresh_build_list() -> void:
+	_fill_build_list()
+	_update_stats()

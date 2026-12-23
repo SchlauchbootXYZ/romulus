@@ -39,6 +39,10 @@ func _rebuild() -> void:
 		c = c.lightened(m.heights[h] * 0.022) * (1.0 + 0.16 * (int(m.heights[h + 1]) - int(m.heights[h])))
 		if m.roads[i] != 0:
 			c = Color(0.68, 0.53, 0.36) if m.roads[i] == CityMap.PATH else Color(0.86, 0.72, 0.53)
+		elif m.pools[i] != 0:
+			c = Color(0.45, 0.72, 0.80)
+		elif m.barriers[i] != 0:
+			c = Color(0.26, 0.42, 0.18) if m.barriers[i] == Decor.BARRIERS.find("hedge_row") else Color(0.80, 0.76, 0.68)
 		if m.aqueducts[i] != 0:
 			c = Color(0.55, 0.80, 0.95) if m.aqueducts[i] == Aqueducts.WET else Color(0.75, 0.72, 0.66)
 		var id := m.occupant[i]
@@ -71,6 +75,8 @@ func _building_color(b: Building) -> Color:
 			return Color(0.65, 0.4, 0.25)
 		"ruin":
 			return Color(0.3, 0.27, 0.25)
+		"public":
+			return Color(0.95, 0.88, 0.62)
 		"decoration":
 			return Color(0.4, 0.75, 0.4)
 	return Color(0.9, 0.9, 0.95)

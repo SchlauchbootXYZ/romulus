@@ -6,6 +6,7 @@ signal building_added(b: Building)
 signal building_removed(b: Building)
 signal building_updated(b: Building)
 signal tiles_changed(rect: Rect2i)
+signal heights_changed                  ## Terrassen haben das Gelände verändert
 signal message(text: String, kind: String, tile: Vector2i)
 signal month_passed
 signal rank_changed(rank: int)
@@ -46,6 +47,9 @@ var rng := RandomNumberGenerator.new()
 var trade: Trade
 var walker_ai: WalkerAI
 var aqueducts: Aqueducts
+var decor: Decor
+var history: History
+var creative := false                  ## bauen ohne Kosten, Baustoffe und Ränge
 
 var road_grid := AStarGrid2D.new()
 var water_grid := AStarGrid2D.new()
@@ -72,6 +76,8 @@ static func create(p_map_id: String) -> City:
 func _init_common() -> void:
 	walker_ai = WalkerAI.new(self)
 	aqueducts = Aqueducts.new(self)
+	decor = Decor.new(self)
+	history = History.new(self)
 	if trade == null:
 		trade = Trade.new(self)
 	for god: String in Defs.gods:
@@ -129,6 +135,16 @@ func buildings_of_kind(k: String) -> Array:
 	return out
 
 
+## Summe einer stadtweiten Wirkung („perks“ in den Gebäudedaten) aller Bauten, die gerade arbeiten.
+func perk(what: String) -> float:
+	var total := 0.0
+	for b: Building in buildings.values():
+		var perks: Dictionary = b.def.get("perks", {})
+		if perks.has(what) and b.is_active() and (b.kind == "decoration" or has_access(b)):
+			total += float(perks[what])
+	return total
+
+
 func count_type(type: String) -> int:
 	var n := 0
 	for b: Building in buildings.values():
@@ -138,7 +154,7 @@ func count_type(type: String) -> int:
 
 
 func is_unlocked(type: String) -> bool:
-	return int(Defs.building(type).get("rank", 0)) <= rank
+	return creative or int(Defs.building(type).get("rank", 0)) <= rank
 
 
 func comp_of(t: Vector2i) -> int:
@@ -194,6 +210,8 @@ static func materials_for(type: String, count := 1, share := 1.0) -> Dictionary:
 ## Was von den gewünschten Baustoffen fehlt: Ware -> Menge
 func missing_materials(need: Dictionary) -> Dictionary:
 	var out := {}
+	if creative:
+		return out
 	for g: String in need:
 		var lack := int(need[g]) - material_stock(g)
 		if lack > 0:
@@ -207,6 +225,8 @@ static func materials_text(m: Dictionary) -> String:
 
 ## Nimmt Baustoffe zuerst vom Bauhof, dann aus den vollsten Lagerhäusern.
 func use_materials(need: Dictionary) -> void:
+	if creative:
+		return
 	for g: String in need:
 		var left := int(need[g])
 		var own := mini(left, int(reserve.get(g, 0)))
@@ -222,6 +242,7 @@ func use_materials(need: Dictionary) -> void:
 			var part := mini(left, int(best.stock[g]))
 			best.stock[g] = int(best.stock[g]) - part
 			left -= part
+			history.note_used(g, part)
 			building_updated.emit(best)
 
 
@@ -234,7 +255,7 @@ func can_place(type: String, x: int, y: int, free := false, share := 1.0) -> Dic
 		return {"ok": false, "reason": "Erst ab Rang %s" % Defs.ranks[int(def.rank)].name}
 	if def.get("unique", false) and count_type(type) > 0:
 		return {"ok": false, "reason": "Nur einmal erlaubt"}
-	if not free and treasury < int(def.cost):
+	if not free and not can_pay(int(def.cost)):
 		return {"ok": false, "reason": "Nicht genug Denare"}
 	if not free:
 		var lack := missing_materials(materials_for(type, 1, share))
@@ -368,6 +389,7 @@ func rotate_building(b: Building, step := 1) -> void:
 	var n := Building.turns(b.type)
 	if n <= 1:
 		return
+	history.note_move(b)
 	b.rot = posmod(b.rot + step, n)
 	b.rot_fixed = true
 	building_updated.emit(b)
@@ -432,6 +454,7 @@ func move_building(b: Building, x: int, y: int, rot := -1) -> bool:
 	if not check.ok or not buildings.has(b.id):
 		return false
 	var door := b.access
+	history.note_move(b)
 	_mark(b, 0)
 	building_removed.emit(b)
 	b.x = x
@@ -453,6 +476,52 @@ func move_building(b: Building, x: int, y: int, rot := -1) -> bool:
 	return true
 
 
+## Aussehen eines Gebäudes: Bauform, Dachfarbe, Putz
+func set_look(b: Building, look: Array) -> void:
+	history.note_look(b)
+	b.apply_look(look)
+	building_updated.emit(b)
+
+
+## Stellt ein abgerissenes Gebäude samt Inhalt wieder hin, wenn der Platz noch frei ist.
+func restore_building(d: Dictionary) -> Building:
+	var b := Building.from_dict(d)
+	if buildings.has(b.id):
+		return null
+	for ty in range(b.y, b.y + b.size):
+		for tx in range(b.x, b.x + b.size):
+			var i := map.idx(tx, ty)
+			if map.occupant[i] != 0 or map.roads[i] != 0 or map.barriers[i] != 0 or map.pools[i] != 0:
+				return null
+	b.walker_ids.clear()
+	b.incoming = 0
+	b.pending_pop = 0
+	_occupy(b)
+	_update_access(b)
+	buildings[b.id] = b
+	_desir_dirty = true
+	_labor_dirty = true
+	building_added.emit(b)
+	if b.kind == "waterworks":
+		aqueducts.recompute()
+	return b
+
+
+## Nach dem Zurücknehmen von Bauarbeiten: Straßennetz, Wasserleitungen und Ansicht nachführen
+func map_restored(r: Rect2i, relief: bool) -> void:
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			road_grid.set_point_solid(Vector2i(x, y), map.roads[map.idx(x, y)] == 0)
+			_apply_path_weight(x, y)
+	_roads_dirty = true
+	_desir_dirty = true
+	aqueducts.recompute()
+	if relief:
+		heights_changed.emit()
+	tiles_changed.emit(r)
+	decor.changed.emit(r)
+
+
 func _mark(b: Building, id: int) -> void:
 	for ty in range(b.y, b.y + b.size):
 		for tx in range(b.x, b.x + b.size):
@@ -460,6 +529,7 @@ func _mark(b: Building, id: int) -> void:
 
 
 func _occupy(b: Building) -> void:
+	decor.clear_props(b.rect())
 	for ty in range(b.y, b.y + b.size):
 		for tx in range(b.x, b.x + b.size):
 			var i := map.idx(tx, ty)
@@ -483,7 +553,7 @@ func remove_building(b: Building, make_ruin := false) -> void:
 		aqueducts.recompute()
 	if make_ruin:
 		var site := {"type": b.type, "x": b.x, "y": b.y, "size": b.size, "rot": b.rot, "rot_fixed": b.rot_fixed,
-				"variant": b.variant, "side": b.side, "accept": b.accept.duplicate()}
+				"variant": b.variant, "look": b.look(), "side": b.side, "accept": b.accept.duplicate()}
 		for ty in range(b.y, b.y + b.size):
 			for tx in range(b.x, b.x + b.size):
 				if map.is_water(tx, ty):
@@ -562,6 +632,8 @@ func rebuild_ruin(r: Building) -> Building:
 		b.rot = int(site.rot)
 		b.rot_fixed = bool(site.rot_fixed)
 		b.variant = int(site.variant)
+		if site.has("look"):
+			b.apply_look(site.look)
 		b.side = site.side
 		if not (site.accept as Dictionary).is_empty():
 			b.accept = site.accept
@@ -582,6 +654,8 @@ func can_place_road(x: int, y: int) -> bool:
 	if map.roads[i] != 0 or map.occupant[i] != 0 or map.trees[i] != 0:
 		return false
 	if map.is_rock(x, y):
+		return false
+	if not decor.road_fits(x, y):
 		return false
 	return map.aqueducts[i] == 0 or aqueducts.road_fits(x, y)
 
@@ -619,14 +693,24 @@ func can_place_plaza(x: int, y: int) -> bool:
 
 
 func place_plaza(x: int, y: int) -> bool:
-	if not can_place_plaza(x, y) or not _pave(x, y, CityMap.PLAZA, road_cost(x, y, "plaza")):
+	return can_place_plaza(x, y) and decor.pave("plaza", x, y)
+
+
+## Belag eines Platzes; das Muster steht schon in map.paving
+func pave_plaza(x: int, y: int, cost: int) -> bool:
+	if not _pave(x, y, CityMap.PLAZA, cost):
 		return false
 	_desir_dirty = true
 	return true
 
 
+## Attraktivität neu berechnen, sobald die Simulation weiterläuft
+func mark_beauty() -> void:
+	_desir_dirty = true
+
+
 func _pave(x: int, y: int, surface: int, cost: int) -> bool:
-	if treasury < cost:
+	if not can_pay(cost):
 		return false
 	spend(cost, "construction")
 	var i := map.idx(x, y)
@@ -654,11 +738,16 @@ func demolish(x: int, y: int) -> int:
 	var b := building_at(x, y)
 	if b:
 		# die Hälfte des Materials lässt sich wieder verwenden, solange das Gebäude nicht brennt
-		if b.kind != "ruin" and b.burning == 0:
+		if b.kind != "ruin" and b.burning == 0 and not creative:
 			var back := materials_for(b.type)
 			for g: String in back:
 				reserve[g] = int(reserve.get(g, 0)) + int(int(back[g]) * Defs.SALVAGE)
 		remove_building(b)
+		return 0
+	if decor.clear_props(Rect2i(x, y, 1, 1)) > 0:
+		return 0
+	if map.barriers[i] != 0 or map.pools[i] != 0:
+		decor.remove(x, y)
 		return 0
 	if map.aqueducts[i] != 0:
 		aqueducts.remove(x, y)
@@ -668,6 +757,7 @@ func demolish(x: int, y: int) -> int:
 			message.emit("Die Via am Kartenrand kann nicht abgerissen werden.", "warn", Vector2i(x, y))
 			return -1
 		map.roads[i] = 0
+		map.paving[i] = 0
 		road_grid.set_point_solid(Vector2i(x, y), true)
 		_roads_dirty = true
 		_desir_dirty = true
@@ -675,7 +765,7 @@ func demolish(x: int, y: int) -> int:
 		return 0
 	if map.trees[i] != 0:
 		var cost := 6
-		if treasury < cost:
+		if not can_pay(cost):
 			return -1
 		spend(cost, "construction")
 		map.trees[i] = 0
@@ -686,12 +776,21 @@ func demolish(x: int, y: int) -> int:
 	return -1
 
 
+func can_pay(cost: int) -> bool:
+	return creative or treasury >= cost
+
+
+## Im Kreativmodus ruht die Stadtkasse: nichts kostet, nichts wird eingenommen.
 func spend(amount: int, category: String) -> void:
+	if creative:
+		return
 	treasury -= amount
 	records.this[category] = int(records.this.get(category, 0)) + amount
 
 
 func earn(amount: int, category: String) -> void:
+	if creative:
+		return
 	treasury += amount
 	records.this[category] = int(records.this.get(category, 0)) + amount
 
@@ -956,11 +1055,7 @@ func _update_desirability() -> void:
 		var d: Array = house_desirability_value(b) if b.is_house() else b.def.get("desirability", [0, 0])
 		if int(d[0]) != 0 and int(d[1]) > 0:
 			sources.append([b.x, b.y, b.size, float(d[0]), int(d[1])])
-	# Plätze
-	var pz: Array = Defs.building("plaza").desirability
-	for i in n * n:
-		if map.roads[i] == CityMap.PLAZA:
-			sources.append([i % n, i / n, 1, float(pz[0]), int(pz[1])])
+	sources.append_array(decor.beauty_sources())      # Plätze, Mauern, Becken, Kleinigkeiten
 	for s in sources:
 		var sx: int = s[0]
 		var sy: int = s[1]
@@ -1307,8 +1402,7 @@ func _end_of_month() -> void:
 	for b: Building in buildings.values():
 		if b.is_house() and b.pop > 0 and b.tax_timer > 0:
 			taxes += b.pop * float(b.levels()[b.level].wealth) * tax_rate / 100.0 / 12.0
-	if count_type("senate") > 0:
-		taxes *= 1.2
+	taxes *= 1.0 + perk("tax")
 	earn(int(round(taxes)), "taxes")
 	_update_sentiment()
 	_update_gods()
@@ -1334,7 +1428,7 @@ func _end_of_month() -> void:
 		for c in RECORD_KEYS:
 			records.this[c] = 0
 		trade.new_year()
-	if treasury < -500 and m % 3 == 0:
+	if treasury < -500 and not creative and m % 3 == 0:
 		message.emit("Die Stadtkasse ist leer! Rom sieht das nicht gern – baue sparsam und erhöhe die Einnahmen.", "warn", Vector2i(-1, -1))
 	month_passed.emit()
 
@@ -1366,6 +1460,7 @@ func _update_sentiment() -> void:
 		target += (float(fed) / total - 0.6) * 25.0
 		target += float(entertained) / total * 10.0
 		target += float(sporty) / total * 4.0 + float(racing) / total * 6.0
+	target += minf(perk("mood"), 12.0)   # Prachtbauten machen stolz
 	if population < 400:
 		target += 8.0   # Pioniergeist einer jungen Kolonie
 	if effects.get("venus_blessing", 0) > 0:
@@ -1392,7 +1487,7 @@ func temples_of(god: String) -> int:
 
 func god_target(god: String) -> float:
 	var required := population / 600.0
-	var t := 50.0 + clampf((temples_of(god) - required) * 22.0, -40.0, 40.0)
+	var t := 50.0 + clampf((temples_of(god) - required) * 22.0, -40.0, 40.0) + perk("favor")
 	return t
 
 
@@ -1418,7 +1513,7 @@ func festival_cost() -> int:
 
 func hold_festival(god: String) -> bool:
 	var cost := festival_cost()
-	if treasury < cost or festival_cooldown.has(god):
+	if not can_pay(cost) or festival_cooldown.has(god):
 		return false
 	spend(cost, "festivals")
 	favor[god] = minf(100.0, float(favor[god]) + 30.0)
@@ -1483,8 +1578,8 @@ func to_dict() -> Dictionary:
 		wl.append(w.to_dict())
 	return {
 		"version": 1,
-		"map_id": map_id, "name": name, "goal": goal, "goal_id": Goals.LIST[goal].id if goal < Goals.LIST.size() else "", "reserve": reserve, "map": map.to_dict(), "buildings": bl, "walkers": wl,
-		"next_id": next_id, "tick": tick, "treasury": treasury, "tax_rate": tax_rate, "wage": wage,
+		"map_id": map_id, "name": name, "goal": goal, "goal_id": Goals.LIST[goal].id if goal < Goals.LIST.size() else "", "reserve": reserve, "map": map.to_dict(), "props": decor.props_to_array(), "buildings": bl, "walkers": wl,
+		"next_id": next_id, "tick": tick, "creative": creative, "treasury": treasury, "tax_rate": tax_rate, "wage": wage,
 		"sentiment": sentiment, "rank": rank, "labor_priority": labor_priority, "favor": favor,
 		"effects": effects, "festival_cooldown": festival_cooldown, "records": records,
 		"pop_history": pop_history, "rng_seed": rng.seed, "rng_state": rng.state, "trade": trade.to_dict(),
@@ -1499,6 +1594,7 @@ static func from_dict(d: Dictionary) -> City:
 	c.next_id = int(d.next_id)
 	c.tick = int(d.tick)
 	c.treasury = int(d.treasury)
+	c.creative = bool(d.get("creative", false))
 	c.tax_rate = int(d.tax_rate)
 	c.wage = int(d.wage)
 	c.sentiment = float(d.sentiment)
@@ -1523,6 +1619,7 @@ static func from_dict(d: Dictionary) -> City:
 	c.trade = Trade.new(c)
 	c.trade.from_dict(d.trade)
 	c._init_common()
+	c.decor.props_from_array(d.get("props", []))
 	c._update_labor()
 	c._count_population()
 	c._update_desirability()

@@ -286,9 +286,7 @@ func _tax_estimate() -> int:
 	for b: Building in city.buildings.values():
 		if b.is_house() and b.pop > 0 and b.tax_timer > 0:
 			t += b.pop * float(b.levels()[b.level].wealth) * city.tax_rate / 100.0
-	if city.count_type("senate") > 0:
-		t *= 1.2
-	return int(t)
+	return int(t * (1.0 + city.perk("tax")))
 
 
 # ---------------------------------------------------------------- Bevölkerung
@@ -379,7 +377,7 @@ func _page_gods(page: VBoxContainer) -> void:
 		var b := UITheme.button("Fest feiern", func():
 			city.hold_festival(god)
 			_refresh())
-		b.disabled = not unlocked or city.festival_cooldown.has(god) or city.treasury < city.festival_cost()
+		b.disabled = not unlocked or city.festival_cooldown.has(god) or not city.can_pay(city.festival_cost())
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		if city.festival_cooldown.has(god):
 			b.tooltip_text = "Erst in %s wieder möglich" % UITheme.plural(int(city.festival_cooldown[god]), "Monat", "Monaten")

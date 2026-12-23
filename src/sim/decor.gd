@@ -1,0 +1,375 @@
+class_name Decor
+extends RefCounted
+## Schönbau: Mauern, Hecken, Zäune und Säulengänge, Zierbecken und Kanäle, Pflastermuster, Terrassen
+## und frei gestellte Kleinigkeiten. Alles liegt in eigenen Schichten der Karte und belegt keine Gebäude-IDs.
+
+signal changed(rect: Rect2i)          ## Mauern oder Becken
+signal props_changed
+
+## Reihenfolge = Wert in CityMap.barriers; nie umsortieren, Spielstände merken sich die Nummer
+const BARRIERS := ["", "wall_stone", "hedge_row", "fence", "balustrade", "colonnade"]
+## Reihenfolge = Wert in CityMap.paving; 0 = Travertinplatz
+const STEEPEST := 24          ## so weit reicht das Angleichen eines Hangs höchstens
+const PAVINGS := ["plaza", "paving_marble", "paving_basalt", "paving_brick", "paving_mosaic", "paving_gravel", "stairs"]
+const RETAINING := 8                  ## CityMap.paving neben einer Terrasse: der Hang ist gemauert
+const BASIN := "basin"
+const MAX_PROPS := 4000
+
+var city: City
+var map: CityMap
+var props: Array[Dictionary] = []     ## {k: Art, x, y: Feldkoordinate, r: Drehung 0..3}
+
+
+func _init(c: City) -> void:
+	city = c
+	map = c.map
+
+
+static func is_line(type: String) -> bool:
+	return type == BASIN or type in BARRIERS and type != ""
+
+
+static func is_paving(type: String) -> bool:
+	return type in PAVINGS
+
+
+static func is_prop(type: String) -> bool:
+	return Defs.building(type).get("kind", "") == "prop"
+
+
+# ================================================================ Mauern und Becken
+func barrier_at(x: int, y: int) -> String:
+	return BARRIERS[map.barriers[map.idx(x, y)]] if map.in_bounds(x, y) else ""
+
+
+func _in_layer(type: String, t: Vector2i) -> bool:
+	if not map.in_bounds(t.x, t.y):
+		return false
+	var i := map.idx(t.x, t.y)
+	return map.pools[i] != 0 if type == BASIN else map.barriers[i] != 0
+
+
+## Darf das Stück hier stehen? Über Straßen führt es nur quer: Mauern bekommen dort ein Tor, Kanäle eine Brücke.
+## planned: Felder (Vector2i -> true), die im selben Zug mitgebaut werden.
+func can_place(type: String, x: int, y: int, planned := {}) -> bool:
+	if not map.in_bounds(x, y):
+		return false
+	var i := map.idx(x, y)
+	if map.occupant[i] != 0 or map.trees[i] != 0 or map.is_rock(x, y) or map.is_water(x, y) or not map.is_flat(x, y) or map.aqueducts[i] != 0:
+		return false
+	if type == BASIN:
+		if map.pools[i] != 0 or map.barriers[i] != 0:
+			return false
+	elif map.barriers[i] == BARRIERS.find(type) or map.pools[i] != 0:
+		return false
+	if map.roads[i] == 0:
+		return true
+	# Säulen dürfen frei auf Plätzen stehen, man geht zwischen ihnen hindurch
+	if type == "colonnade" and map.roads[i] == CityMap.PLAZA:
+		return true
+	return _crosses(type, x, y, planned)
+
+
+func _crosses(type: String, x: int, y: int, planned := {}) -> bool:
+	for k in 4:
+		var t: Vector2i = Vector2i(x, y) + Walker.DIRS[k]
+		if not map.has_road(t.x, t.y):
+			continue
+		if _in_layer(type, t) or planned.has(t):
+			return false
+		var side: Vector2i = Vector2i(x, y) + Walker.DIRS[(k + 1) % 4]
+		var other: Vector2i = Vector2i(x, y) + Walker.DIRS[(k + 3) % 4]
+		if map.has_road(side.x, side.y) or map.has_road(other.x, other.y):
+			return false
+	return true
+
+
+## Darf durch das vorhandene Stück eine Straße geführt werden?
+func road_fits(x: int, y: int) -> bool:
+	var i := map.idx(x, y)
+	if map.barriers[i] == 0 and map.pools[i] == 0:
+		return true
+	var type := BASIN if map.pools[i] != 0 else barrier_at(x, y)
+	if type == "colonnade":
+		return true
+	var m := mask(type, x, y)
+	if m != 5 and m != 10 and m & (m - 1) != 0:
+		return false
+	for k in 4:
+		var t: Vector2i = Vector2i(x, y) + Walker.DIRS[k]
+		if m >> k & 1 and map.has_road(t.x, t.y):
+			return false
+	return true
+
+
+## Anschlüsse als Bits in der Reihenfolge von Walker.DIRS. Verschiedene Mauerarten schließen aneinander an.
+func mask(type: String, x: int, y: int, planned := {}) -> int:
+	var m := 0
+	for k in 4:
+		var t: Vector2i = Vector2i(x, y) + Walker.DIRS[k]
+		if _in_layer(type, t) or planned.has(t):
+			m |= 1 << k
+	return m
+
+
+## 0 = kein Tor, sonst Verlauf der Mauer (5 = entlang x, 10 = entlang y)
+func gate(x: int, y: int) -> int:
+	var i := map.idx(x, y)
+	if map.roads[i] == 0 or map.barriers[i] == 0 or map.barriers[i] == BARRIERS.find("colonnade") and map.roads[i] == CityMap.PLAZA:
+		return 0
+	var m := mask("fence", x, y)
+	if m & 5:
+		return 5
+	if m & 10:
+		return 10
+	return 10 if map.has_road(x + 1, y) or map.has_road(x - 1, y) else 5
+
+
+func place(type: String, x: int, y: int) -> bool:
+	var cost := int(Defs.building(type).cost)
+	var need := City.materials_for(type)
+	if not can_place(type, x, y) or not city.can_pay(cost) or not city.missing_materials(need).is_empty():
+		return false
+	city.spend(cost, "construction")
+	city.use_materials(need)
+	var i := map.idx(x, y)
+	if type == BASIN:
+		map.pools[i] = 1
+	else:
+		map.barriers[i] = BARRIERS.find(type)
+	_touch(x, y)
+	return true
+
+
+func remove(x: int, y: int) -> void:
+	var i := map.idx(x, y)
+	map.barriers[i] = 0
+	map.pools[i] = 0
+	_touch(x, y)
+
+
+func _touch(x: int, y: int) -> void:
+	city.mark_beauty()
+	city.tiles_changed.emit(Rect2i(x - 1, y - 1, 3, 3))
+	changed.emit(Rect2i(x - 1, y - 1, 3, 3))
+
+
+# ================================================================ Pflaster
+## Muster lassen sich über Straßen, Feldwege und andere Plätze legen. Treppen brauchen einen Hang.
+func can_pave(type: String, x: int, y: int) -> bool:
+	if not map.in_bounds(x, y):
+		return false
+	var i := map.idx(x, y)
+	if type == "stairs" and map.is_flat(x, y):
+		return false
+	if map.roads[i] == CityMap.PLAZA:
+		return map.paving[i] != PAVINGS.find(type)
+	return city.can_place_plaza(x, y)
+
+
+func pave(type: String, x: int, y: int) -> bool:
+	if not can_pave(type, x, y):
+		return false
+	var i := map.idx(x, y)
+	var before := map.paving[i]
+	map.paving[i] = PAVINGS.find(type)
+	if not city.pave_plaza(x, y, int(Defs.building(type).cost)):
+		map.paving[i] = before
+		return false
+	return true
+
+
+# ================================================================ Terrassen
+## Höhe, auf die eine Terrasse gelegt wird: die des Feldes, an dem das Ziehen beginnt
+func level_at(x: int, y: int) -> int:
+	var w := map.size + 1
+	var i := y * w + x
+	return mini(mini(map.heights[i], map.heights[i + 1]), mini(map.heights[i + w], map.heights[i + w + 1]))
+
+
+## Neue Höhen (Ecke -> Höhe) für eine Terrasse. Ringsum darf der Hang höchstens einen Schritt je Feld steigen,
+## sonst verdeckt er, was dahinter liegt; wo er steiler würde, wird er bis ins gewachsene Gelände angeglichen.
+func grading(r: Rect2i, level: int) -> Dictionary:
+	var out := {}
+	var w := map.size + 1
+	var reach := 0
+	for d in range(1, STEEPEST + 1):     # so weit hinaus, wie der Hang vom Terrassenboden abweicht
+		var moved := false
+		for q: Vector2i in _ring(r, d):
+			if q.x >= 0 and q.y >= 0 and q.x < w and q.y < w and absi(map.heights[q.y * w + q.x] - level) > 1:
+				moved = true
+				break
+		if not moved:
+			break
+		reach = d
+	for y in range(maxi(r.position.y - reach, 0), mini(r.end.y + reach, map.size) + 1):
+		for x in range(maxi(r.position.x - reach, 0), mini(r.end.x + reach, map.size) + 1):
+			var d := maxi(maxi(r.position.x - x, x - r.end.x), 0) + maxi(maxi(r.position.y - y, y - r.end.y), 0)
+			var h := map.heights[y * w + x]
+			var to := clampi(h, level - d, level + d)
+			if to != h:
+				out[Vector2i(x, y)] = to
+	return out
+
+
+## Lässt sich das Rechteck ebnen? Bebautes, Fels und Wasser dürfen dabei nicht bewegt werden.
+func can_level(r: Rect2i, level: int) -> bool:
+	if r.position.x < 1 or r.position.y < 1 or r.end.x >= map.size or r.end.y >= map.size:
+		return false
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			if map.is_rock(x, y) or map.is_water(x, y):
+				return false
+	for q: Vector2i in grading(r, level):
+		for o: Vector2i in [Vector2i(0, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1)]:
+			var t := q + o
+			if map.in_bounds(t.x, t.y) and (_built(map.idx(t.x, t.y)) or map.is_rock(t.x, t.y) or map.is_water(t.x, t.y)):
+				return false
+	return true
+
+
+func _built(i: int) -> bool:
+	return map.occupant[i] != 0 or map.roads[i] != 0 or map.aqueducts[i] != 0 or map.barriers[i] != 0 or map.pools[i] != 0
+
+
+## Ecken im Abstand d rings um das Rechteck
+static func _ring(r: Rect2i, d: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for x in range(r.position.x - d, r.end.x + d + 1):
+		out.append(Vector2i(x, r.position.y - d))
+		out.append(Vector2i(x, r.end.y + d))
+	for y in range(r.position.y - d + 1, r.end.y + d):
+		out.append(Vector2i(r.position.x - d, y))
+		out.append(Vector2i(r.end.x + d, y))
+	return out
+
+
+func level_cost(r: Rect2i, level: int) -> int:
+	var w := map.size + 1
+	var n := 0
+	var moved := grading(r, level)
+	for q: Vector2i in moved:
+		n += absi(map.heights[q.y * w + q.x] - int(moved[q]))
+	return n * int(Defs.building("terrace").cost)
+
+
+## Ebnet das Rechteck. Hänge, die dadurch am Rand entstehen, werden als Stützmauer gemauert.
+func make_level(r: Rect2i, level: int) -> bool:
+	var cost := level_cost(r, level)
+	if cost == 0 or not can_level(r, level) or not city.can_pay(cost):
+		return false
+	city.spend(cost, "construction")
+	var w := map.size + 1
+	var moved := grading(r, level)
+	var area := r.grow(2)
+	for q: Vector2i in moved:
+		map.heights[q.y * w + q.x] = moved[q]
+		area = area.expand(q + Vector2i.ONE).expand(q - Vector2i.ONE)
+	for y in range(r.position.y - 1, r.end.y + 1):
+		for x in range(r.position.x - 1, r.end.x + 1):
+			var i := map.idx(x, y)
+			if map.roads[i] == 0:
+				map.paving[i] = 0 if map.is_flat(x, y) or map.occupant[i] != 0 else RETAINING
+				map.trees[i] = 0
+	city.heights_changed.emit()
+	city.tiles_changed.emit(area.intersection(Rect2i(0, 0, map.size, map.size)))
+	return true
+
+
+# ================================================================ Frei gestellte Deko
+func can_put(type: String, at: Vector2) -> bool:
+	var t := Vector2i(at.floor())
+	if not map.in_bounds(t.x, t.y) or props.size() >= MAX_PROPS:
+		return false
+	var i := map.idx(t.x, t.y)
+	if map.occupant[i] != 0 or map.is_rock(t.x, t.y) or map.trees[i] != 0 or map.aqueducts[i] != 0:
+		return false
+	if map.is_water(t.x, t.y) or map.pools[i] != 0:
+		return Defs.building(type).get("on_water", false)
+	if Defs.building(type).get("on_water", false):
+		return false
+	# auf der Fahrbahn stünde alles im Weg, auf Plätzen darf man stellen
+	if map.roads[i] == CityMap.ROAD or map.roads[i] == CityMap.PATH:
+		return false
+	for p in props:
+		if absf(p.x - at.x) < 0.10 and absf(p.y - at.y) < 0.10:
+			return false
+	return true
+
+
+func put(type: String, at: Vector2, rot: int) -> bool:
+	var cost := int(Defs.building(type).cost)
+	var need := City.materials_for(type)
+	if not can_put(type, at) or not city.can_pay(cost) or not city.missing_materials(need).is_empty():
+		return false
+	city.spend(cost, "construction")
+	city.use_materials(need)
+	props.append({"k": type, "x": snappedf(at.x, 0.01), "y": snappedf(at.y, 0.01), "r": posmod(rot, 4)})
+	city.mark_beauty()
+	props_changed.emit()
+	return true
+
+
+func props_in(r: Rect2i) -> Array[Dictionary]:
+	return props.filter(func(p: Dictionary) -> bool: return r.has_point(Vector2i(floori(p.x), floori(p.y))))
+
+
+## Räumt alles, was in diesem Rechteck frei steht; gibt die Anzahl zurück
+func clear_props(r: Rect2i) -> int:
+	var gone := props_in(r)
+	if gone.is_empty():
+		return 0
+	for p in gone:
+		props.erase(p)
+	city.mark_beauty()
+	props_changed.emit()
+	return gone.size()
+
+
+## [x, y, Größe, Wert, Reichweite] für die Attraktivität; nahe beieinander Stehendes zählt nur begrenzt
+func beauty_sources() -> Array:
+	var out := []
+	var n := map.size
+	for i in n * n:
+		var type := ""
+		if map.barriers[i] != 0:
+			type = BARRIERS[map.barriers[i]]
+		elif map.pools[i] != 0:
+			type = BASIN
+		elif map.roads[i] == CityMap.PLAZA:
+			type = PAVINGS[map.paving[i]] if map.paving[i] < PAVINGS.size() else "plaza"
+		if type == "":
+			continue
+		var d: Array = Defs.building(type).desirability
+		if int(d[0]) != 0:
+			out.append([i % n, i / n, 1, float(d[0]), int(d[1])])
+	var per_tile := {}
+	for p in props:
+		var t := Vector2i(floori(p.x), floori(p.y))
+		var d: Array = Defs.building(p.k).desirability
+		per_tile[t] = minf(per_tile.get(t, 0.0) + float(d[0]), 5.0)
+	for t: Vector2i in per_tile:
+		out.append([t.x, t.y, 1, per_tile[t], 2])
+	return out
+
+
+## Für Rückgängig: nimmt Stücke weg und stellt andere hin
+func swap_props(gone: Array, back: Array) -> void:
+	for p: Dictionary in gone:
+		props.erase(p)
+	for p: Dictionary in back:
+		if can_put(p.k, Vector2(p.x, p.y)):
+			props.append(p)
+	city.mark_beauty()
+	props_changed.emit()
+
+
+func props_to_array() -> Array:
+	return props.map(func(p: Dictionary) -> Array: return [p.k, p.x, p.y, p.r])
+
+
+func props_from_array(a: Array) -> void:
+	props.clear()
+	for e: Array in a:
+		if not Defs.building(e[0]).is_empty():
+			props.append({"k": e[0], "x": float(e[1]), "y": float(e[2]), "r": int(e[3])})

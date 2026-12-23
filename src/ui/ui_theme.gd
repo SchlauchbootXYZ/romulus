@@ -63,6 +63,11 @@ static func _box(bg: Color, border: Color, bw := 1, radius := 3, margin := 8.0) 
 	return s
 
 
+## Dunkler Kasten für Hinweise in der Stadtansicht
+static func tip_box() -> StyleBoxFlat:
+	return _box(DARK, GOLD, 1, 5, 12.0)
+
+
 ## Bilderrahmen in Bronze, Gold und Rot
 static func frame_box() -> StyleBoxFlat:
 	var s := _box(BRONZE.darkened(0.45), GOLD, 3, 2, 0.0)

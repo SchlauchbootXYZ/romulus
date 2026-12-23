@@ -5,6 +5,7 @@ extends Node2D
 signal view_turned
 signal overlay_changed(kind: String)
 signal building_clicked(b: Building)
+signal person_clicked(who: Dictionary)     ## {} = Klick ins Leere, Hinweis schließen
 signal menu_requested              ## Rechtsklick auf freies Gelände
 signal hover_changed(tile: Vector2i)
 signal tool_changed(tool: String)
@@ -22,7 +23,10 @@ var objects: ObjectLayer
 var ghosts: Node2D
 var camera: CameraController
 
-var tool := ""                  ## "", "road", "path", "plaza", "demolish", "move" oder Gebäudetyp
+var tool := ""                  ## "", "road", "path", "plaza", "demolish", "move", "copy", "paste" oder Gebäudetyp
+var blueprint: Blueprint               ## kopierter Ausschnitt für das Werkzeug "paste"
+## Gestaltung neuer Gebäude: Bauform (-1 = zufällig), Dachfarbe, Putz
+var look := [-1, 0, 0]
 var moving: Building = null     ## Gebäude, das mit dem Werkzeug „move“ versetzt wird
 var hover := Vector2i(-1, -1)
 var drag_start := Vector2i(-1, -1)
@@ -46,6 +50,9 @@ func setup(c: City) -> void:
 	Defs.view_turn = 0
 	Defs.view_size = float(c.map.size)
 	Defs.relief = c.map.heights
+	c.heights_changed.connect(func():
+		Defs.relief = c.map.heights
+		terrain.update_heights())
 	terrain = TerrainLayer.new()
 	add_child(terrain)
 	terrain.setup(c.map)
@@ -137,6 +144,8 @@ func turn_view(step: int) -> void:
 
 
 func can_rotate_building() -> bool:
+	if tool == "paste":
+		return true
 	if tool == "":
 		return selected != null and Building.turns(selected.type) > 1
 	return Building.turns(_tool_type()) > 1
@@ -150,9 +159,17 @@ func rotate_tool(step: int) -> void:
 		return
 	if tool == "":
 		if selected:
+			city.history.begin("Drehen")
 			city.rotate_building(selected, step)
+			city.history.commit()
 			objects.set_highlight(selected.id)
 			Audio.play("click", -6.0)
+		return
+	if tool == "paste":
+		for i in posmod(step, 4):
+			blueprint = blueprint.turned()
+		Audio.play("click", -6.0)
+		_update_preview()
 		return
 	turn = posmod((turn if turn >= 0 else _plan_rot()) + step, Building.turns(_tool_type()))
 	Audio.play("click", -6.0)
@@ -176,6 +193,76 @@ func set_tool(t: String) -> void:
 	tool_changed.emit(tool)
 	if t != "":
 		select(null)
+
+
+## Wechselt Bauform (0), Dachfarbe (1) oder Putz (2): beim Bauen für das nächste Haus, sonst beim ausgewählten.
+func cycle_look(part: int, step := 1) -> bool:
+	var b: Building = selected if tool == "" else null
+	if b == null and not can_style(tool):
+		return false
+	var n := look_count(b.type if b else tool, part, b)
+	if n <= 1:
+		return false
+	if b:
+		var l := b.look()
+		l[part] = posmod(int(l[part]) % n + step, n)
+		set_building_look(b, l)
+	else:
+		look[part] = posmod(int(look[part]) + step + int(part == 0), n + int(part == 0)) - int(part == 0)
+		_update_preview()
+	Audio.play("click", -6.0)
+	return true
+
+
+func set_building_look(b: Building, l: Array) -> void:
+	city.history.begin("Gestaltung")
+	city.set_look(b, l)
+	city.history.commit()
+
+
+static func can_style(type: String) -> bool:
+	return type in ["house", "villa"] or type in Defs.VARIED_SPRITES
+
+
+static func look_count(type: String, part: int, b: Building = null) -> int:
+	if type in Defs.VARIED_SPRITES:
+		return 2 if part == 0 else 1
+	if type not in ["house", "villa"]:
+		return 1
+	if part == 0:
+		return Defs.house_skins("pleb" if type == "house" else "villa", b.level if b else 4)
+	return Defs.ROOF_COLORS.size() if part == 1 else Defs.PLASTER_COLORS.size()
+
+
+func _look_text() -> String:
+	if not can_style(tool):
+		return ""
+	var out := " · V: " + ("Bauform zufällig" if look[0] < 0 else "Bauform %d" % (look[0] + 1))
+	if tool in ["house", "villa"]:
+		out += " · B: Dach %s · N: Putz %s" % [Defs.ROOF_COLORS[look[1]][0], Defs.PLASTER_COLORS[look[2]][0]]
+	return out
+
+
+func undo() -> void:
+	var what := city.history.undo()
+	if what != "":
+		_after_undo("Rückgängig: " + what)
+
+
+func redo() -> void:
+	var what := city.history.redo()
+	if what != "":
+		_after_undo("Wiederhergestellt: " + what)
+
+
+func _after_undo(text: String) -> void:
+	if selected and not city.buildings.has(selected.id):
+		select(null)
+	if moving and not city.buildings.has(moving.id):
+		set_tool("")
+	_update_preview()
+	Audio.play("click", -6.0)
+	city.message.emit(text, "info", Vector2i(-1, -1))
 
 
 ## Gebäudetyp, um den es beim aktuellen Werkzeug geht
@@ -223,6 +310,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion:
 		_update_hover()
+		if Decor.is_prop(tool):
+			_update_preview()      # folgt dem Zeiger stufenlos
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT:
@@ -302,7 +391,40 @@ func _update_preview() -> void:
 		marker.queue_redraw()
 		placement_hint.emit("", true)
 		return
-	match tool:
+	match _tool_group():
+		"line":
+			_plan_line()
+			hint = "%s – %s" % [Defs.building(tool).name, _price(tool, _planned_count())]
+			hint_ok = _planned_count() > 0
+			if _plan_tiles.any(func(e): return not e[1] and city.map.has_road(e[0].x, e[0].y)):
+				hint += " · nur quer über gerade Straßen"
+		"paving":
+			var cost := 0
+			for t: Vector2i in _rect_tiles(drag_start if dragging else hover, hover):
+				var ok := city.decor.can_pave(tool, t.x, t.y)
+				if ok:
+					cost += int(Defs.building(tool).cost)
+				_plan_tiles.append([t, ok and city.can_pay(cost) and _enough(tool, _planned_count() + 1)])
+			hint = "%s – %s" % [Defs.building(tool).name, _price(tool, _planned_count())]
+			hint_ok = _planned_count() > 0
+			if tool == "stairs" and not hint_ok:
+				hint += " · nur am Hang"
+		"terrace":
+			var r := _rect(drag_start if dragging else hover, hover)
+			var level := city.decor.level_at(drag_start.x, drag_start.y) if dragging else city.decor.level_at(hover.x, hover.y)
+			var cost := city.decor.level_cost(r, level)
+			hint_ok = city.decor.can_level(r, level) and city.can_pay(cost)
+			for t: Vector2i in _rect_tiles(r.position, r.end - Vector2i.ONE):
+				_plan_tiles.append([t, hint_ok])
+			hint = "Terrasse ebnen – %d Dn" % cost if cost > 0 else "Terrasse ebnen · vom ebenen Feld in den Hang ziehen"
+			if not hint_ok:
+				hint += " · hier zu steil oder bebaut"
+		"prop":
+			var at := _prop_spot()
+			var ok := city.decor.can_put(tool, at)
+			_plan.append({"type": tool, "x": hover.x, "y": hover.y, "at": at, "ok": ok and city.can_pay(int(Defs.building(tool).cost)) and _enough(tool, 1), "key": DecorView.prop_key(tool, maxi(turn, 0))})
+			hint = "%s – %s · E/Q dreht · Umschalt: am Raster" % [Defs.building(tool).name, _price(tool, 1)]
+			hint_ok = _plan[0].ok
 		"road", "path", "plaza":
 			var from := drag_start if dragging else hover
 			var tiles := _rect_tiles(from, hover) if tool == "plaza" else _road_path(from, hover)
@@ -326,7 +448,7 @@ func _update_preview() -> void:
 				blocked = blocked or not ok
 				_plan_tiles.append([t, ok])
 			hint = "%s – %d Dn" % [Defs.building(tool).name, cost]
-			hint_ok = cost <= city.treasury and not (blocked and cost == 0)
+			hint_ok = city.can_pay(cost) and not (blocked and cost == 0)
 		"aqueduct":
 			var tiles := _road_path(drag_start if dragging else hover, hover)
 			var planned := {}
@@ -342,17 +464,42 @@ func _update_preview() -> void:
 				if ok:
 					cost += price
 					count += 1
-				_plan.append({"type": tool, "x": t.x, "y": t.y, "ok": ok and cost <= city.treasury and _enough(tool, count), "mask": city.aqueducts.mask(t.x, t.y, planned)})
+				_plan.append({"type": tool, "x": t.x, "y": t.y, "ok": ok and city.can_pay(cost) and _enough(tool, count), "mask": city.aqueducts.mask(t.x, t.y, planned)})
 			hint = "%s – %s" % [Defs.building(tool).name, _price(tool, count)]
-			hint_ok = cost > 0 and cost <= city.treasury and _enough(tool, count)
+			hint_ok = cost > 0 and city.can_pay(cost) and _enough(tool, count)
 			if _plan.any(func(e): return not e.ok and city.map.has_road(e.x, e.y)):
 				hint += " · nur quer über gerade Straßen"
+		"copy":
+			var r := _rect(drag_start if dragging else hover, hover)
+			for t: Vector2i in _rect_tiles(r.position, r.end - Vector2i.ONE):
+				_plan_tiles.append([t, true])
+			hint = "Bereich kopieren: Rechteck aufziehen"
+		"paste":
+			var o := hover - blueprint.size / 2
+			var payable := city.can_pay(blueprint.cost()) and city.missing_materials(blueprint.materials()).is_empty()
+			var fits := 0
+			for e: Array in blueprint.check(city, o):
+				var ok: bool = e[2] and payable
+				fits += int(ok)
+				match e[0]:
+					"building":
+						_plan.append({"type": e[3].t, "x": e[1].x, "y": e[1].y, "ok": ok, "rot": e[3].rot, "look": e[3].look})
+					"prop":
+						_plan.append({"type": e[3].k, "x": e[1].x, "y": e[1].y, "at": Vector2(o) + e[3].at, "ok": ok, "key": DecorView.prop_key(e[3].k, e[3].r)})
+					_:
+						_plan_tiles.append([e[1], ok])
+			hint = "Einfügen – %s Dn" % blueprint.cost()
+			var need := blueprint.materials()
+			if not need.is_empty():
+				hint += ", " + City.materials_text(need)
+			hint += " · E/Q dreht" if payable else " · dafür reicht die Kasse oder das Material nicht"
+			hint_ok = fits > 0
 		"demolish":
 			var r := _rect(drag_start if dragging else hover, hover)
 			for y in range(r.position.y, r.end.y):
 				for x in range(r.position.x, r.end.x):
 					var i := city.map.idx(x, y)
-					if city.map.occupant[i] != 0 or city.map.roads[i] != 0 or city.map.trees[i] != 0 or city.map.aqueducts[i] != 0:
+					if city.map.occupant[i] != 0 or city.map.roads[i] != 0 or city.map.trees[i] != 0 or city.map.aqueducts[i] != 0 or city.map.barriers[i] != 0 or city.map.pools[i] != 0 or not city.decor.props_in(Rect2i(x, y, 1, 1)).is_empty():
 						_plan_tiles.append([Vector2i(x, y), false])
 			hint = "Abreißen / Roden" if not _plan_tiles.is_empty() else ""
 		"move":
@@ -381,7 +528,7 @@ func _update_preview() -> void:
 					var x := r.position.x
 					while x == r.position.x or x + s <= r.end.x:
 						var chk := city.can_place(tool, x, y)
-						var ok: bool = chk.ok and city.treasury >= cost + int(def.cost) and _enough(tool, count + 1)
+						var ok: bool = chk.ok and city.can_pay(cost + int(def.cost)) and _enough(tool, count + 1)
 						if ok:
 							cost += int(def.cost)
 							count += 1
@@ -402,9 +549,51 @@ func _update_preview() -> void:
 					hint += " · keine Straße in der Nähe"
 			if Building.turns(tool) > 1:
 				hint += " · E/Q dreht"
+			hint += _look_text()
 	_show_ghosts()
 	marker.queue_redraw()
 	placement_hint.emit(hint, hint_ok)
+
+
+## Werkzeuge mit gleichem Ablauf; alles andere trägt seinen eigenen Namen
+func _tool_group() -> String:
+	if Decor.is_line(tool):
+		return "line"
+	if tool != "plaza" and Decor.is_paving(tool):
+		return "paving"
+	return "prop" if Decor.is_prop(tool) else tool
+
+
+func _planned_count() -> int:
+	return _plan_tiles.filter(func(e): return e[1]).size()
+
+
+## Mauern folgen einer Strecke, Becken füllen das ganze Rechteck.
+func _plan_line() -> void:
+	var from := drag_start if dragging else hover
+	var tiles := _rect_tiles(from, hover) if tool == Decor.BASIN else _road_path(from, hover)
+	var planned := {}
+	for t: Vector2i in tiles:
+		planned[t] = true
+	var count := 0
+	for t: Vector2i in tiles:
+		if tool != Decor.BASIN and city.decor.barrier_at(t.x, t.y) == tool:
+			continue
+		var ok := city.decor.can_place(tool, t.x, t.y, planned)
+		if ok:
+			count += 1
+			ok = city.can_pay(int(Defs.building(tool).cost) * count) and _enough(tool, count)
+		_plan_tiles.append([t, ok])
+		if tool != Decor.BASIN:
+			var gated := ok and city.map.has_road(t.x, t.y) and not (tool == "colonnade" and city.map.roads[city.map.idx(t.x, t.y)] == CityMap.PLAZA)
+			var m := city.decor.mask(tool, t.x, t.y, planned)
+			_plan.append({"type": tool, "x": t.x, "y": t.y, "ok": ok, "key": DecorView.barrier_key(tool, m, (10 if m & 10 else 5) if gated else 0)})
+
+
+## Standort in Feldkoordinaten: genau unter dem Mauszeiger, mit Umschalt auf halbe Felder gerundet
+func _prop_spot() -> Vector2:
+	var p := Defs.screen_to_tile(get_global_mouse_position())
+	return (p * 2.0).round() / 2.0 if Input.is_key_pressed(KEY_SHIFT) else p
 
 
 func _enough(type: String, count: int) -> bool:
@@ -473,6 +662,11 @@ func _road_path(a: Vector2i, b: Vector2i) -> Array:
 
 func _apply() -> void:
 	if tool == "":
+		var who := objects.person_at(get_global_mouse_position())
+		person_clicked.emit(who)
+		if not who.is_empty():
+			Audio.play("click", -8.0)
+			return
 		var b := city.building_at(hover.x, hover.y)
 		select(b)
 		if b:
@@ -480,11 +674,39 @@ func _apply() -> void:
 			Audio.play("click")
 		return
 	if tool == "move":
+		city.history.begin("Versetzen")
 		_drop_moved()
+		city.history.commit()
+		return
+	if tool == "copy":
+		var bp := Blueprint.take(city, _rect(drag_start, hover))
+		if bp.is_empty():
+			placement_hint.emit("Hier gibt es nichts zu kopieren", false)
+			return
+		blueprint = bp
+		set_tool("paste")
+		Audio.play("click")
 		return
 	var built := 0
+	city.history.begin({"demolish": "Abreißen", "paste": "Einfügen"}.get(tool, Defs.building(tool).get("name", "Bauen")))
 	var before := city.treasury
-	match tool:
+	match _tool_group():
+		"line":
+			for e in _plan_tiles:
+				if e[1] and city.decor.place(tool, e[0].x, e[0].y):
+					built += 1
+		"paving":
+			for e in _plan_tiles:
+				if e[1] and city.decor.pave(tool, e[0].x, e[0].y):
+					built += 1
+		"terrace":
+			var r := _rect(drag_start, hover)
+			if city.decor.make_level(r, city.decor.level_at(drag_start.x, drag_start.y)):
+				built = 1
+		"prop":
+			for e in _plan:
+				if e.ok and city.decor.put(tool, e.at, maxi(turn, 0)):
+					built += 1
 		"road":
 			for e in _plan_tiles:
 				if e[1] and (city.place_road(e[0].x, e[0].y) or city.upgrade_path(e[0].x, e[0].y)):
@@ -501,16 +723,23 @@ func _apply() -> void:
 			for e in _plan:
 				if e.ok and city.aqueducts.place(e.x, e.y):
 					built += 1
+		"paste":
+			if city.can_pay(blueprint.cost()) and city.missing_materials(blueprint.materials()).is_empty():
+				built = blueprint.build(city, hover - blueprint.size / 2)
 		"demolish":
 			for e in _plan_tiles:
 				if city.demolish(e[0].x, e[0].y) >= 0:
 					built += 1
 		_:
 			for e in _plan:
-				if e.ok and city.place(e.type, e.x, e.y, false, turn):
+				var b: Building = city.place(e.type, e.x, e.y, false, turn) if e.ok else null
+				if b:
 					built += 1
+					if can_style(tool) and look != [-1, 0, 0]:
+						city.set_look(b, [b.variant if look[0] < 0 else look[0], look[1], look[2]])
+	city.history.commit()
 	if built > 0:
-		Audio.play({"demolish": "demolish", "road": "road", "path": "road", "plaza": "road", "aqueduct": "road"}.get(tool, "build"))
+		Audio.play({"demolish": "demolish", "road": "road", "path": "road", "plaza": "road", "aqueduct": "road", "paving": "road"}.get(_tool_group(), "build"))
 		_float_cost(before - city.treasury)
 	_update_preview()
 
@@ -608,7 +837,9 @@ func _show_ghosts() -> void:
 		var top := Defs.site(Vector2(e.x, e.y), int(Defs.building(e.type).size))
 		var sc := Sprites.scale_of(key)
 		sp.scale = Vector2(sc, sc)
-		sp.position = top - Sprites.anchor(key) * sc
+		sp.position = (Defs.tile_to_screen(e.at) if e.has("at") else top) - Sprites.anchor(key) * sc
+		var l: Array = e.look if e.has("look") else look if can_style(e.type) else [0, 0, 0]
+		sp.material = objects.paint_material(key, l[1], l[2])
 		sp.modulate = Color(1, 1, 1, 0.75) if e.ok else Color(1.0, 0.45, 0.4, 0.5)
 		i += 1
 	for j in range(i, _ghost_pool.size()):
@@ -625,21 +856,27 @@ func _ghost_key(e: Dictionary) -> String:
 		"aqueduct":
 			return ObjectLayer.aqueduct_key(e.mask, false)
 		"house":
-			return "house_pleb_4_0" + suffix   # zeigt, wohin sich das Haus wendet
+			return "house_pleb_4_%d%s" % [_ghost_form(e, 9), suffix]   # zeigt, wohin sich das Haus wendet
 		"villa":
-			return "house_villa_1_0" + suffix
+			return "house_villa_1_%d%s" % [_ghost_form(e, 4), suffix]
 		"farm_wheat", "farm_vegetables", "farm_olives", "farm_vines":
 			return type + "_4" + suffix
 		_ when type in Defs.VARIED_SPRITES:
-			return type + "_0"
-		"fishing_wharf", "dock":
+			return "%s_%d" % [type, _ghost_form(e, 2)]
+		_ when Defs.building(type).get("requires", "") == "shore":
 			var side: String = e.get("side", "")
 			return "%s_%s" % [type, Building.SIDES[(maxi(Building.SIDES.find(side), 0) + Defs.view_turn) % 4]]
 	return type + suffix
 
 
+func _ghost_form(e: Dictionary, n: int) -> int:
+	return maxi(int(e.look[0] if e.has("look") else look[0]), 0) % n
+
+
 func _draw_marker() -> void:
 	for e in _plan:
+		if e.has("at") or Decor.is_line(e.type):
+			continue
 		_diamond(Vector2(e.x, e.y), int(Defs.building(e.type).size), OK_COLOR if e.ok else BAD_COLOR)
 	for e in _plan_tiles:
 		var col := BAD_COLOR if tool == "demolish" else (OK_COLOR if e[1] else BAD_COLOR)

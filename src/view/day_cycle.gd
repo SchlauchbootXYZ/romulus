@@ -24,6 +24,8 @@ const SEASONS := [
 ]
 
 var hour := 9.5
+var held := false                      ## Fotomodus: Uhrzeit und Wetter bleiben, wie sie eingestellt sind
+var held_weather := Vector3.ZERO       ## Regen, Nässe, Nebel
 var view: CityView
 var weather := Weather.new()
 var _tint: CanvasModulate
@@ -44,6 +46,12 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
+	if held:
+		weather.rain = held_weather.x
+		weather.wet = held_weather.y
+		weather.mist = held_weather.z
+		_apply()
+		return
 	if Game.SPEEDS[Game.speed_index] > 0 and not Game.args.has("hour"):
 		hour = fmod(hour + delta * 24.0 / DAY_SECONDS * (NIGHT_SPEED if darkness(hour) > 0.5 else 1.0), 24.0)
 	weather.update(delta * float(Game.SPEEDS[Game.speed_index] > 0), hour, int(view.city.tick / Defs.TICKS_PER_MONTH) % 12)
@@ -52,7 +60,7 @@ func _process(delta: float) -> void:
 
 func _apply() -> void:
 	# Mit Overlay oder abgeschaltet bleibt es heller Tag
-	var day := not Settings.day_night or view.overlay != ""
+	var day := not Settings.day_night and not held or view.overlay != ""
 	var clear := 0.0 if view.overlay != "" else 1.0      # Karten mit Overlay zeigen kein Wetter
 	var rain := weather.rain * clear
 	_tint.color = (Color.WHITE if day else light_at(hour)) * Color.WHITE.lerp(Color(0.74, 0.79, 0.86), rain)

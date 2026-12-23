@@ -137,10 +137,38 @@ func _rebuild() -> void:
 			_ruin(b)
 		"waterworks":
 			_waterworks(b)
+	_perks(b)
 	if b.needs_workers() > 0:
 		_workers(b)
 	if b.kind not in ["decoration", "ruin"]:
 		_risks(b)
+	if b.is_house() and b.level > 0 and b.burning <= 0:
+		_style(b)
+
+
+## Was das Gebäude für die ganze Stadt bewirkt
+func _perks(b: Building) -> void:
+	var lines := PackedStringArray()
+	var perks: Dictionary = b.def.get("perks", {})
+	for what: String in perks:
+		var v := float(perks[what])
+		match what:
+			"tax":
+				lines.append("Steuern +%d %%" % roundi(v * 100))
+			"sell":
+				lines.append("Verkaufspreise +%d %%" % roundi(v * 100))
+			"route":
+				lines.append("Seerouten −%d %% Kosten" % roundi(v * 100))
+			"visits":
+				lines.append("Schiffe kommen %d %% früher" % roundi(v * 100))
+			"cargo":
+				lines.append("Schiffsladung +%d je Ware" % int(v))
+			"favor":
+				lines.append("Gunst aller Götter +%d" % int(v))
+			"mood":
+				lines.append("Stimmung +%d" % int(v))
+	if not lines.is_empty():
+		_row("Wirkung", ", ".join(lines))
 
 
 func _subtitle(b: Building) -> String:
@@ -155,7 +183,7 @@ func _subtitle(b: Building) -> String:
 			return "Lager · %d von %d Einheiten" % [b.stock_total(), b.capacity_storage()]
 		"service":
 			return Defs.SERVICE_NAMES.get(b.def.service, "Dienst")
-		"decoration":
+		"decoration", "public":
 			var d: Array = b.def.desirability
 			return "Schmuck · Attraktivität %+d, Reichweite %d" % [int(d[0]), int(d[1])]
 	return Defs.BUILD_CATEGORY_NAMES.get(b.def.get("category", ""), "")
@@ -238,6 +266,69 @@ func _house(b: Building) -> void:
 		var l := UITheme.label("Höchste Stufe erreicht – ein Schmuckstück der Stadt!", "Small")
 		l.add_theme_color_override("font_color", UITheme.GOOD)
 		_body.add_child(l)
+
+
+## Bauform, Dachfarbe und Putz zum Anklicken
+func _style(b: Building) -> void:
+	_body.add_child(HSeparator.new())
+	var forms := CityView.look_count(b.type, 0, b)
+	var h := UITheme.hbox(6)
+	var c := UITheme.label("Bauform")
+	c.add_theme_color_override("font_color", UITheme.INK_DIM)
+	c.custom_minimum_size.x = 80
+	h.add_child(c)
+	for step: int in [-1, 1]:
+		var btn := UITheme.button("‹" if step < 0 else "›", func():
+			hud.view.cycle_look(0, step)
+			refresh_soon(), "")
+		btn.custom_minimum_size = Vector2(34, 30)
+		btn.tooltip_text = "Andere Bauform (V)"
+		h.add_child(btn)
+		if step < 0:
+			var n := UITheme.label("%d von %d" % [b.variant % forms + 1, forms], "Value", 15)
+			n.custom_minimum_size.x = 74
+			n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			h.add_child(n)
+	_body.add_child(h)
+	for part: int in [1, 2]:
+		var colors: Array = Defs.ROOF_COLORS if part == 1 else Defs.PLASTER_COLORS
+		var row := UITheme.hbox(6)
+		var cap := UITheme.label("Dach" if part == 1 else "Putz")
+		cap.add_theme_color_override("font_color", UITheme.INK_DIM)
+		cap.custom_minimum_size.x = 80
+		row.add_child(cap)
+		for i in colors.size():
+			row.add_child(_swatch(b, part, i, colors[i]))
+		_body.add_child(row)
+
+
+func _swatch(b: Building, part: int, i: int, color: Array) -> Button:
+	var s := Button.new()
+	s.focus_mode = Control.FOCUS_NONE
+	s.custom_minimum_size = Vector2(28, 28)
+	s.tooltip_text = "%s (%s)" % [color[0], "B" if part == 1 else "N"]
+	var on := int(b.look()[part]) == i
+	for state: String in ["normal", "hover", "pressed"]:
+		var box := StyleBoxFlat.new()
+		box.bg_color = color[1] if i > 0 else Color(1, 1, 1, 0.35)
+		box.set_corner_radius_all(14)
+		box.set_border_width_all(3 if on else 2 if state == "hover" else 1)
+		box.border_color = UITheme.INK if on or state == "hover" else UITheme.INK_DIM
+		s.add_theme_stylebox_override(state, box)
+	if i == 0:
+		s.text = "–"
+	s.pressed.connect(func():
+		var l := b.look()
+		l[part] = i
+		hud.view.set_building_look(b, l)
+		Audio.play("click", -6.0)
+		refresh_soon())
+	return s
+
+
+## Neu aufbauen, sobald der laufende Klick abgeschlossen ist
+func refresh_soon() -> void:
+	_rebuild.call_deferred()
 
 
 func _needs(b: Building, lvl: int) -> void:
