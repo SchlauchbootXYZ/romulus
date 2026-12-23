@@ -23,6 +23,17 @@ freies Spiel ohne Kampagne, für Linux, Windows und macOS.
 - **Licht und Wetter**: Schatten wandern mit der Sonne, Regenschauer machen die Straßen nass, morgens steht Nebel über den Wiesen.
 - **Tag und Nacht, vier Jahreszeiten**: Abends leuchten Fenster und Straßenlaternen, im Herbst färbt sich das Laub.
 - **Gärten und Parks**: sechs Baumarten, Hecken, Blumenbeete, Peristylgarten, Park und Heiliger Hain.
+- **Schönbau**: Mauern, Hecken, Zäune, Balustraden und Säulengänge zum Ziehen mit Toren über den Wegen, sechs Pflaster-
+  und Mosaikmuster, Wasserbecken und Kanäle, Springbrunnen in drei Größen und 16 Schmuckstücke, die frei neben dem Raster stehen.
+- **Terrassen und Freitreppen** machen Hänge zu Bauland, mit Stützmauern, die von selbst entstehen.
+- **Häuser gestalten**: Dachfarbe, Putz und Bauform lassen sich für jedes Haus einzeln wählen.
+- **Prachtbauten**: Senat, Kaiserpalast, Basilika, Rundtempel, Statthaltersitz, Tempelbezirk, Triumphbogen, Siegessäule und Koloss.
+  Jeder wirkt auf die ganze Stadt, etwa auf Steuern, Stimmung oder die Gunst der Götter.
+- **Hafenviertel**: Werft, Zollhaus, Speicherhof, Leuchtturm, Kriegshafen, Bootssteg und Uferpromenade. Kornfrachter,
+  Galeeren, Fischer, Lastkähne und Lustsegler beleben das Wasser.
+- **Werkzeuge**: Rückgängig und Wiederholen, ganze Viertel kopieren, Fotomodus mit freier Tageszeit und Wetter,
+  Kreativmodus ohne Kosten und Rangsperren.
+- **Wer ist das?** Ein Klick auf eine Figur zeigt Rolle, Namen und womit sie gerade beschäftigt ist.
 - **Aquädukte**: Ein Schöpfwerk am Ufer hebt Wasser in die Bogenleitung. Sie überquert Straßen und speist Nymphäen,
   die ganze Viertel versorgen und Brände seltener machen.
 - **Ziele** führen auf Wunsch durch den Aufbau, von den ersten Häusern bis zum Triumphbogen. Rom belohnt jedes mit Geld.
@@ -33,7 +44,7 @@ freies Spiel ohne Kampagne, für Linux, Windows und macOS.
   Waren stapeln sich und fahren auf Karren durch die Stadt.
 - **Wirtschaftskreisläufe**: Farmen, Fischer, Holzfäller, Tongruben, Steinbrüche, Marmorbrüche und Eisenminen,
   Werkstätten für Keramik, Olivenöl, Wein, Möbel und Waffen. Lager und Kornspeicher, Märkte mit Einkäufern.
-  64 Gebäude und Anlagen, 16 Waren.
+  110 Gebäude und Anlagen, 16 Waren.
 - **Baustoffe**: Gebaut wird mit Holz, Stein, Ton und Marmor. Ein Vorrat reicht für den Anfang, danach liefern eigene
   Betriebe oder der Handel. Ein Abriss bringt die Hälfte zurück.
 - **Sechs Gottheiten** (Jupiter, Ceres, Neptun, Venus, Merkur, Vulcanus) mit Gunst, Segen, Zorn
@@ -60,6 +71,16 @@ freies Spiel ohne Kampagne, für Linux, Windows und macOS.
 |---|---|
 | ![Stadtgründung](docs/screenshots/kartenwahl.jpg) | ![Rangaufstieg](docs/screenshots/rangaufstieg.jpg) |
 | ![Weltkarte und Handel](docs/screenshots/weltkarte.jpg) | ![Berater](docs/screenshots/berater.jpg) |
+
+![Regierungsviertel mit allen Prachtbauten](docs/screenshots/prachtbauten.jpg)
+
+![Hafenviertel mit Leuchtturm, Werft und Kriegshafen](docs/screenshots/hafen.jpg)
+
+| | |
+|---|---|
+| ![Garten mit Mosaik, Becken und Brunnen](docs/screenshots/schoenbau.jpg) | ![Terrassengarten am Hang](docs/screenshots/terrassen.jpg) |
+| ![Rollenhinweis zu einem Priester](docs/screenshots/rollenhinweis.jpg) | ![Regierungsviertel bei Nacht](docs/screenshots/prachtbauten_nacht.jpg) |
+| ![Häuser in eigenen Farben](docs/screenshots/farben.jpg) | ![Fotomodus am Abend](docs/screenshots/fotomodus.jpg) |
 
 ![Nahansicht mit Forum, Platz und Theater](docs/screenshots/platz.jpg)
 
@@ -137,6 +158,11 @@ wo die Spielstände liegen, steht auf der [Download-Seite](DOWNLOAD.md#starten).
 | R / F | Straße / Feldweg bauen |
 | Bild ab / Bild auf | Ansicht der Stadt drehen (auch über die Knöpfe an der Übersichtskarte) |
 | E / Q | Gebäude vor dem Bauen oder ausgewähltes Gebäude drehen, sonst die Ansicht |
+| V / B / N | Bauform, Dachfarbe und Putz wechseln, vor dem Bauen oder am ausgewählten Haus |
+| Strg + Z / Strg + Y | letzten Bauschritt zurücknehmen / wiederholen |
+| Strg + C | Bereich kopieren: Fläche aufziehen, dann absetzen (E / Q dreht) |
+| F12 | Fotomodus |
+| Umschalt beim Setzen von Schmuck | am Raster ausrichten |
 | Entf / X | Abriss |
 | Tab | nächstes Overlay |
 | M | Weltkarte (Mausrad zoomt, Ziehen verschiebt) |

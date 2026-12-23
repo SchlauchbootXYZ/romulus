@@ -58,6 +58,60 @@ Bäume (Eiche, Pinie, Zypresse, Olive, Mandel, Palme), Hecke, Blumenbeet und Gar
 baubar; Peristylgarten (2×2) und Park (3×3) ab Vicus, Heiliger Hain (4×4) ab Municipium. Sie heben die
 Attraktivität und brauchen weder Arbeiter noch Straßenanschluss.
 
+## Schönbau
+
+* **Mauern & Co.** (`Decor.BARRIERS`: Mauer, Hecke, Zaun, Balustrade, Säulengang) liegen auf einer eigenen Kartenebene
+  (`CityMap.barriers`) und werden als Linie gezogen. Das Bild folgt den Nachbarn (16 Verbindungen), über Wegen entsteht von selbst ein Tor.
+* **Pflaster**: Marmor, Basalt, Ziegel, Mosaik, Kies und Treppen sind Plätze mit Muster (`CityMap.paving`), frei mischbar.
+  Mosaikfelder setzen sich im Shader zu einem gerahmten Bild zusammen.
+* **Terrassen**: Ziehen ebnet die Fläche auf die Höhe des ersten Feldes. Ringsum steigt der Hang höchstens einen Schritt je Feld
+  (`Decor.grading` gleicht ihn bis ins gewachsene Gelände an), die Ränder werden als Stützmauer gezeichnet. Bebautes, Fels und Wasser
+  bewegen sich nie. Treppen brauchen einen Hang; ihre Stufen folgen den Höhenlinien.
+* **Becken und Kanäle** (`CityMap.pools`) sind Zierwasser; Wege führen als Steg darüber.
+* **Schmuckstücke** (`Decor.props`) stehen neben dem Raster, vier Richtungen, auch auf Plätzen. Umschalt richtet sie am Raster aus.
+* **Gestaltung**: `Building.look()` = Bauform, Dachfarbe, Putz. Umgefärbt wird im Shader über Farbflächen (`<Bild>_m`,
+  `render_all.py --masks`), Licht und Zeichnung bleiben erhalten.
+
+## Prachtbauten
+
+Wirkungen stehen als `perks` in `buildings.json` und gelten stadtweit (`City.perk`), solange das Gebäude Personal und Straßenanschluss hat.
+Denkmäler wirken immer. Jeden dieser Bauten gibt es nur einmal. Die Summe der Stimmungspunkte ist auf 12 begrenzt.
+
+| Gebäude | Größe | Rang | Wirkung |
+|---|---|---|---|
+| Statthaltersitz | 4×4 | Municipium | Steuern +5 %, Stimmung +1 |
+| Siegessäule | 2×2 | Municipium | Stimmung +1 |
+| Senat | 4×4 | Colonia | Steuern +20 %, Stimmung +1 |
+| Basilika | 4×4 | Colonia | Verkaufspreise +10 %, Stimmung +1 |
+| Rundtempel | 4×4 | Colonia | Gunst aller Götter +10, Stimmung +1 |
+| Triumphbogen | 3×3 | Urbs | Stimmung +2 |
+| Koloss | 3×3 | Urbs | Stimmung +3 |
+| Tempelbezirk | 6×6 | Urbs | Gunst aller Götter +20, Stimmung +2 |
+| Kaiserpalast | 6×6 | Urbs | Steuern +10 %, Stimmung +5 |
+
+## Hafen & Ufer
+
+| Gebäude | Wirkung |
+|---|---|
+| Hafen | Anlegeplatz für Handelsschiffe |
+| Zollhaus | Verkaufspreise +10 % |
+| Werft | Schiffe handeln 60 statt 40 Einheiten je Ware |
+| Speicherhof | Lager mit 640 Einheiten |
+| Leuchtturm | Schiffe kommen 25 % früher wieder, Stimmung +1 |
+| Kriegshafen | Seerouten kosten 25 % weniger, Stimmung +1 |
+| Bootssteg, Uferpromenade | Schmuck am Wasser |
+
+Kornstädte schicken Zweimaster (`ship_corbita`). Alle übrigen Boote (`src/view/boats.gd`) sind reine Darstellung: Sie gehören zu
+Ufergebäuden, meiden Land, Bauten und Brücken und liegen nachts größtenteils still.
+
+## Werkzeuge
+
+* **Rückgängig/Wiederholen** (`src/sim/history.gd`): Jeder Bauschritt merkt sich veränderte Kartenebenen, Gebäude, Schmuck, Geld und Baustoffe.
+* **Kopieren** (`src/sim/blueprint.gd`): Eine Fläche samt Wegen, Pflaster, Mauern, Schmuck und Gestaltung wird zum drehbaren Bauplan.
+* **Fotomodus** (`src/ui/photo_mode.gd`): blendet die Oberfläche aus, Tageszeit und Wetter sind frei wählbar, ohne die Simulation zu ändern.
+* **Kreativmodus** (`City.creative`): keine Kosten, keine Baustoffe, keine Rangsperren. Wählbar beim Gründen oder im Spielmenü.
+* **Rollenhinweis** (`src/view/roles.gd`, `src/ui/person_tip.gd`): Ein Klick auf eine Figur zeigt Rolle, Namen und Tätigkeit.
+
 ## Wohnen
 
 **Wohnhaus (2×2)** – Plebejer, stellen 40 % ihrer Bewohner als Arbeitskräfte.
