@@ -1359,3 +1359,77 @@ func test_picking_on_hills() -> void:
 	Defs.view_size = before[0]
 	Defs.view_turn = before[1]
 	Defs.relief = before[2]
+
+
+# ---------------------------------------------------------------- Klang
+func _tile_where(c: City, fits: Callable) -> Vector2:
+	for y in range(8, c.map.size - 8):
+		for x in range(8, c.map.size - 8):
+			if fits.call(x, y):
+				return Vector2(x + 0.5, y + 0.5)
+	return Vector2(-1, -1)
+
+
+func test_soundscape() -> void:
+	for loop: String in Soundscape.LOOPS:
+		check(Audio.sound_stream("amb_" + loop) != null, "Schleife %s ist vorhanden" % loop)
+	for spot: String in Soundscape.SPOTS:
+		for file: String in Soundscape.SPOTS[spot][0]:
+			check(Audio.sound_stream("spot_" + file) != null, "Laut %s ist vorhanden" % file)
+	for hand: String in Soundscape.STRIKES:
+		check(Audio.sound_stream("spot_" + Soundscape.STRIKES[hand][0]) != null, "Schlag von %s ist vorhanden" % hand)
+	for type: String in Soundscape.SOURCES.keys() + Soundscape.SPOT_HOMES.keys():
+		check(not Defs.building(type).is_empty(), "Klangquelle %s ist ein Gebäude" % type)
+	var before := [Defs.view_size, Defs.view_turn, Defs.relief]
+	Defs.view_turn = 0
+	var sound := Soundscape.new()
+	var frame := Vector2(1600, 900)
+	var at := func(c: City, tile: Vector2, zoom := 1.0, dark := 0.0, rain := 0.0, month := 5) -> Dictionary:
+		Defs.view_size = float(c.map.size)
+		Defs.relief = c.map.heights
+		return sound.hear(Rect2(Defs.tile_to_screen(tile) - frame / zoom * 0.5, frame / zoom), zoom, dark, rain, month)
+	var level := func(heard: Dictionary, loop: String) -> float: return heard.loops[loop][0]
+
+	var bay := City.create("campania")
+	sound.listen_to(bay)
+	var open: Vector2 = _tile_where(bay, func(x, y): return bay.map.get_terrain(x, y) == CityMap.T.DEEP and sound.is_sea(x, y))
+	check(open.x >= 0.0, "das Meer wird erkannt")
+	var coast: Dictionary = at.call(bay, open)
+	check(level.call(coast, "sea") > 0.4 and level.call(coast, "market") == 0.0, "am Meer rauscht die Brandung, nicht der Markt")
+	check(coast.spots.has("gull"), "am Meer rufen Möwen")
+
+	var c := City.create("tiber")
+	DemoBuilder.build(c, 4, true)
+	run_months(c, 6)
+	sound.listen_to(c)
+	var seas := 0
+	for y in c.map.size:
+		for x in c.map.size:
+			seas += int(c.map.is_water(x, y) and sound.is_sea(x, y))
+	check(seas == 0, "der Tiber ist kein Meer (%d Felder)" % seas)
+	var market: Building = null
+	for b: Building in c.buildings.values():
+		if b.type == "market" and WorkScenes.is_working(b, c):
+			market = b
+	check(market != null, "ein Markt ist in Betrieb")
+	var day: Dictionary = at.call(c, market.center())
+	check(level.call(day, "market") > 0.4, "am Markt herrscht Gedränge")
+	check(level.call(at.call(c, market.center(), 1.0, 1.0), "market") < level.call(day, "market") * 0.5, "nachts ist der Markt still")
+	check(level.call(at.call(c, market.center(), 0.35), "wind") > level.call(day, "wind"), "aus der Höhe hört man mehr Wind")
+	var right: Dictionary = at.call(c, market.center() + Vector2(-4, 4))
+	check(right.loops.market[1].x > Defs.tile_to_screen(market.center() + Vector2(-4, 4)).x, "der Markt klingt von dort, wo er steht")
+	var grove: Vector2 = _tile_where(c, func(x, y): return c.map.trees[c.map.idx(x, y)] != 0 and c.map.trees[c.map.idx(x + 3, y + 3)] != 0)
+	var noon: Dictionary = at.call(c, grove)
+	var midnight: Dictionary = at.call(c, grove, 1.0, 1.0)
+	check(level.call(noon, "birds") > 0.2 and level.call(noon, "night") == 0.0, "tags singen Vögel")
+	check(level.call(midnight, "night") > 0.2 and level.call(midnight, "birds") == 0.0, "nachts zirpen Grillen")
+	check(midnight.spots.has("owl") and not noon.spots.has("owl"), "nachts ruft das Käuzchen")
+	check(level.call(at.call(c, grove, 1.0, 1.0, 0.0, 0), "night") == 0.0, "im Januar gibt es keine Grillen")
+	check(level.call(at.call(c, grove, 1.0, 0.0, 1.0), "birds") < level.call(noon, "birds") * 0.3, "im Regen schweigen die Vögel")
+	c.start_fire(market)
+	sound.listen_to(c)
+	check(level.call(at.call(c, market.center()), "fire") > 0.5, "ein Brand prasselt")
+	sound.free()
+	Defs.view_size = before[0]
+	Defs.view_turn = before[1]
+	Defs.relief = before[2]

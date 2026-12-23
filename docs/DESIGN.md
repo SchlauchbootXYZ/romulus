@@ -390,7 +390,14 @@ kein Handel, Import oder Export (mit Mindestvorrat).
 
 * Zwei Musikstücke in dorischen Modi (Harfe/Lyra per Karplus-Strong, Flöte, Bordun, Rahmentrommel),
   als gemischte Playlist mit Ein- und Ausblenden und Pausen von 6–14 s zwischen den Stücken.
-* Umgebungsschleife im Spiel (Wind, Vogelgezwitscher, fernes Stadtgemurmel), Effekte für Bauen, Straße, Abriss, Münzen
-  (Handel), Alarm (Feuer, Einsturz, Zorn) und Fanfare (Rang, Segen), mit leichter Tonhöhenvariation.
-* Eigene Busse für Musik, Effekte und Umgebung; die Regler wirken sofort.
-* Alles wird von `tools/audio/gen_audio.py` synthetisiert, es gibt keine fremden Aufnahmen.
+* Effekte für Bauen, Straße, Abriss, Münzen (Handel), Alarm (Feuer, Einsturz, Zorn) und Fanfare (Rang, Segen), mit
+  leichter Tonhöhenvariation.
+* Umgebung (`src/view/soundscape.gd`): Viermal je Sekunde wird geprüft, was im Bild ist. Daraus ergeben sich Pegel und
+  Richtung von zwölf Schleifen: Wind, Vögel, Grillen, Brandung, Fluss, Brunnen, Feuer, Straße, Markt, Hafen, Arena und
+  Wagenrennen. Nahe der Bildmitte ist alles lauter, aus der Höhe überwiegt der Wind.
+* Dazu einzelne Laute: Möwen, Käuzchen, Hunde, Schweine, Tempel- und Hafenglocke, Lyra im Theater. Hammer, Meißel, Axt und
+  Säge klingen, wenn die Figur im Bild zuschlägt.
+* Nachts wird es in der Stadt still, im Regen schweigen Vögel und Grillen, im Winter gibt es keine Grillen. In der Pause
+  verstummt die Stadt bis auf ein leises Raunen, die Natur bleibt. Große Fenster dämpfen alles.
+* Eigene Busse und Regler für Musik, Effekte und Umgebungsgeräusche; die Regler wirken sofort.
+* Alles wird von `gen_audio.py` und `gen_ambience.py` in `tools/audio` synthetisiert, es gibt keine fremden Aufnahmen.

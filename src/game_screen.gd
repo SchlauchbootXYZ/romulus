@@ -23,15 +23,14 @@ func setup(c: City) -> void:
 	add_child(hud)
 	hud.setup(self)
 	Audio.start_music()
-	Audio.set_ambience(true)
+	var sound := Soundscape.new()
+	sound.is_busy = hud.is_modal_open
+	view.add_child(sound)
+	sound.setup(view)
 	c.month_passed.connect(func():
 		if Settings.autosave and c.month_index() % 12 == 0:
 			Game.take_snapshot()
 			Game.save_in_background("Autosave"))
-
-
-func _exit_tree() -> void:
-	Audio.set_ambience(false)
 
 
 func _process(delta: float) -> void:

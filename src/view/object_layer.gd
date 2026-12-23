@@ -546,7 +546,7 @@ func _build_work(b: Building, sig: int) -> Dictionary:
 			if sp:
 				sp.modulate = tint
 				nodes.append(sp)
-				var act := {"sprite": sp, "def": a, "key": WorkScenes.sprite_of(a), "phase": fmod(b.id * 0.37 + n * 0.29, 1.0), "tint": tint, "frame": -1}
+				var act := {"sprite": sp, "def": a, "key": WorkScenes.sprite_of(a), "phase": WorkScenes.phase(b, n), "tint": tint, "frame": -1}
 				if a.has("sparks"):
 					act["sparks"] = _sparks()
 					nodes.append(act.sparks)

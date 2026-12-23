@@ -232,14 +232,15 @@ static func tile_to_screen(t: Vector2) -> Vector2:
 
 ## Kontinuierliche Feldkoordinate aus Bildschirmposition
 static func screen_to_tile(p: Vector2) -> Vector2:
-	var t := _flat_tile(p)
+	var t := flat_tile(p)
 	# das Gelände hebt den Punkt an: so lange nachführen, bis Feld und Höhe zusammenpassen
 	for i in 0 if relief.is_empty() else 14:
-		t = _flat_tile(p + Vector2(0.0, lift(t)))
+		t = flat_tile(p + Vector2(0.0, lift(t)))
 	return t
 
 
-static func _flat_tile(p: Vector2) -> Vector2:
+## Feldkoordinate, als wäre das Gelände eben
+static func flat_tile(p: Vector2) -> Vector2:
 	var a := p.x / HALF_W
 	var b := p.y / HALF_H
 	return from_view(Vector2((a + b) * 0.5, (b - a) * 0.5))

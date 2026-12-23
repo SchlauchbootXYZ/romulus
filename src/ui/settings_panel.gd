@@ -14,6 +14,7 @@ func _ready() -> void:
 	_slider(g, "Gesamtlautstärke", Settings.master_volume, 0.0, 1.0, 0.05, func(v): Settings.master_volume = v)
 	_slider(g, "Musik", Settings.music_volume, 0.0, 1.0, 0.05, func(v): Settings.music_volume = v)
 	_slider(g, "Effekte", Settings.sfx_volume, 0.0, 1.0, 0.05, func(v): Settings.sfx_volume = v)
+	_slider(g, "Umgebungsgeräusche", Settings.ambience_volume, 0.0, 1.0, 0.05, func(v): Settings.ambience_volume = v)
 	_slider(g, "Größe der Oberfläche", Settings.ui_scale, 0.75, 1.75, 0.05, func(v): Settings.ui_scale = v, true)
 	_choice(g, "Grafik", ["Niedrig", "Mittel", "Hoch"], Settings.quality, func(i): Settings.quality = i)
 	_check(g, "Bildrate anzeigen", Settings.show_fps, func(on): Settings.show_fps = on)

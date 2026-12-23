@@ -263,6 +263,11 @@ static func actors(b: Building) -> Array:
 	return list.slice(0, ceili(list.size() * clampf(b.efficiency(), 0.0, 1.0)))
 
 
+## Versatz im Bewegungszyklus, damit nicht alle im Gleichtakt arbeiten; n = Platz in actors()
+static func phase(b: Building, n: int) -> float:
+	return fmod(b.id * 0.37 + n * 0.29, 1.0)
+
+
 ## [[Ware, Ort], …]
 static func piles(b: Building) -> Array:
 	var out := []

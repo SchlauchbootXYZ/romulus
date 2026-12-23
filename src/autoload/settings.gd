@@ -8,6 +8,7 @@ const PATH := "user://settings.cfg"
 var master_volume := 0.8
 var music_volume := 0.6
 var sfx_volume := 0.8
+var ambience_volume := 0.8
 var ui_scale := 1.0
 var fullscreen := false
 var edge_scroll := true
@@ -70,6 +71,7 @@ func load_settings() -> void:
 	master_volume = cfg.get_value("audio", "master", master_volume)
 	music_volume = cfg.get_value("audio", "music", music_volume)
 	sfx_volume = cfg.get_value("audio", "sfx", sfx_volume)
+	ambience_volume = cfg.get_value("audio", "ambience", sfx_volume)
 	ui_scale = cfg.get_value("display", "ui_scale", ui_scale)
 	fullscreen = cfg.get_value("display", "fullscreen", fullscreen)
 	edge_scroll = cfg.get_value("game", "edge_scroll", edge_scroll)
@@ -86,6 +88,7 @@ func save_settings() -> void:
 	cfg.set_value("audio", "master", master_volume)
 	cfg.set_value("audio", "music", music_volume)
 	cfg.set_value("audio", "sfx", sfx_volume)
+	cfg.set_value("audio", "ambience", ambience_volume)
 	cfg.set_value("display", "ui_scale", ui_scale)
 	cfg.set_value("display", "fullscreen", fullscreen)
 	cfg.set_value("game", "edge_scroll", edge_scroll)
