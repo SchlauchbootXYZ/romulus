@@ -329,21 +329,20 @@ func market_building(b: Building) -> void:
 	var wanted := _market_wants(b)
 	if wanted.is_empty():
 		return
+	# Der Gang soll sich lohnen: Ein ferner Speicher mit allem, was ausgegangen ist, schlägt den nahen mit einem Rest Fisch.
 	var best: Building = null
-	var best_d := 1 << 30
+	var best_score := 0.0
 	for s: Building in city.buildings.values():
 		if s.kind != "storage" or not s.is_active() or not city.connected(b.access, s.access):
 			continue
-		var has := false
-		for g in wanted:
-			if int(s.stock.get(g, 0)) > 0:
-				has = true
-				break
-		if not has:
-			continue
-		var d := absi(s.x - b.x) + absi(s.y - b.y)
-		if d < best_d:
-			best_d = d
+		var gain := 0.0
+		for g: String in wanted:
+			var target := _market_target(g)
+			var have := int(b.stock.get(g, 0))
+			gain += minf(int(s.stock.get(g, 0)), target - have) / target * (2.0 if have == 0 else 1.0)
+		var score := gain / (absi(s.x - b.x) + absi(s.y - b.y) + 20.0)
+		if score > best_score:
+			best_score = score
 			best = s
 	if best == null:
 		return
@@ -351,6 +350,10 @@ func market_building(b: Building) -> void:
 	w.target = best.id
 	if not _go(w, best.access):
 		_remove(w)
+
+
+static func _market_target(good: String) -> int:
+	return MARKET_FOOD_TARGET if Defs.goods[good].category == "food" else MARKET_GOODS_TARGET
 
 
 func _market_wants(b: Building) -> Array:
@@ -436,7 +439,10 @@ func find_destination(good: String, amount: int, from: Building) -> Building:
 			"storage":
 				if not d.is_active() or not d.accept.get(good, false):
 					continue
-				if d.stock_total() + d.incoming + amount > d.capacity_storage():
+				var room := d.capacity_storage()
+				if d.def.get("storage") == "goods" and Defs.goods[good].category != "goods":
+					room = int(room * Defs.RAW_SHARE)
+				if d.stock_total() + d.incoming + amount > room:
 					continue
 				# Nahrung bevorzugt in den Kornspeicher
 				if Defs.goods[good].category == "food" and d.def.get("storage") == "food":
@@ -523,8 +529,7 @@ func _pickup(w: Walker) -> void:
 	else:
 		var total := 0
 		for g in _market_wants(home):
-			var target := MARKET_FOOD_TARGET if Defs.goods[g].category == "food" else MARKET_GOODS_TARGET
-			var want := maxi(0, target - int(home.stock.get(g, 0)))
+			var want := maxi(0, _market_target(g) - int(home.stock.get(g, 0)))
 			var take := mini(want, int(s.stock.get(g, 0)))
 			take = mini(take, 160 - total)
 			if take > 0:

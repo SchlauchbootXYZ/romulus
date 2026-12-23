@@ -687,6 +687,61 @@ func test_materials() -> void:
 	check(due > 0 and int(c.records.this.upkeep) >= due, "Instandhaltung kostet jeden Monat Geld")
 
 
+## Abgabe an Rom, Steuerunmut und Lagerregeln
+func test_balance() -> void:
+	var last := 0.0
+	for r: Dictionary in Defs.ranks:
+		check(float(r.tribute) >= last and float(r.tribute) < 0.5, "%s: Abgabe steigt mit dem Rang und bleibt unter der Hälfte" % r.name)
+		last = float(r.tribute)
+	var c := City.create("tiber")
+	DemoBuilder.build(c, 3)
+	run_months(c, 7)
+	check(int(c.records.this.taxes) > 0 and int(c.records.this.tribute) == 0, "Kleine Orte geben nichts ab")
+	c.rank = 4
+	var taxes := int(c.records.this.taxes)
+	run_months(c, 1)
+	taxes = int(c.records.this.taxes) - taxes
+	check(absi(int(c.records.this.tribute) - roundi(taxes * c.tribute_rate())) <= 1, "Eine Colonia gibt ihren Anteil der Steuern ab")
+	var d: Dictionary = c.to_dict()
+	d.records.this.erase("tribute")
+	d.records.last.erase("tribute")
+	check(City.from_dict(JSON.parse_string(JSON.stringify(d))).records.this.tribute == 0, "Ältere Spielstände kennen die Abgabe noch nicht")
+
+	# Ab 10 % kostet jeder Prozentpunkt mehr Stimmung
+	var moods := []
+	for rate: int in [9, 10, 11, 12]:
+		c.tax_rate = rate
+		c.sentiment = 50.0
+		c._update_sentiment()
+		moods.append(c.sentiment)
+	check(moods[0] - moods[1] > 0.5 and moods[2] - moods[3] > (moods[0] - moods[1]) * 1.5, "Hohe Steuern verärgern überproportional")
+
+	# Ein Berg Ton lässt im Lagerhaus Platz für Keramik
+	c = City.create("tiber")
+	var o := _free_spot(c, 12)
+	for i in 12:
+		c.place_road(o.x + i, o.y + 3)
+	var store := c.place("warehouse", o.x, o.y, true)
+	var pit := c.place("house", o.x + 4, o.y + 1, true)
+	c._recompute_roads()
+	store.workers = 6
+	store.stock = {"clay": int(store.capacity_storage() * Defs.RAW_SHARE)}
+	check(c.walker_ai.find_destination("clay", 10, pit) == null, "Rohstoffe füllen das Lagerhaus nicht ganz")
+	check(c.walker_ai.find_destination("pottery", 10, pit) == store, "Für fertige Waren bleibt Platz")
+
+	# Die Einkäuferin geht dorthin, wo sie das Fehlende bekommt, auch wenn näher ein Rest liegt
+	var far := c.place("warehouse", o.x + 9, o.y, true)
+	var market := c.place("market", o.x + 3, o.y + 4, true)
+	c._recompute_roads()
+	for b: Building in [far, market]:
+		b.workers = b.needs_workers()
+	store.stock = {"fish": 2}
+	far.stock = {"pottery": 40, "oil": 40, "wheat": 80}
+	c.walker_ai.market_building(market)
+	var buyers := c.walkers.values().filter(func(w: Walker) -> bool: return w.role == "buyer")
+	check(buyers.size() == 1 and buyers[0].target == far.id, "Einkäuferin wählt den lohnenden Speicher")
+
+
 func _any_site(c: City, type: String) -> bool:
 	for y in c.map.size:
 		for x in c.map.size:
