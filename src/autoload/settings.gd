@@ -42,6 +42,10 @@ func _register_inputs() -> void:
 	_add("tool_demolish", [KEY_DELETE, KEY_BACKSPACE, KEY_X])
 	_add("world_map", [KEY_M])
 	_add("quicksave", [KEY_F5])
+	_add("photo_mode", [KEY_F12])
+	_add("look_form", [KEY_V])
+	_add("look_roof", [KEY_B])
+	_add("look_plaster", [KEY_N])
 	_add("quickload", [KEY_F9])
 	_add("overlay_next", [KEY_TAB])
 

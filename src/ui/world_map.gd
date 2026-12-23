@@ -382,7 +382,7 @@ func _fill_panel() -> void:
 			if trade.open_route(_selected):
 				Audio.play("fanfare")
 				_fill_panel())
-		b.disabled = city.treasury < cost
+		b.disabled = not city.can_pay(cost)
 		_panel_body.add_child(b)
 	var blocker := trade.blocker(_selected)
 	if blocker != "":

@@ -442,6 +442,38 @@ func test_passersby() -> void:
 	check(Passersby.target(900, 1.0) < Passersby.target(900, 0.0) / 2, "Nachts ist weniger los")
 
 
+func test_roles() -> void:
+	var missing := []
+	for key: String in Sprites.entries:
+		if (key.begins_with("walker_") or key.begins_with("worker_")) and key != "worker_ball" and Roles.about(key, 1).is_empty():
+			missing.append(key)
+	check(missing.is_empty(), "Jede Figur kennt ihre Rolle (fehlt: %s)" % ", ".join(missing))
+	check(Roles.name_of(7, false) == Roles.name_of(7, false) and Roles.name_of(7, true).split(" ")[0].ends_with("a"), "Namen bleiben fest, Frauen tragen den Namen ihrer Familie")
+	var c := City.create("tiber")
+	DemoBuilder.build(c, 3)
+	run_months(c, 2)
+	var carter: Walker = null
+	for i in 3000:
+		c.step()
+		for w: Walker in c.walkers.values():
+			if w.role == "cart" and w.cargo.size() > 0 and c.buildings.has(w.target) and w.state != Walker.State.RETURN:
+				carter = w
+		if carter:
+			break
+	check(carter != null and Roles.about("walker_cart", carter.id, carter, null, c).text.contains(c.buildings[carter.target].name()), "Der Fuhrmann nennt Ladung und Ziel")
+	var view := CityView.new()
+	add_child(view)
+	view.setup(c)
+	view.objects._process(0.1)
+	var id: int = carter.id
+	var sp: Sprite2D = view.objects._walkers[id]
+	view.objects._strollers.clear()
+	var hit := view.objects.person_at(ObjectLayer.body_of(sp, sp.get_meta("key")).get_center())
+	check(not hit.is_empty() and Roles.PEOPLE.size() > 70, "Ein Klick trifft die Figur")
+	check(view.objects.person_at(Vector2(-90000, 0)).is_empty(), "Ein Klick daneben trifft niemanden")
+	view.free()
+
+
 func test_sports() -> void:
 	var c := City.create("tiber")
 	DemoBuilder.build(c, 3)
@@ -532,7 +564,7 @@ func test_day_and_seasons() -> void:
 	check(DayCycle.darkness(0.0) == 1.0 and DayCycle.glow_at(23.0) == 1.0, "Nachts brennen die Lampen")
 	var missing := []
 	for key: String in Sprites.entries:
-		if key.begins_with("house_") and not key.ends_with("_n") and not key.contains("_0_0") and not Sprites.has(key + "_n"):
+		if key.begins_with("house_") and not key.ends_with("_n") and not key.ends_with("_m") and not key.contains("_0_0") and not Sprites.has(key + "_n"):
 			missing.append(key)
 	check(missing.is_empty(), "Nachtlicht für alle Häuser: %s" % [missing])
 	var c := City.create("tiber")
@@ -801,7 +833,13 @@ func test_sprites_complete() -> void:
 			if not Sprites.has("aqueduct_%d%s" % [m, suffix]):
 				missing.append("aqueduct_%d%s" % [m, suffix])
 	for id: String in Defs.buildings:
-		if Defs.buildings[id].kind in ["road", "path", "plaza", "aqueduct"]:
+		if Defs.buildings[id].kind in ["road", "path", "plaza", "aqueduct", "paving", "terrace", "pool"]:
+			continue
+		if id in Decor.BARRIERS:
+			for piece in range(16).map(func(m): return str(m)) + ["gate_5", "gate_10"]:
+				for s in ["", "_s"]:
+					if not Sprites.has("%s_%s%s" % [id, piece, s]):
+						missing.append("%s_%s%s" % [id, piece, s])
 			continue
 		for r in Building.turns(id):
 			for variant in 12:
@@ -817,6 +855,218 @@ func test_sprites_complete() -> void:
 					if key != "" and not Sprites.has(key) and not missing.has(key):
 						missing.append(key)
 	check(missing.is_empty(), "Alle Gebäudebilder vorhanden (%d fehlen: %s)" % [missing.size(), missing.slice(0, 8)])
+
+
+# ================================================================ Schönbau
+func _bare_city() -> Array:
+	var c := City.create("tiber")
+	var o := _free_spot(c, 9)
+	c.treasury = 5000
+	return [c, o]
+
+
+func test_barriers() -> void:
+	var s := _bare_city()
+	var c: City = s[0]
+	var o: Vector2i = s[1]
+	for i in 5:
+		check(c.decor.place("hedge_row", o.x + i, o.y + 2), "Hecke lässt sich ziehen")
+	check(c.decor.mask("hedge_row", o.x, o.y + 2) == 1 and c.decor.mask("hedge_row", o.x + 2, o.y + 2) == 5, "Hecke schließt an")
+	check(not c.map.is_free(o.x + 2, o.y + 2) and not c.can_place("well", o.x + 2, o.y + 2).ok, "Auf einer Hecke steht nichts anderes")
+	check(c.treasury < 5000, "Hecken kosten Geld")
+	for i in 5:
+		c.place_road(o.x + 2, o.y + i)
+	check(c.map.has_road(o.x + 2, o.y + 2) and c.decor.gate(o.x + 2, o.y + 2) == 5, "Straße quer durch die Hecke ergibt ein Tor")
+	check(not c.place_road(o.x + 3, o.y + 2), "Längs durch die Hecke führt keine Straße")
+	c._recompute_roads()
+	check(c.connected(o + Vector2i(2, 0), o + Vector2i(2, 4)), "Durch das Tor kommt man hindurch")
+	check(not c.decor.can_place("wall_stone", o.x + 2, o.y + 1), "Zwei Tore stehen nicht direkt hintereinander")
+	c.demolish(o.x, o.y + 2)
+	check(c.decor.barrier_at(o.x, o.y + 2) == "" and c.map.is_free(o.x, o.y + 2), "Hecke lässt sich abreißen")
+	c.demolish(o.x + 2, o.y + 2)
+	check(c.map.has_road(o.x + 2, o.y + 2) and c.decor.gate(o.x + 2, o.y + 2) == 0, "Abriss des Tors lässt die Straße stehen")
+
+
+func test_paving_and_props() -> void:
+	var s := _bare_city()
+	var c: City = s[0]
+	var o: Vector2i = s[1]
+	check(c.decor.pave("paving_mosaic", o.x, o.y) and c.map.roads[c.map.idx(o.x, o.y)] == CityMap.PLAZA, "Mosaik ist ein Platz")
+	check(not c.decor.can_pave("paving_mosaic", o.x, o.y) and c.decor.pave("paving_brick", o.x, o.y), "Muster lassen sich austauschen")
+	check(not c.decor.can_pave("stairs", o.x + 1, o.y), "Treppen brauchen einen Hang")
+	check(c.decor.put("deco_bench", Vector2(o) + Vector2(0.3, 0.7), 1), "Bank steht auf dem Platz")
+	check(not c.decor.put("deco_urn", Vector2(o) + Vector2(0.32, 0.72), 0), "Zwei Dinge stehen nicht ineinander")
+	check(not c.decor.can_put("deco_lily", Vector2(o) + Vector2(2.5, 2.5)), "Seerosen brauchen Wasser")
+	check(c.decor.place("basin", o.x + 2, o.y + 2) and c.decor.put("deco_lily", Vector2(o) + Vector2(2.5, 2.5), 0), "Seerosen schwimmen im Becken")
+	var before := c.map.desirability[c.map.idx(o.x + 1, o.y + 1)]
+	c._update_desirability()
+	check(c.map.desirability[c.map.idx(o.x + 1, o.y + 1)] > before, "Schmuck hebt die Attraktivität")
+	var again := City.from_dict(c.to_dict().duplicate(true))
+	check(again.decor.props.size() == 2 and again.map.paving == c.map.paving and again.map.pools == c.map.pools, "Schönbau übersteht Speichern und Laden")
+	check(c.place("house", o.x + 2, o.y + 5) != null, "Haus steht neben dem Garten")
+
+
+func test_terrace() -> void:
+	var c := City.create("tiber")
+	c.treasury = 5000
+	var m := c.map
+	var done := false
+	for y in range(8, m.size - 12):
+		for x in range(8, m.size - 12):
+			if done or not m.is_flat(x, y) or m.is_flat(x + 3, y) or not m.is_free(x, y):
+				continue
+			var level := c.decor.level_at(x, y)
+			var r := Rect2i(x, y, 4, 3)
+			if c.decor.level_cost(r, level) == 0 or not c.decor.can_level(r, level):
+				continue
+			c.history.begin("Terrasse")
+			var old := m.heights.duplicate()
+			check(c.decor.make_level(r, level), "Terrasse lässt sich ebnen")
+			c.history.commit()
+			var flat := true
+			for ty in range(r.position.y, r.end.y):
+				for tx in range(r.position.x, r.end.x):
+					flat = flat and m.is_flat(tx, ty) and m.is_free(tx, ty)
+			check(flat, "Terrasse ist eben und bebaubar")
+			var w := m.size + 1
+			var steep := 0
+			for hy in m.size:
+				for hx in m.size:
+					steep = maxi(steep, maxi(absi(m.heights[hy * w + hx] - m.heights[hy * w + hx + 1]), absi(m.heights[hy * w + hx] - m.heights[(hy + 1) * w + hx])))
+			check(steep <= 1, "Hänge steigen höchstens einen Schritt je Feld")
+			check(c.decor.level_cost(r, level) == 0, "Eine fertige Terrasse kostet nichts mehr")
+			c.history.undo()
+			check(m.heights == old and c.treasury == 5000, "Terrasse lässt sich zurücknehmen")
+			done = true
+	check(done, "Es gibt einen Hang für eine Terrasse")
+
+
+func test_history() -> void:
+	var s := _bare_city()
+	var c: City = s[0]
+	var o: Vector2i = s[1]
+	var h := c.history
+	var stock := c.material_stock("timber") if Defs.goods.has("timber") else 0
+	h.begin("Haus")
+	var b := c.place("house", o.x, o.y)
+	check(h.commit(), "Bauen wird aufgezeichnet")
+	var paid := 5000 - c.treasury
+	check(paid > 0 and h.undo_name() == "Haus", "Name des Handgriffs")
+	h.undo()
+	check(not c.buildings.has(b.id) and c.treasury == 5000 and c.map.is_free(o.x, o.y), "Rückgängig: Haus weg, Geld zurück")
+	if Defs.goods.has("timber"):
+		check(c.material_stock("timber") == stock, "Rückgängig: Baustoffe zurück")
+	h.redo()
+	check(c.building_at(o.x, o.y) != null and c.treasury == 5000 - paid, "Wiederherstellen baut es wieder")
+	b = c.building_at(o.x, o.y)
+	b.level = 3
+	b.pop = 17
+	h.begin("Abreißen")
+	c.demolish(o.x, o.y)
+	h.commit()
+	h.undo()
+	b = c.building_at(o.x, o.y)
+	check(b != null and b.level == 3 and b.pop == 17, "Abgerissenes kommt mit Bewohnern zurück")
+	h.begin("Versetzen")
+	c.move_building(b, o.x + 3, o.y + 3)
+	h.commit()
+	h.undo()
+	check(b.x == o.x and b.y == o.y and c.building_at(o.x, o.y) == b, "Versetztes kehrt zurück")
+	h.begin("Straße")
+	for i in 4:
+		c.place_road(o.x + 5, o.y + i)
+	h.commit()
+	c._recompute_roads()
+	h.undo()
+	c._recompute_roads()
+	check(not c.map.has_road(o.x + 5, o.y) and c.road_grid.is_point_solid(o + Vector2i(5, 0)), "Straße verschwindet auch aus der Wegsuche")
+	h.begin("Deko")
+	c.decor.put("deco_urn", Vector2(o) + Vector2(6.5, 6.5), 0)
+	h.commit()
+	h.undo()
+	check(c.decor.props.is_empty(), "Deko verschwindet wieder")
+	h.redo()
+	check(c.decor.props.size() == 1, "Deko kommt wieder")
+	h.begin("Nichts")
+	check(not h.commit(), "Ohne Änderung entsteht kein Eintrag")
+
+
+func test_blueprint() -> void:
+	var c := City.create("tiber")
+	c.creative = true
+	var o := _free_spot(c, 14)
+	check(o.x >= 0, "Platz für die Vorlage")
+	for i in 5:
+		c.place_road(o.x + i, o.y)
+	var b := c.place("house", o.x, o.y + 1, false, 2)
+	c.set_look(b, [4, 3, 2])
+	c.decor.place("wall_stone", o.x + 4, o.y + 1)
+	c.decor.put("deco_urn", Vector2(o) + Vector2(3.25, 1.5), 1)
+	var bp := Blueprint.take(c, Rect2i(o, Vector2i(5, 3)))
+	check(bp.ways.size() == 5 and bp.buildings.size() == 1 and bp.lines.size() == 1 and bp.props.size() == 1, "Vorlage enthält alles")
+	check(bp.turned().turned().turned().turned().buildings[0].at == bp.buildings[0].at, "Vier Vierteldrehungen ergeben die Vorlage")
+	var at := o + Vector2i(6, 5)
+	var t := bp.turned()
+	check(t.size == Vector2i(3, 5) and t.build(c, at) == 8, "Gedrehte Vorlage wird vollständig gebaut")
+	var copy: Building = null
+	for q: Building in c.buildings.values():
+		if q.type == "house" and q != b:
+			copy = q
+	check(copy != null and copy.rot == 3 and copy.look() == [4, 3, 2], "Haus ist mitgedreht und sieht gleich aus")
+
+
+func test_creative() -> void:
+	var c := City.create("tiber")
+	var o := _free_spot(c, 6)
+	c.treasury = 0
+	c.reserve = {}
+	check(not c.can_place("senate", o.x, o.y).ok, "Ohne Geld und Rang kein Senat")
+	c.creative = true
+	check(c.place("senate", o.x, o.y) != null and c.treasury == 0, "Kreativmodus baut alles umsonst")
+	check(City.from_dict(c.to_dict().duplicate(true)).creative, "Kreativmodus wird gespeichert")
+
+
+func test_garden() -> void:
+	var c := City.create("tiber")
+	var at := DemoBuilder.garden(c)
+	check(at.x >= 0 and c.decor.props.size() == 27, "Schaugarten steht (%d Stücke)" % c.decor.props.size())
+	check(c.decor.gate(at.x, at.y - 8) == 5, "Mauer hat ein Tor zur Straße")
+
+
+func test_monuments_and_harbour() -> void:
+	var c := City.create("campania")
+	var fee := func(r: Dictionary) -> bool: return r.kind == "sea"
+	var partner: String = c.trade.routes.keys().filter(func(p): return fee.call(c.trade.routes[p]))[0]
+	var cost := c.trade.route_cost(partner)
+	var price := c.trade.sell_price("wine")
+	check(DemoBuilder.monuments(c).x >= 0, "Platz für das Regierungsviertel")
+	DemoBuilder.harbour(c)
+	for type: String in ["palace", "basilica", "senate", "rotunda", "residence", "temple_precinct", "triumphal_arch", "victory_column", "colossus",
+			"naval_harbour", "shipyard", "lighthouse", "customs", "emporium", "jetty", "promenade"]:
+		check(c.count_type(type) > 0, "%s steht" % type)
+	c.step()   # Straßenanschluss
+	check(c.perk("mood") > 0.0 and c.perk("tax") == 0.0, "Ohne Personal wirken nur Denkmäler")
+	for b: Building in c.buildings.values():
+		b.workers = b.needs_workers()
+	check(is_equal_approx(c.perk("tax"), 0.35), "Senat, Statthalter und Palast heben die Steuern (%.2f)" % c.perk("tax"))
+	check(c.trade.route_cost(partner) < cost, "Flotte macht Seerouten billiger")
+	check(c.trade.sell_price("wine") > price, "Zollhaus und Basilika heben die Preise")
+	check(c.trade.visit_limit(true) == 60 and c.trade.visit_limit(false) == 40, "Werft vergrößert nur Schiffsladungen")
+	check(c.god_target("jupiter") > 60.0, "Rundtempel und Tempelbezirk heben die Gunst")
+	check(not c.can_place("palace", 1, 1, true).ok, "Nur ein Palast")
+	# Boote: nur Darstellung, bleiben auf freiem Wasser
+	var state := c.rng.state
+	var boats := Boats.new()
+	boats.update(c, 0.0)
+	var wet := true
+	for i in 40:
+		c.tick += 25
+		boats.update(c, 0.0)
+		for w: Walker in boats.fleet.values():
+			wet = wet and Boats.navigable(c, w.tile, 0)
+	check(boats.fleet.size() > 4 and wet, "Boote fahren auf freiem Wasser (%d)" % boats.fleet.size())
+	check(c.rng.state == state, "Boote verändern die Simulation nicht")
+	check(Boats.target(boats._homes, 1.0) < Boats.target(boats._homes, 0.0), "Nachts sind weniger Boote unterwegs")
 
 
 func _free_spot(c: City, size: int) -> Vector2i:

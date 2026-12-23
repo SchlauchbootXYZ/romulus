@@ -36,7 +36,9 @@ func setup(c: City) -> void:
 	mat.shader = load("res://src/view/clouds.gdshader")
 	mat.set_shader_parameter("noise", tex)
 	var quad := Polygon2D.new()
-	quad.polygon = PackedVector2Array([Vector2(0, 0), Vector2(_extent.x, _extent.y * 0.5), Vector2(0, _extent.y), Vector2(-_extent.x, _extent.y * 0.5)])
+	# bis über den Kartenrand hinaus, damit weder Wolkenschatten noch Nebel an der Grenze abbrechen
+	var over := Vector2(TerrainLayer.MARGIN * 2.0 * Defs.HALF_W, TerrainLayer.MARGIN * Defs.TILE_H)
+	quad.polygon = PackedVector2Array([Vector2(0, -over.y), Vector2(_extent.x + over.x, _extent.y * 0.5), Vector2(0, _extent.y + over.y), Vector2(-_extent.x - over.x, _extent.y * 0.5)])
 	quad.material = mat
 	add_child(quad)
 	_mist = Polygon2D.new()

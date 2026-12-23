@@ -27,13 +27,13 @@ const LABOR_NAMES := {
 	"services": "Dienste", "admin": "Verwaltung", "commerce": "Handel & Lager",
 }
 
-const BUILD_CATEGORIES := ["housing", "roads", "food", "industry", "storage", "water_health",
-		"religion", "culture", "admin", "parks", "decoration"]
+const BUILD_CATEGORIES := ["housing", "roads", "food", "industry", "storage", "harbour", "water_health",
+		"religion", "culture", "admin", "parks", "ornament", "decoration"]
 const BUILD_CATEGORY_NAMES := {
 	"housing": "Wohnen", "roads": "Wege & Plätze", "food": "Nahrung", "industry": "Industrie",
-	"storage": "Lager & Handel", "water_health": "Wasser & Gesundheit", "religion": "Religion",
-	"culture": "Kultur, Spiele & Sport", "admin": "Verwaltung & Schutz", "parks": "Gärten & Parks",
-	"decoration": "Denkmäler",
+	"storage": "Lager & Handel", "harbour": "Hafen & Ufer", "water_health": "Wasser & Gesundheit", "religion": "Religion",
+	"culture": "Kultur, Spiele & Sport", "admin": "Verwaltung & Schutz", "parks": "Gärten & Parks", "ornament": "Schönbau",
+	"decoration": "Prachtbauten & Denkmäler",
 }
 
 ## Grünanlagen, die in zwei Spielarten gezeichnet werden (Sprite-Schlüssel mit Endung _0 und _1)
@@ -41,6 +41,13 @@ const VARIED_SPRITES := ["garden", "flowerbed", "hedge", "plant_oak", "plant_pin
 		"plant_olive", "plant_almond", "plant_palm"]
 ## Grundrisse je Ausbaustufe (Sprite house_<Art>_<Stufe>_<Grundriss>)
 const HOUSE_SKINS := {"pleb": 9, "villa": 4}
+
+
+## Dachfarben und Putze zur Auswahl: Name, Farbe (Alpha 0 = wie gemalt)
+const ROOF_COLORS := [["wie gebaut", Color(0, 0, 0, 0)], ["Ziegelrot", Color(0.76, 0.36, 0.23)], ["Ocker", Color(0.80, 0.58, 0.32)], ["Rostbraun", Color(0.47, 0.27, 0.19)],
+		["Schiefer", Color(0.39, 0.43, 0.49)], ["Grünkupfer", Color(0.38, 0.58, 0.50)], ["Weinrot", Color(0.50, 0.18, 0.20)], ["Marmorweiß", Color(0.82, 0.79, 0.73)]]
+const PLASTER_COLORS := [["wie gebaut", Color(0, 0, 0, 0)], ["Kalkweiß", Color(0.92, 0.89, 0.82)], ["Sand", Color(0.84, 0.72, 0.54)], ["Ocker", Color(0.82, 0.58, 0.28)],
+		["Pompejirot", Color(0.62, 0.23, 0.17)], ["Rosé", Color(0.84, 0.60, 0.51)], ["Himmelblau", Color(0.55, 0.68, 0.76)], ["Olivgrün", Color(0.60, 0.63, 0.42)]]
 
 
 ## Zelte gibt es nur in sechs Formen

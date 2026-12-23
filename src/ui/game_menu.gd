@@ -49,11 +49,19 @@ func _main_page() -> void:
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_content.add_child(sub)
 	_content.add_child(UITheme.meander(true, 20))
-	for e in [["Weiterspielen", hide], ["Spiel speichern", _save_page], ["Spiel laden", _load_page],
+	for e in [["Weiterspielen", hide], ["Kreativmodus ausschalten" if hud.city.creative else "Kreativmodus einschalten", _toggle_creative], ["Spiel speichern", _save_page], ["Spiel laden", _load_page],
 			["Einstellungen", _settings_page], ["Hauptmenü", _leave.bind(func(): Game.to_menu())], ["Beenden", _leave.bind(func(): get_tree().quit())]]:
 		var b := UITheme.button(e[0], e[1], "BigButton")
 		b.custom_minimum_size = Vector2(320, 46)
 		_content.add_child(b)
+
+
+## Bauen ohne Kosten, Baustoffe und Ränge; die Stadtkasse ruht so lange.
+func _toggle_creative() -> void:
+	hud.city.creative = not hud.city.creative
+	hud.refresh_build_list()
+	hud.city.message.emit("Kreativmodus: Bauen kostet nichts, alles ist freigeschaltet." if hud.city.creative else "Kreativmodus beendet. Die Stadtkasse zählt wieder.", "info", Vector2i(-1, -1))
+	hide()
 
 
 ## Fragt nach, bevor ungespeicherter Fortschritt verloren geht.

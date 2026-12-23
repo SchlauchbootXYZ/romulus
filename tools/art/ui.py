@@ -368,12 +368,26 @@ def cross():
     return line("M16 16L48 48M48 16L16 48", 6)
 
 
+def undo(mirror=False):
+    s = '<path d="M20 24H40C49 24 54 30 54 37S49 50 40 50H22" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/>' + path("M24 8V40L6 24Z")
+    return '<g transform="translate(64 0) scale(-1 1)">' + s + "</g>" if mirror else s
+
+
+def urn():
+    return (path("M18 14H46V19H18ZM21 21H43C46 30 42 40 35 43V48H29V43C22 40 18 30 21 21ZM20 50H44V56H20Z")
+            + '<path d="M19 22C9 21 10 35 21 35M45 22C55 21 54 35 43 35" fill="none" stroke="#fff" stroke-width="4"/>' + path("M32 13C25 11 24 5 25 2C30 3 32 7 32 10C32 7 34 3 39 2C40 5 39 11 32 13Z"))
+
+
 def loupe(plus):
     s = '<circle cx="27" cy="27" r="17" fill="none" stroke="#fff" stroke-width="5"/>' + line("M40 40L54 54", 8) + line("M19 27H35", 5)
     return s + line("M27 19V35", 5) if plus else s
 
 
 ICONS = {
+    "harbour": lambda: '<circle cx="32" cy="13" r="5.5" fill="none" stroke="#fff" stroke-width="4"/>' + line("M32 18V54", 5) + line("M21 26H43", 4.5) + line("M10 36C12 48 20 54 32 55C44 54 52 48 54 36", 5) + path("M10 28L4 41H17Z") + path("M54 28L47 41H60Z"),
+    "ornament": urn, "undo": undo, "redo": lambda: undo(True),
+    "copy": lambda: path("M8 8H42V18H18V42H8Z") + rect(22, 22, 34, 34, 3),
+    "camera": lambda: path("M8 18H20L25 11H39L44 18H56V52H8ZM32 24A11 11 0 1 0 32 46A11 11 0 1 0 32 24Z", 1, 'fill-rule="evenodd"') + '<circle cx="32" cy="35" r="6" fill="#fff"/>',
     "zoom_in": lambda: loupe(True), "zoom_out": lambda: loupe(False),
     "housing": domus, "roads": road, "food": wheat, "industry": anvil, "storage": amphora, "water_health": aqueduct, "religion": temple, "culture": mask,
     "admin": eagle, "parks": tree, "decoration": column, "demolish": pick, "overlay": eye, "advisors": scroll, "world": globe, "trade": ship, "rotate": rotate,

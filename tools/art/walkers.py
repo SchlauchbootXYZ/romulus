@@ -86,11 +86,14 @@ class Rig:
                           0.028 * h, mat, seg=6)
 
 
-def ring(z, rf, rr, cf=0.0, cr=0.0, folds=0.0, k=9, ph=0.0, seg=36, dz=0.0):
+def ring(z, rf, rr, cf=0.0, cr=0.0, folds=0.0, k=9, ph=0.0, seg=72, dz=0.0):
+    """Querschnitt eines Gewands. Die Falten sind schmale Täler zwischen breiten, runden Bahnen, nicht gleichmäßige Wellen."""
     out = []
     for i in range(seg):
         a = TAU * i / seg
-        m = 1.0 + folds * (0.6 * math.sin(k * a + ph) + 0.4 * math.sin((k * 2 - 3) * a + ph * 1.7))
+        big = 0.55 - 1.5 * (1 - abs(math.sin(0.5 * (k * a + ph)))) ** 1.7
+        fine = 0.4 * math.sin((k * 2 - 3) * a + ph * 1.7)
+        m = 1.0 + folds * (0.75 * big + 0.55 * fine)
         out.append((cf + math.cos(a) * rf * m, cr + math.sin(a) * rr * m, z + dz * math.cos(a)))
     return out
 
@@ -110,7 +113,12 @@ def ik(a, b, l1, l2, bend):
     return a + d * x + n * h, b
 
 
-def person(M, phase, cloth, rig=None, long=False, toga=None, cloak=None, sash=None, hair="short", hair_mat="hair", hands=None, lean=0.0,
+# Farbe der Webborten je Gewand
+TRIMS = {"cloth_white": "cloth_purple", "cloth_green": "cloth_yellow", "cloth_blue": "cloth_white", "cloth_yellow": "canvas_red", "canvas_red": "cloth_yellow", "cloth_purple": "gold",
+         "ochre": "brown", "grey": "brown", "brown": "ochre"}
+
+
+def person(M, phase, cloth, rig=None, long=False, toga=None, cloak=None, sash=None, hair="short", hair_mat="hair", hands=None, lean=0.0, trim=None,
            stride=1.0, sleeves=True, legs="skin", squat=0.0, feet=None, tunic="cloth_white", skin="skin", beard=False, armor=None):
     """Eine Figur, etwa 0,59 Felder hoch. hands: (rechts, links) als Zielpunkte (f, r, z) oder None für Pendeln."""
     R = rig
@@ -147,11 +155,23 @@ def person(M, phase, cloth, rig=None, long=False, toga=None, cloak=None, sash=No
         if long and feet is None:
             R.tube([mid, ank], [0.0215, 0.0125], M[legs])  # der Rest steckt unter dem Gewand
         else:
-            R.tube([h, (h + knee) / 2 + np.array([0.004, 0, 0]), knee, mid, ank], [0.034, 0.030, 0.0215, 0.0225, 0.0125], M[legs])
+            calf = knee + (ank - knee) * 0.30 + np.array([-0.006, 0, 0])
+            R.tube([h, (h + knee) / 2 + np.array([0.004, 0, 0]), knee + (0, 0, 0.018), knee, calf, knee + (ank - knee) * 0.62, ank],
+                   [0.034, 0.030, 0.0225, 0.0205, 0.0228, 0.0165, 0.0118], M[legs], seg=12)
+            R.ball(knee[0] + 0.010, knee[1], knee[2], 0.013, M[legs], rr=0.014, rz=0.016, seg=10, rings=7)
+            for k, u in enumerate((0.52, 0.66, 0.80)):      # Riemen der Sandale bis zur Wade
+                q = knee + (ank - knee) * u
+                rad = [0.0205, 0.0170, 0.0145][k]
+                R.loft([[(q[0] + math.cos(t) * rad, q[1] + math.sin(t) * rad, q[2] + o + 0.006 * math.sin(t + k * math.pi)) for t in np.linspace(0, TAU, 14, endpoint=False)] for o in (-0.0022, 0.0022)], M["leather"], cap=False)
         # Sandale: Sohle, Fuß, Riemen
         cf = ank[0] + 0.018 * math.cos(pitch)
         zf = ank[2] - 0.008 - 0.012 * math.sin(pitch)
-        R.ball(cf, ank[1], zf, 0.034, skin_m, rr=0.0145, rz=0.012, seg=10, rings=6, tilt=pitch)
+        R.ball(cf - 0.004, ank[1], zf, 0.030, skin_m, rr=0.0140, rz=0.0125, seg=12, rings=7, tilt=pitch)
+        for k in range(5):      # Zehen
+            tf = 0.030 - 0.0022 * abs(k - 1) - 0.002 * k
+            R.ball(cf + tf * math.cos(pitch), ank[1] - side * (0.0105 - k * 0.0050), zf - 0.004 - tf * math.sin(pitch), 0.0062 if k == 0 else 0.0050, skin_m, rr=0.0036 if k == 0 else 0.0027, rz=0.0042, seg=6, rings=5)
+        for q in (0.004, 0.016):
+            R.tube([(cf + q * math.cos(pitch), ank[1] - 0.0150, zf - 0.004 - q * math.sin(pitch)), (cf + q * math.cos(pitch), ank[1], zf + 0.0125 - q * math.sin(pitch) - q * 0.2), (cf + q * math.cos(pitch), ank[1] + 0.0150, zf - 0.004 - q * math.sin(pitch))], 0.0028, M["leather"], seg=5)
         R.ball(cf, ank[1], zf - 0.007, 0.036, M["leather"], rr=0.0165, rz=0.005, seg=10, rings=4, tilt=pitch)
         R.tube([ank + (0, 0, 0.012), ank + (0, 0, 0.024)], 0.0165, M["leather"], seg=8)
     # --- Rumpf (nach vorn geneigt um lean)
@@ -171,44 +191,139 @@ def person(M, phase, cloth, rig=None, long=False, toga=None, cloak=None, sash=No
     sway = math.sin(w) * 0.010 * stride
     hr = 0.062 + (0.022 if long else 0.010)
     legf = min(0.07, spread * (0.55 if long else 0.45))
-    rows = [ring(hem, hr + legf, hr + 0.004, sway, 0, 0.10, 9, w * 0.3),
-            ring(hem + (hip - hem) * 0.5, 0.066 + legf * 0.8, 0.072, sway * 0.5, 0, 0.075, 9, w * 0.3),
-            ring(hip, 0.056, 0.067, 0, 0, 0.045, 9, w * 0.2)]
-    top = [ring(waist - 0.004, 0.044, 0.056, 0, 0, 0.03), ring(waist + 0.010, 0.050, 0.063, 0, 0, 0.05, 11), ring(hip + 0.115, 0.054, 0.068, 0.002, 0, 0.03, 11),
-           ring(hip + 0.165, 0.050, 0.073, 0, 0, 0.02, 11), ring(sh - 0.012, 0.040, 0.064, 0, 0, 0.015), ring(sh + 0.006, 0.024, 0.034)]
+    nf = 13 if long else 11
+    rows = []
+    for t in (0.0, 0.06, 0.25, 0.5, 0.75, 1.0):      # vom Saum bis zur Hüfte, die Falten laufen nach oben zusammen
+        z = hem + (hip - hem) * t
+        rf = (hr + legf) * (1 - t) + 0.056 * t + (0.004 if 0 < t < 1 else 0)
+        rr = (hr + 0.004) * (1 - t) + 0.067 * t + (0.004 if 0 < t < 1 else 0)
+        slim = (0.92, 0.35) if toga else (1.0, 1.0)      # unter der Toga liegt das Untergewand eng an
+        rows.append(ring(z, rf * slim[0], rr * slim[0], sway * (1 - t), 0, (0.105 * (1 - t) + 0.050 * t) * slim[1], nf, w * 0.3 + 0.5 * t))
+
+    def edge_band(z0, z1, mat, grow=1.012):
+        """Webborte: folgt den Falten des Gewands zwischen zwei Höhen."""
+        out = []
+        for z in (z0, z1):
+            t = (z - hem) / (hip - hem)
+            i = min(len(rows) - 2, max(0, sum(1 for q in (0.06, 0.25, 0.5, 0.75) if t > q)))
+            a, b = np.array(rows[i]), np.array(rows[i + 1])
+            u = (z - a[0][2]) / (b[0][2] - a[0][2] + 1e-9)
+            c = a + (b - a) * u
+            c[:, 0] = (c[:, 0] - sway) * grow + sway
+            c[:, 1] *= grow
+            out.append([tuple(v) for v in c])
+        R.loft(out, M[mat], cap=False)
+    if trim is None:
+        trim = TRIMS.get(cloth)
+    if trim and not armor:
+        edge_band(hem + 0.010, hem + 0.022, trim)
+        if hair in ("bun", "veil") and long:
+            edge_band(hem + 0.028, hem + 0.031, trim)
+    top = [ring(waist - 0.004, 0.044, 0.056, 0, 0, 0.03), ring(waist + 0.006, 0.052, 0.064, 0.001, 0, 0.075, 13), ring(waist + 0.022, 0.054, 0.066, 0.002, 0, 0.060, 13), ring(hip + 0.115, 0.054, 0.068, 0.002, 0, 0.035, 13),
+           ring(hip + 0.165, 0.050, 0.073, 0, 0, 0.025, 11), ring(sh - 0.012, 0.040, 0.064, 0, 0, 0.02), ring(sh + 0.006, 0.024, 0.034)]
     if armor:
         R.loft(rows, cl)
         a = M[armor]
         for k in range(6):  # Schienenpanzer
             z = waist - 0.006 + k * 0.025
-            R.loft([tilt(ring(z, 0.054 + 0.002 * k, 0.068 + 0.001 * k)), tilt(ring(z + 0.022, 0.051 + 0.002 * k, 0.065 + 0.001 * k))], a)
-        R.loft([tilt(q) for q in top[3:]], a)
+            R.loft([tilt(ring(z, 0.055 + 0.002 * k, 0.069 + 0.001 * k)), tilt(ring(z + 0.004, 0.056 + 0.002 * k, 0.070 + 0.001 * k)), tilt(ring(z + 0.020, 0.052 + 0.002 * k, 0.066 + 0.001 * k)), tilt(ring(z + 0.024, 0.048 + 0.002 * k, 0.062 + 0.001 * k))], a)
+            for q in (-0.010, 0.010):      # Schnallen vorn
+                R.ball(*up(0.0565 + 0.002 * k, q, z + 0.011), 0.0025, M["gold"], rr=0.0045, rz=0.0035, seg=6, rings=5)
+        R.loft([tilt(q) for q in top[4:]], a)
+        # Halstuch und Wehrgehänge mit Beschlägen, Schwert an der Seite
+        R.loft([tilt(ring(sh - 0.004, 0.038, 0.046, 0.004)), tilt(ring(sh + 0.012, 0.034, 0.038, 0.004, 0, 0.05, 7)), tilt(ring(sh + 0.018, 0.024, 0.026, 0.004))], M["canvas_red" if cloth != "canvas_red" else "ochre"])
+        belt = [up(-0.050, 0.040, sh - 0.030), up(0.030, 0.052, sh - 0.012), up(0.064, 0.010, waist + 0.085), up(0.058, -0.045, waist + 0.025), up(-0.010, -0.074, waist - 0.010)]
+        R.tube(belt, 0.0075, M["leather"], seg=6)
+        for q in range(1, 4):
+            m = (np.array(belt[q]) + np.array(belt[q + 1])) / 2
+            R.ball(m[0] + 0.005, m[1] * 1.05, m[2], 0.004, M["gold"], seg=6, rings=5)
+        g = np.array(up(-0.012, -0.079, waist - 0.012))
+        R.tube([g, g + (-0.018, -0.004, -0.095), g + (-0.020, -0.004, -0.108)], [0.0085, 0.0080, 0.004], M["leather"], seg=8, flat=0.6)
+        R.tube([g + (0.002, 0, 0.002), g + (0.004, 0, 0.012)], 0.0115, M["gold"], seg=8)
+        R.tube([g + (0.004, 0, 0.012), g + (0.010, 0, 0.042)], 0.0055, M["wood_light"], seg=7)
+        R.ball(*(g + (0.011, 0, 0.047)), 0.0085, M["wood"], seg=8, rings=6)
         for k in range(9):  # Lederstreifen
             t = -1.4 + k * 0.35
-            R.tube([(math.cos(t) * 0.066, math.sin(t) * 0.072, hip + 0.03), (math.cos(t) * (0.078 + legf * 0.4), math.sin(t) * 0.076, hip - 0.055)], 0.010, M["leather"], seg=5)
+            R.tube([(math.cos(t) * 0.066, math.sin(t) * 0.072, hip + 0.03), (math.cos(t) * (0.078 + legf * 0.4), math.sin(t) * 0.076, hip - 0.055)], 0.010, M["leather"], seg=6)
+            R.ball(math.cos(t) * (0.086 + legf * 0.4), math.sin(t) * 0.086, hip - 0.052, 0.0055, M["gold"], seg=6, rings=5)
     else:
         R.loft(rows + [tilt(q) for q in top], cl)
-    R.loft([tilt(ring(waist - 0.009, 0.0475, 0.0595)), tilt(ring(waist + 0.004, 0.0475, 0.0595))], M["leather"])
+    # Gürtel mit Knoten und hängenden Enden
+    R.loft([tilt(ring(waist - 0.010, 0.0480, 0.0600)), tilt(ring(waist - 0.003, 0.0500, 0.0620)), tilt(ring(waist + 0.004, 0.0480, 0.0600))], M["leather" if not long or armor else (trim or "leather")])
+    if armor:
+        R.ball(*up(0.052, 0.0, waist - 0.003), 0.004, M["gold"], rr=0.011, rz=0.008, seg=10, rings=6)
+    else:
+        bm = M["leather" if not long else (trim or "leather")]
+        R.ball(*up(0.051, 0.006, waist - 0.003), 0.0070, bm, rr=0.0085, rz=0.0075, seg=9, rings=6)
+        for q, l in () if toga else ((-0.003, 0.060), (0.013, 0.048)):
+            R.tube([up(0.053, 0.006, waist - 0.004), up(0.061, q, waist - 0.030), (0.068 + legf * 0.35, q * 1.3, waist - 0.006 - l)], [0.0040, 0.0036, 0.0046], bm, seg=5)
+        # Halsausschnitt mit Borte
+        R.loft([[up(0.004 + math.cos(t) * (0.026 + 0.012 * max(0, math.cos(t))), math.sin(t) * 0.034, sh + 0.003 - 0.016 * max(0, math.cos(t)) + o) for t in np.linspace(0, TAU, 28, endpoint=False)] for o in (-0.003, 0.003)], M[trim or cloth], cap=False)
+        if cloth == "cloth_white" and not toga and not long:      # Purpurstreifen auf der Tunika
+            for q in (-0.024, 0.024):
+                R.tube([up(0.040, q, sh - 0.012), up(0.055, q, hip + 0.125), up(0.052, q, waist + 0.012)], 0.0034, M["cloth_purple"], seg=5)
     # --- Kopf und Hals
     neck = up(0.0, 0.0, sh)
     head = np.array(up(0.010, 0.0, sh + 0.062)) + (0.006, 0, 0)
     R.tube([neck, tuple(head - (0.006, 0, 0.02))], [0.021, 0.018], skin_m)
     R.ball(*head, 0.036, skin_m, rr=0.031, rz=0.043, seg=16, rings=12)
     R.ball(head[0] + 0.012, 0, head[2] - 0.020, 0.024, skin_m, rr=0.020, rz=0.020)  # Kinn
-    R.ball(head[0] + 0.037, 0, head[2] - 0.004, 0.007, skin_m, rr=0.0045, rz=0.010, seg=8, rings=6)  # Nase
-    for k in (-1, 1):
-        R.ball(head[0] + 0.0315, k * 0.0125, head[2] + 0.006, 0.0042, M["black"], rr=0.0045, rz=0.0036, seg=6, rings=5)
-        R.ball(head[0] - 0.002, k * 0.031, head[2] - 0.002, 0.007, skin_m, rr=0.004, rz=0.010, seg=6, rings=5)
+    # Nase mit Rücken, Brauenbogen, Wangen, Lippen
+    R.tube([(head[0] + 0.0335, 0, head[2] + 0.009), (head[0] + 0.0385, 0, head[2] - 0.002), (head[0] + 0.0405, 0, head[2] - 0.0085)], [0.0030, 0.0036, 0.0048], skin_m, seg=8)
+    lady = hair in ("bun", "veil")
+    lip = M["lips"]
+    for q, h in ((-0.0185, 0.0020), (-0.0215, 0.0022)):
+        R.ball(head[0] + 0.0325, 0, head[2] + q, 0.0032, lip, rr=0.0078 if lady else 0.0085, rz=h, seg=8, rings=5)
     hm = M[hair_mat]
+    for k in (-1, 1):
+        R.ball(head[0] + 0.0222, k * 0.0165, head[2] - 0.009, 0.012, skin_m, rr=0.0115, rz=0.011, seg=10, rings=7)      # Wange
+        R.ball(head[0] + 0.0305, k * 0.0128, head[2] + 0.0045, 0.0045, M["eye"], rr=0.0058, rz=0.0036, seg=9, rings=6)
+        R.ball(head[0] + 0.0335, k * 0.0128, head[2] + 0.0045, 0.0026, M["iris"], rr=0.0030, rz=0.0033, seg=7, rings=5)
+        R.tube([(head[0] + 0.0350, k * 0.0055, head[2] + 0.0115), (head[0] + 0.0335, k * 0.0125, head[2] + 0.0138), (head[0] + 0.0285, k * 0.0195, head[2] + 0.0110)], [0.0022, 0.0026, 0.0014], hm, seg=5)      # Braue
+        R.ball(head[0] - 0.002, k * 0.0315, head[2] - 0.002, 0.0070, skin_m, rr=0.0036, rz=0.0105, seg=9, rings=6)
+        R.ball(head[0] + 0.0005, k * 0.0340, head[2] - 0.001, 0.0034, M["lips"], rr=0.0014, rz=0.0055, seg=6, rings=5)
+        if lady:
+            R.ball(head[0] - 0.001, k * 0.0345, head[2] - 0.0165, 0.0036, M["gold"], rz=0.0055, seg=7, rings=5)
+    if lady and not armor:      # Halskette
+        R.tube([up(0.004 + math.cos(t) * 0.034, math.sin(t) * 0.036, sh + 0.004 - 0.012 * max(0, math.cos(t))) for t in np.linspace(-1.7, 1.7, 13)], 0.0026, M["gold"], seg=6)
+        R.ball(*up(0.041, 0, sh - 0.012), 0.0045, M["cloth_blue"], rz=0.006, seg=7, rings=5)
     if beard:
-        R.ball(head[0] + 0.017, 0, head[2] - 0.027, 0.023, hm, rr=0.022, rz=0.021)
+        R.ball(head[0] + 0.015, 0, head[2] - 0.027, 0.022, hm, rr=0.022, rz=0.020)
+        for i in range(26):      # Bartlocken
+            t = -1.45 + 2.9 * ((i * 0.618) % 1.0)
+            h = -0.012 - 0.034 * (i / 25.0)
+            q = 1.0 - 0.55 * max(0.0, (-h - 0.024) / 0.022)
+            R.ball(head[0] + 0.010 + math.cos(t) * 0.0255 * q, math.sin(t) * 0.0285 * q, head[2] + h - 0.006 * math.cos(t), 0.0058, hm, rz=0.0082, seg=6, rings=5, tilt=0.3)
+        for k in (-1, 1):
+            R.tube([(head[0] + 0.0370, k * 0.001, head[2] - 0.0135), (head[0] + 0.0325, k * 0.011, head[2] - 0.0175), (head[0] + 0.0260, k * 0.016, head[2] - 0.026)], [0.0032, 0.0032, 0.002], hm, seg=5)
     if hair in ("short", "bun", "wreath", "curly"):
-        R.ball(head[0] - 0.007, 0, head[2] + 0.013, 0.0385, hm, rr=0.0345, rz=0.036, seg=16, rings=10)
-        for k in range(9):  # Strähnen an der Stirn
-            t = -1.1 + k * 0.275
-            R.ball(head[0] - 0.004 + math.cos(t) * 0.034, math.sin(t) * 0.031, head[2] + 0.026 + 0.003 * (k % 2), 0.0095, hm, rz=0.010, seg=7, rings=5)
+        R.ball(head[0] - 0.008, 0, head[2] + 0.012, 0.0365, hm, rr=0.0330, rz=0.035, seg=16, rings=10)
+        combed = hair == "bun"
+        n = 34 if combed else 120
+        for i in range(n):      # Locken, vom Wirbel aus gekämmt; Frauen tragen gescheitelte Strähnen
+            if combed:
+                k = -1 if i % 2 else 1
+                u = (i // 2) / (n / 2 - 1)
+                R.tube([(head[0] + 0.026 - 0.046 * u, k * 0.002, head[2] + 0.040 + 0.006 * math.sin(u * 3)), (head[0] + 0.028 - 0.050 * u, k * 0.020, head[2] + 0.030), (head[0] + 0.014 - 0.046 * u, k * 0.034, head[2] + 0.012 - 0.004 * u), (head[0] - 0.036, k * 0.012, head[2] + 0.008)],
+                       [0.0036, 0.0050, 0.0052, 0.0040], hm, seg=6)
+                continue
+            z = 1.0 - 1.32 * (i + 0.5) / n
+            t = i * 2.39996
+            c = math.sqrt(max(0.0, 1 - z * z))
+            fr, sd, hh = math.cos(t) * c, math.sin(t) * c, z
+            if fr > 0.55 and hh < 0.34 or hh < 0.02 and fr > -0.05:
+                continue
+            big = 1.35 if hair == "curly" else 1.0
+            R.ball(head[0] - 0.007 + fr * 0.0370, sd * 0.0345, head[2] + 0.012 + hh * 0.0355, 0.0085 * big, hm, rr=0.0050 * big, rz=0.0046 * big, seg=7, rings=5, tilt=(0.9 if fr > 0 else -0.6) * (1 - abs(hh)))
+        if not combed:
+            for k in range(11):  # Stirnfransen
+                t = -1.15 + k * 0.23
+                R.tube([(head[0] - 0.004 + math.cos(t) * 0.030, math.sin(t) * 0.030, head[2] + 0.034), (head[0] - 0.003 + math.cos(t) * 0.0365, math.sin(t) * 0.0320, head[2] + 0.026), (head[0] - 0.002 + math.cos(t + 0.10) * 0.0365, math.sin(t + 0.10) * 0.0325, head[2] + 0.0175 + 0.002 * (k % 2))], [0.0050, 0.0054, 0.0022], hm, seg=6)
     if hair == "bun":
-        R.ball(head[0] - 0.044, 0, head[2] + 0.008, 0.021, hm, rz=0.019)
+        R.ball(head[0] - 0.044, 0, head[2] + 0.008, 0.018, hm, rz=0.016)
+        for q in range(9):      # geflochtener Knoten
+            t = q * TAU / 9
+            R.ball(head[0] - 0.047, math.cos(t) * 0.0145, head[2] + 0.008 + math.sin(t) * 0.0135, 0.0085, hm, rr=0.0068, rz=0.0068, seg=7, rings=5)
         R.loft([[(q[0] + head[0] - 0.006, q[1], q[2] + (0.010 if q[0] > 0 else 0)) for q in ring(head[2] + z, 0.0395, 0.0355)] for z in (0.017, 0.023)], M["gold"])
     elif hair == "bald":
         R.ball(head[0] - 0.013, 0, head[2] - 0.004, 0.032, hm, rr=0.0335, rz=0.020)
@@ -220,10 +335,22 @@ def person(M, phase, cloth, rig=None, long=False, toga=None, cloak=None, sash=No
         R.ball(head[0] - 0.004, 0, head[2] + 0.012, 0.043, hm, rr=0.039, rz=0.040)
         R.loft([[(q[0] + head[0] - 0.010, q[1], q[2]) for q in ring(head[2] + z, rr, rr * 0.92)] for (z, rr) in ((-0.004, 0.050), (0.003, 0.043))], hm)
         for k in (-1, 1):
-            R.ball(head[0] + 0.012, k * 0.031, head[2] - 0.014, 0.012, hm, rr=0.004, rz=0.018, seg=8, rings=6)
+            R.ball(head[0] + 0.012, k * 0.031, head[2] - 0.014, 0.013, hm, rr=0.004, rz=0.020, seg=10, rings=7)
+            R.ball(head[0] + 0.012, k * 0.0345, head[2] - 0.006, 0.0028, M["gold"], seg=6, rings=5)
+        # Stirnband, Nackenschirm und Knauf
+        R.tube([(head[0] - 0.004 + math.cos(t) * 0.0445, math.sin(t) * 0.0405, head[2] + 0.017) for t in np.linspace(-1.5, 1.5, 13)], 0.0034, M["gold"], seg=6)
+        R.loft([[(head[0] - 0.012 + math.cos(t) * q, math.sin(t) * q * 0.86, head[2] + z) for t in np.linspace(1.75, TAU - 1.75, 15)] + [(head[0] - 0.012 + math.cos(t) * (q - 0.004), math.sin(t) * (q - 0.004) * 0.86, head[2] + z + 0.002) for t in np.linspace(TAU - 1.75, 1.75, 15)] for (z, q) in ((0.000, 0.042), (-0.016, 0.047), (-0.022, 0.058))], hm)
+        if hair == "helmet":
+            R.ball(head[0] - 0.004, 0, head[2] + 0.053, 0.0055, M["gold"], rz=0.007, seg=8, rings=6)
         if hair == "crest":
             R.tube([(head[0] + 0.030, 0, head[2] + 0.050), (head[0] + 0.005, 0, head[2] + 0.068), (head[0] - 0.028, 0, head[2] + 0.060), (head[0] - 0.052, 0, head[2] + 0.028)],
-                   [0.012, 0.017, 0.017, 0.010], M["canvas_red"], flat=0.45)
+                   [0.012, 0.017, 0.017, 0.010], M["canvas_red"], flat=0.30)
+            for q in range(22):      # einzelne Federn
+                t = q / 21.0
+                a = 0.75 + 2.35 * t
+                c = np.array([head[0] - 0.008 + math.cos(a) * 0.042, 0.0, head[2] + 0.014 + math.sin(a) * 0.044])
+                d = np.array([math.cos(a), 0.0, math.sin(a)])
+                R.tube([c + (0, 0.003 * (q % 2 * 2 - 1), 0), c + d * 0.016 + (0, 0.005 * (q % 2 * 2 - 1), 0), c + d * (0.028 + 0.003 * (q % 3))], [0.0048, 0.0054, 0.0020], M["canvas_red"], seg=5)
     elif hair == "hat":  # Strohhut
         prof = [(0.018, 0.086), (0.024, 0.085), (0.032, 0.044), (0.052, 0.036), (0.058, 0.010)]
         R.loft([[(q[0] + head[0] - 0.004, q[1], q[2]) for q in ring(head[2] + z, rr, rr * 0.95)] for (z, rr) in prof], M["straw"])
@@ -241,14 +368,43 @@ def person(M, phase, cloth, rig=None, long=False, toga=None, cloak=None, sash=No
         else:
             hd = np.array(hands[i], float)
         elbow, hd = ik(sp, hd, 0.098, 0.098, (-0.9, side * 0.55, -0.45))
-        R.tube([sp + (0, 0, 0.006), (sp + elbow) / 2, elbow, (elbow + hd) / 2, hd], [0.022, 0.0195, 0.0155, 0.0155, 0.0100], skin_m)
+        thin = 0.86 if hair in ("bun", "veil") else 1.0
+        R.tube([sp + (0, 0, 0.006), sp + (elbow - sp) * 0.22, sp + (elbow - sp) * 0.55, elbow, elbow + (hd - elbow) * 0.28, elbow + (hd - elbow) * 0.65, hd],
+               [0.0225 * thin, 0.0225 * thin, 0.0195 * thin, 0.0150 * thin, 0.0168 * thin, 0.0125 * thin, 0.0088 * thin], skin_m, seg=12)
         d = (hd - elbow) / np.linalg.norm(hd - elbow)
-        R.ball(*(hd + d * 0.012), 0.0145, skin_m, rr=0.0125, rz=0.0155, seg=9, rings=7)
+        # Hand: Ballen, vier leicht gekrümmte Finger, Daumen
+        inn = np.array([0.0, -side, 0.0]) - d * np.dot(d, (0.0, -side, 0.0))
+        inn /= np.linalg.norm(inn) + 1e-9
+        wide = np.cross(d, inn)
+        if wide[0] < 0:
+            wide = -wide
+        R.ball(*(hd + d * 0.009), 0.0110, skin_m, rr=0.0085, rz=0.0125, seg=10, rings=7)
+        grip = 1.0 if hands is not None and hands[i] is not None else 0.45
+        for q in range(4):
+            b0 = hd + d * 0.016 + wide * (0.0085 - q * 0.0056)
+            l = [0.0135, 0.0150, 0.0140, 0.0110][q]
+            b1 = b0 + (d * (1 - 0.35 * grip) + inn * 0.65 * grip) * l * 0.75
+            b2 = b1 + (d * (0.8 - 1.1 * grip) + inn * (0.35 + 0.65 * grip)) * l * 0.62
+            R.tube([b0, b1, b2], [0.0036, 0.0032, 0.0024], skin_m, seg=6)
+        b0 = hd + d * 0.006 + wide * 0.0095
+        R.tube([b0, b0 + d * 0.009 + wide * 0.005 + inn * 0.003, b0 + d * 0.016 + wide * 0.002 + inn * 0.008 * grip], [0.0042, 0.0036, 0.0026], skin_m, seg=6)
+        if armor or hair == "bun":      # Armschienen oder Armreif
+            u0, u1 = (0.45, 0.90) if armor else (0.80, 0.87)
+            pa, pb = elbow + (hd - elbow) * u0, elbow + (hd - elbow) * u1
+            R.tube([pa, pb], [0.0175 if armor else 0.0118, 0.0128 if armor else 0.0112], M["leather" if armor else "gold"], seg=12)
         if armor:
-            R.ball(*sp, 0.032, M[armor], rr=0.030, rz=0.024)
+            for q in range(4):      # Schulterplatten übereinander
+                c = sp + (elbow - sp) * (0.02 + q * 0.13) + (0, side * 0.002, 0.004)
+                R.ball(*c, 0.0320 - q * 0.0015, M[armor], rr=0.0290 - q * 0.0015, rz=0.0130, seg=16, rings=8)
         elif sleeves:
             q = sp + (elbow - sp) * (0.92 if long else 0.66)
-            R.tube([sp + (0, 0, 0.010), sp + (q - sp) * 0.5, q], [0.031, 0.029, 0.031], cl)
+            R.tube([sp + (0, 0, 0.010), sp + (q - sp) * 0.35 + (0, 0, 0.001), sp + (q - sp) * 0.7, q], [0.030, 0.0290, 0.0295, 0.0325], cl, seg=16)
+            d2 = (q - sp) / np.linalg.norm(q - sp)
+            if trim:
+                R.tube([q - d2 * 0.012, q - d2 * 0.004], 0.0330, M[trim], seg=16)
+            for u in (0.30, 0.55, 0.80):      # Stauchfalten
+                c = sp + (q - sp) * u
+                R.tube([c + (0.029, 0, 0.010), c + (0.018, side * 0.024, 0.002), c + (-0.014, side * 0.025, -0.006)], [0.0015, 0.0042, 0.0015], cl, seg=5)
     # --- Toga: Stoffbahn um den Körper, Faltenbündel von der rechten Hüfte zur linken Schulter
     if toga:
         tm = M[toga]
@@ -265,7 +421,18 @@ def person(M, phase, cloth, rig=None, long=False, toga=None, cloak=None, sash=No
             pts.append(up(0.0, 0.052, sh + 0.004 + o * 0.12))
             pts.append(up(-0.048, 0.044 - o * 0.6, sh - 0.045))
             pts.append(up(-0.062, 0.020 - o, sh - 0.12))
-            R.tube(pts, [0.013] * len(pts), tm, seg=7)
+            R.tube(pts, [0.0118 - 0.0022 * (k % 2)] * len(pts), tm, seg=8)
+        # Saum der Toga: beim Amtsträger purpurn
+        border = M["cloth_purple" if toga == "cloth_white" else "gold" if toga in ("cloth_purple", "canvas_red") else "cloth_white"]
+        o = 3.15 * 0.017
+        pts = []
+        for t in np.linspace(-0.1, 1.0, 11):
+            a = -2.0 + t * 3.1
+            rr = 0.078 + 0.006 * math.sin(t * math.pi)
+            pts.append(up(math.cos(a) * rr * 0.95, math.sin(a) * rr * 1.06, waist - 0.014 + o * 0.9 - 0.102 * (1 - 0.6 * max(0, t)) + (sh - waist + 0.010) * max(0, t) ** 1.3))
+        R.tube(pts, 0.0050, border, seg=6)
+        lo_r = ring(lo + 0.004, 0.088 + legf, 0.092, sway, 0.004, 0.10, 8, 1 + w * 0.3)
+        R.loft([lo_r, [(q[0], q[1], q[2] + 0.010) for q in lo_r]], border, cap=False)
         for k in range(4):  # Stoff über dem linken Arm
             R.tube([up(0.012, 0.066 + k * 0.006, sh - 0.01), (0.03 - k * 0.014, 0.090, waist + 0.02), (0.024 - k * 0.016, 0.092, hip - 0.10)], [0.012, 0.016, 0.013], tm, seg=6)
     if sash:
@@ -941,10 +1108,17 @@ def worker_catalog():
     }
 
 
+GARMENTS = {"canvas_red": (0.63, 0.19, 0.15), "cloth_blue": (0.22, 0.33, 0.53), "cloth_green": (0.32, 0.43, 0.25), "cloth_yellow": (0.80, 0.62, 0.30), "cloth_purple": (0.42, 0.14, 0.38),
+            "cloth_white": (0.90, 0.87, 0.80), "ochre": (0.78, 0.53, 0.29), "grey": (0.60, 0.56, 0.50), "brown": (0.47, 0.32, 0.20)}
+
+
 def clothing():
     """Stoffe, Häute und Kleinteile, die nur Figuren brauchen."""
     c, m = mt.cloth, lib.mat
-    return {**lib.M(), "ochre": c((0.80, 0.56, 0.32), "ochre"), "grey": c((0.62, 0.58, 0.52), "grey"), "brown": c((0.50, 0.35, 0.22), "brown"),
+    base = lib.M()
+    # feinere Webart als bei Markisen und Segeln: kleine Falten und Fäden sind aus der Nähe zu sehen
+    fine = {k: mt.garment(v, k) for k, v in GARMENTS.items()}
+    return {**base, "eye": m("eye", (0.93, 0.90, 0.85), rough=0.3, noise=0.0), "iris": m("iris", (0.16, 0.10, 0.07), rough=0.2, noise=0.0), "lips": m("lips", (0.70, 0.38, 0.32), rough=0.5, noise=0.05), **fine,
             "leather": m("leather", (0.36, 0.21, 0.12), rough=0.6, noise=0.2, scale=40), "skin": m("skin2", (0.84, 0.60, 0.45), rough=0.55, noise=0.06, scale=30),
             "skin_dark": m("skin_dark", (0.62, 0.40, 0.27), rough=0.55, noise=0.06, scale=30), "skin_wine": m("skin_wine", (0.52, 0.16, 0.26), rough=0.4, noise=0.3, scale=30),
             "hair": m("hair2", (0.17, 0.10, 0.06), rough=0.6, noise=0.4, scale=90), "hair_red": m("hair_red", (0.42, 0.20, 0.09), rough=0.6, noise=0.4, scale=90),

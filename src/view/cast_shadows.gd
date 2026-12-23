@@ -6,6 +6,7 @@ extends CanvasGroup
 
 const CHUNK := 16
 const STRENGTH := 0.50
+const FAR := 0.30                  ## Deckkraft an der Schattenspitze
 const TALLEST := 512.0             ## Höhe in Pixeln, die dem Farbwert 1 entspricht
 ## Gebäude ohne nennenswerte Höhe oder mit viel freier Fläche
 const FLAT := ["farm_wheat", "farm_vegetables", "farm_olives", "farm_vines", "pig_farm", "clay_pit", "lumber_camp", "ball_court", "stadium", "circus", "palaestra"]
@@ -18,8 +19,8 @@ var _houses: Node2D
 
 func setup(c: City) -> void:
 	city = c
-	fit_margin = 0.0
-	clear_margin = 0.0
+	fit_margin = 12.0
+	clear_margin = 12.0
 	_mat = ShaderMaterial.new()
 	_mat.shader = load("res://src/view/cast_shadow.gdshader")
 	for y in range(0, c.map.size, CHUNK):
@@ -27,6 +28,9 @@ func setup(c: City) -> void:
 			var n := _node()
 			n.draw.connect(_draw_trees.bind(Vector2i(x, y), n))
 			_trees[Vector2i(x, y)] = n
+	var soft := ShaderMaterial.new()
+	soft.shader = load("res://src/view/shadow_soft.gdshader")
+	material = soft
 	_houses = _node()
 	_houses.draw.connect(_draw_houses)
 	set_sun(12.0, 1.0)
@@ -58,7 +62,7 @@ static func direction(hour: float) -> Vector2:
 	var t := clampf((hour - 6.0) / 13.5, 0.0, 1.0)
 	var low := absf(t * 2.0 - 1.0)
 	var angle := lerpf(0.75, -0.75, t)
-	return Vector2(cos(angle), sin(angle) * 0.5) * (0.50 + 1.45 * low * low)
+	return Vector2(cos(angle), sin(angle) * 0.5) * (0.50 + 0.95 * low * low)
 
 
 static func visibility(hour: float) -> float:
@@ -69,7 +73,7 @@ static func visibility(hour: float) -> float:
 func set_sun(hour: float, clear: float) -> void:
 	var a := STRENGTH * visibility(hour) * clear
 	visible = a > 0.01
-	self_modulate = Color(0.07, 0.09, 0.17, a)
+	(material as ShaderMaterial).set_shader_parameter("tone", Color(0.07, 0.09, 0.17, a))
 	_mat.set_shader_parameter("cast", direction(hour))
 
 
@@ -134,7 +138,8 @@ static func height_of(b: Building) -> float:
 func _block(corner: Vector2, s: float, inset: float, h: float) -> void:
 	var p := [corner + Vector2(inset, inset) * s, corner + Vector2(1.0 - inset, inset) * s, corner + Vector2(1.0 - inset, 1.0 - inset) * s, corner + Vector2(inset, 1.0 - inset) * s]
 	var q := p.map(func(v: Vector2) -> Vector2: return Defs.iso(v))
-	var up := Color(h / TALLEST, 0.0, 1.0)
+	# nach oben hin blasser: ferne Schatten verschwimmen, statt an der nächsten Hauswand hart zu enden
+	var up := Color(h / TALLEST, 0.0, 1.0, FAR)
 	var down := Color(0.0, 0.0, 1.0)
 	_houses.draw_primitive(PackedVector2Array(q), PackedColorArray([up, up, up, up]), PackedVector2Array())
 	_houses.draw_primitive(PackedVector2Array(q), PackedColorArray([down, down, down, down]), PackedVector2Array())

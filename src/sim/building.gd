@@ -13,6 +13,8 @@ var y: int = 0
 var size: int = 1
 var kind: String = ""
 var variant: int = 0
+var roof: int = 0                     ## gewählte Dachfarbe, 0 = wie gemalt (Defs.ROOF_COLORS)
+var plaster: int = 0                  ## gewählter Putz, 0 = wie gemalt (Defs.PLASTER_COLORS)
 var rot: int = 0                  ## Ausrichtung 0..3 (siehe Defs.FRONTS)
 var rot_fixed := false            ## vom Spieler gedreht; sonst wendet sich das Gebäude zur Straße
 var side: String = ""             ## Wasserseite bei Ufergebäuden (px, py, nx, ny)
@@ -173,14 +175,24 @@ static func turn_suffix(r: int) -> String:
 ## Zahl der unterscheidbaren Ausrichtungen (1 = nicht drehbar)
 static func turns(p_type: String) -> int:
 	var d := Defs.building(p_type)
-	if d.is_empty() or p_type in Defs.VARIED_SPRITES or d.get("requires", "") == "shore" or d.kind in ["road", "path", "plaza"]:
+	if d.is_empty() or p_type in Defs.VARIED_SPRITES or d.get("requires", "") == "shore" or d.kind in ["road", "path", "plaza", "paving", "terrace", "barrier", "pool", "aqueduct"]:
 		return 1
 	return 4
 
 
+func look() -> Array:
+	return [variant, roof, plaster]
+
+
+func apply_look(l: Array) -> void:
+	variant = int(l[0])
+	roof = int(l[1])
+	plaster = int(l[2])
+
+
 func to_dict() -> Dictionary:
 	return {
-		"id": id, "type": type, "x": x, "y": y, "variant": variant, "side": side, "rot": rot, "rot_fixed": rot_fixed,
+		"id": id, "type": type, "x": x, "y": y, "variant": variant, "roof": roof, "plaster": plaster, "side": side, "rot": rot, "rot_fixed": rot_fixed,
 		"access": [access.x, access.y], "workers": workers, "fire": fire_risk, "damage": damage,
 		"burning": burning, "progress": progress, "stock": stock, "incoming": incoming,
 		"spawn_timer": spawn_timer, "fert": fertility_factor, "accept": accept,
@@ -196,6 +208,8 @@ static func from_dict(d: Dictionary) -> Building:
 	if b.type == "ruin":
 		b.size = 1
 	b.variant = int(d.variant)
+	b.roof = int(d.get("roof", 0))
+	b.plaster = int(d.get("plaster", 0))
 	b.side = d.side
 	b.rot = int(d.get("rot", 0))
 	b.rot_fixed = bool(d.get("rot_fixed", false))

@@ -800,25 +800,6 @@ def forum(rng, M):
         cypress_small(1.85, 0.25 + i * 0.3, M, 0.55)
 
 
-def senate(rng, M):
-    lib.ground_plane(0.0, 0.0, 4.0, 4.0, M["marble"])
-    x0, y0, x1, y1 = 0.4, 0.2, 3.2, 2.6
-    lib.box(x0 - 0.1, y0 - 0.1, 0, x1 + 0.1, y1 + 0.5, 0.25, M["marble"])
-    lib.steps(x0 + 0.2, y1 + 0.5, x1 - 0.2, y1 + 0.9, 0, 5, 0.05, 0.08, "+y", M["marble"])
-    lib.box(x0, y0, 0.25, x1, y1, 1.9, M["brick"])
-    lib.box(x0 - 0.02, y0 - 0.02, 0.25, x1 + 0.02, y1 + 0.02, 0.4, M["marble"])
-    lib.columns_row(x0 + 0.1, y1 + 0.38, x1 - 0.1, y1 + 0.38, 8, 0.25, 1.45, 0.08, M["marble"])
-    lib.box(x0 - 0.05, y0 - 0.05, 1.7, x1 + 0.05, y1 + 0.5, 1.9, M["marble"])
-    lib.gable_roof(x0 - 0.05, y0 - 0.05, x1 + 0.05, y1 + 0.5, 1.9, 0.55, M["tiles"], axis="y", over=0.04, gable_mat=M["marble"])
-    lib.box(1.55, y1 - 0.01, 0.25, 2.05, y1 + 0.02, 1.2, M["bronze"], bevel=0)
-    windows_x(y0, y1, x1, 1.0, 5, M, w=0.12, h=0.35)
-    for x in [0.25, 3.75]:
-        lib.box(x - 0.15, 3.3, 0, x + 0.15, 3.6, 0.3, M["marble"])
-        figure(x, 3.45, 0.3, M, s=1.5)
-    for (x, y) in [(3.7, 0.3), (3.7, 1.0), (3.7, 1.7)]:
-        cypress_small(x, y, M, 0.8)
-
-
 def prefecture(rng, M):
     lib.ground_plane(0.0, 0.0, 1.0, 1.0, M["travertine"])
     house(0.1, 0.1, 0.8, 0.8, 0.52, "stone", M, axis="y", roof_h=0.24, roof_mat="tiles_dark")
@@ -1101,36 +1082,6 @@ def statue_large(rng, M):
         limb((1.08, 1.0 + d * 1.25, 1.06), (1.04, 1.0 + d * 1.25, 0.92), 0.022, b, 0.016)
 
 
-def triumphal_arch(rng, M):
-    lib.ground_plane(0.0, 0.0, 3.0, 3.0, M["travertine"])
-    # Drei Durchgänge, Durchgang entlang y (Schauseite zum Betrachter links vorne)
-    x0, x1 = 0.35, 2.65
-    y0, y1 = 1.05, 1.95
-    h = 1.45
-    piers = [(x0, 0.75), (1.05, 1.2), (1.8, 1.95), (2.25, x1)]
-    for (a, b) in piers:
-        lib.box(a, y0, 0, b, y1, h, M["marble"])
-    # Bögen über den Durchgängen
-    for (a, b, top) in [(0.75, 1.05, 0.8), (1.2, 1.8, 1.05), (1.95, 2.25, 0.8)]:
-        lib.box(a, y0, top, b, y1, h, M["marble"])
-        # Bogenrundung angedeutet
-        lib.box(a, y1 - 0.01, top - 0.06, b, y1 + 0.005, top, M["travertine"], bevel=0)
-    # Säulen vor den Pfeilern
-    for x in [0.6, 1.12, 1.88, 2.4]:
-        lib.cylinder(x, y1 + 0.08, 0.2, h - 0.08, 0.055, M["marble"], seg=10)
-        lib.box(x - 0.09, y1, 0, x + 0.09, y1 + 0.17, 0.2, M["marble"])
-    # Gebälk und Attika
-    lib.box(x0 - 0.05, y0 - 0.05, h, x1 + 0.05, y1 + 0.18, h + 0.12, M["marble"])
-    lib.box(x0 - 0.06, y1 + 0.17, h + 0.02, x1 + 0.06, y1 + 0.19, h + 0.06, M["gold"], bevel=0)
-    lib.box(x0 + 0.05, y0, h + 0.12, x1 - 0.05, y1 + 0.1, h + 0.55, M["marble"])
-    lib.box(0.9, y1 + 0.1, h + 0.2, 2.1, y1 + 0.115, h + 0.45, M["bronze"], bevel=0)
-    # Quadriga
-    for k in range(4):
-        horse(1.2 + k * 0.2, 1.62, h + 0.55, M["gold"] if k % 2 else M["bronze"], s=0.62)
-    lib.box(1.35, 1.6, h + 0.55, 1.65, 1.8, h + 0.75, M["bronze"])
-    figure(1.5, 1.7, h + 0.75, M, s=1.2)
-
-
 # ------------------------------------------------------------------ Liste
 SHORE = {"fishing_wharf": (fishing_wharf, 2), "dock": (dock, 3)}
 
@@ -1140,12 +1091,15 @@ def catalog():
         "well": (well, 1), "market": (market, 2), "granary": (granary, 3), "warehouse": (warehouse, 3),
         "pig_farm": (pig_farm, 3),
         "doctor": (doctor, 1), "baths": (baths, 3), "school": (school, 2), "library": (library, 2), "theater": (theater, 3),
-        "amphitheater": (amphitheater, 4), "forum": (forum, 2), "senate": (senate, 4), "prefecture": (prefecture, 1),
+        "amphitheater": (amphitheater, 4), "forum": (forum, 2), "prefecture": (prefecture, 1),
         "engineer": (engineer, 1), "statue": (statue, 1), "statue_large": (statue_large, 2),
-        "triumphal_arch": (triumphal_arch, 3),
     }
+    import harbour
     import industry
+    import landmarks
     items.update(industry.CATALOG)
+    items.update(landmarks.CATALOG)
+    items.update(harbour.CATALOG)
     items.update({"rose_garden": (rose_garden, 2), "park": (park, 3), "sacred_grove": (sacred_grove, 4)})
     for god in GOD_STYLE:
         items["temple_" + god] = (temple(god), 2)
@@ -1184,7 +1138,9 @@ def render_all(out_dir, manifest, only=None):
             manifest.add(k, k + ".webp", anchor, sz, [1, 1])
     lib.set_variant(0)
     # Ufergebäude: die Ausrichtung folgt dem Wasser, der Schlüssel nennt die Wasserseite
-    for key, (fn, size) in SHORE.items():
+    import harbour
+    import landmarks
+    for key, (fn, size) in {**SHORE, **landmarks.SHORE, **harbour.SHORE}.items():
         if only and not key.startswith(only):
             continue
         lib.clear()

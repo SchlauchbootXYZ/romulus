@@ -37,11 +37,12 @@ func set_speed(i: int) -> void:
 
 
 # ---------------------------------------------------------------- Bildschirme
-func new_game(map_id: String, city_name := "") -> void:
+func new_game(map_id: String, city_name := "", creative := false) -> void:
 	var title: String = city_name if city_name != "" else Defs.maps[map_id].city
 	main.change_screen(title, func():
 		var c := City.create(map_id)
 		c.name = title
+		c.creative = creative
 		speed_index = 1
 		_saved_tick = 0
 		main.start_city(c)

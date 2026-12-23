@@ -18,5 +18,6 @@
 	"engineer":       { "name": "Baumeister" },
 	"cart":           { "name": "Karrenschieber" },
 	"caravan":        { "name": "Handelskarawane" },
-	"ship":           { "name": "Handelsschiff" }
+	"ship":           { "name": "Handelsschiff" },
+	"ship_corbita":   { "name": "Kornfrachter" }
 }

@@ -19,15 +19,16 @@ OUT = os.path.normpath(os.path.join(HERE, "..", "..", "assets", "sprites")) + "/
 def main():
     args = sys.argv[1:]
     lib.LIGHTS = "--lights" in args   # Nachtbilder der Gebäude (Schlüssel mit Endung _n)
-    only = tuple(a for a in args if a != "--lights") or None
+    lib.MASKS = "--masks" in args     # Farbflächen der Wohnhäuser (Endung _m)
+    only = tuple(a for a in args if not a.startswith("--")) or None
     os.makedirs(OUT, exist_ok=True)
     lib.init()
     manifest = lib.Manifest(OUT + "manifest.json")
     start = time.time()
-    if not lib.LIGHTS:
+    if not lib.LIGHTS and not lib.MASKS:
         import nature
         nature.render_all(OUT, manifest, only)
-    for modname in ["houses", "buildings", "games", "waterworks"] if lib.LIGHTS else ["houses", "buildings", "games", "waterworks", "walkers", "people", "icons"]:
+    for modname in ["houses"] if lib.MASKS else ["houses", "buildings", "games", "waterworks"] if lib.LIGHTS else ["houses", "buildings", "games", "waterworks", "ornaments", "walkers", "vessels", "people", "icons"]:
         path = os.path.join(HERE, modname + ".py")
         if os.path.exists(path):
             mod = __import__(modname)

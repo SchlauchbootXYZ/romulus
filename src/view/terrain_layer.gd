@@ -50,8 +50,7 @@ func setup(m: CityMap) -> void:
 	material_ref.set_shader_parameter("water_tex", load("res://assets/textures/water.png"))
 	material_ref.set_shader_parameter("flow_map", ImageTexture.create_from_image(flow_image(m)))
 	material_ref.set_shader_parameter("map_size", float(n))
-	var heights := Image.create_from_data(n + 1, n + 1, false, Image.FORMAT_R8, m.heights)
-	material_ref.set_shader_parameter("height_map", ImageTexture.create_from_image(heights))
+	update_heights()
 	material_ref.set_shader_parameter("rise", Defs.RISE)
 	rebuild_masks()
 	_show_trails(trail_field(n, m.terrain, m.roads, m.trees, _lots))
@@ -62,6 +61,11 @@ func setup(m: CityMap) -> void:
 	_poly.mesh = _grid(n)
 	_poly.material = material_ref
 	add_child(_poly)
+
+
+func update_heights() -> void:
+	var n := city_map.size
+	material_ref.set_shader_parameter("height_map", ImageTexture.create_from_image(Image.create_from_data(n + 1, n + 1, false, Image.FORMAT_R8, city_map.heights)))
 
 
 ## Netz über Karte und Rand in Blickfeldern, flach; die Höhe kommt im Shader dazu
@@ -92,7 +96,11 @@ static func _grid(n: int) -> ArrayMesh:
 func _write_pixel(x: int, y: int) -> void:
 	var i := city_map.idx(x, y)
 	var a := data_image.get_pixel(x, y).a8 if data_image else 0
-	data_image.set_pixel(x, y, Color8(city_map.terrain[i], city_map.fertility[i], city_map.roads[i] if city_map.roads[i] != 0 else _lots[i], a))
+	# R: Geländetyp + 16 × Pflastermuster; B: Weg (1–3), bebaut (4), Grünanlage (5), Wasserbecken (6), +8 = Kanal unter dem Weg
+	var use := city_map.roads[i] if city_map.roads[i] != 0 else _lots[i]
+	if city_map.pools[i] != 0:
+		use = 6 if city_map.roads[i] == 0 else city_map.roads[i] + 8
+	data_image.set_pixel(x, y, Color8(city_map.terrain[i] + 16 * city_map.paving[i], city_map.fertility[i], use, a))
 
 
 ## Baut die weich interpolierten Gewichtsfelder für die Geländeübergänge neu auf.

@@ -36,7 +36,10 @@ func route_cost(p: String) -> int:
 	var b: Array = partner(p).pos
 	var dist := Vector2(a[0], a[1]).distance_to(Vector2(b[0], b[1]))
 	var base := 350.0 if routes[p].kind == "land" else 600.0
-	return int(round((base + dist * 80.0) / 50.0)) * 50
+	var cost := base + dist * 80.0
+	if routes[p].kind == "sea":
+		cost *= 1.0 - city.perk("route")
+	return int(round(cost / 50.0)) * 50
 
 
 func is_open(p: String) -> bool:
@@ -60,7 +63,7 @@ func open_route(p: String) -> bool:
 	if not routes.has(p) or routes[p].open:
 		return false
 	var cost := route_cost(p)
-	if city.treasury < cost:
+	if not city.can_pay(cost):
 		return false
 	city.spend(cost, "construction")
 	routes[p].open = true
@@ -93,6 +96,7 @@ func sell_price(g: String) -> int:
 	var p := float(Defs.goods[g].price)
 	if city.effects.get("mercury_blessing", 0) > 0:
 		p *= 1.25
+	p *= 1.0 + city.perk("sell")
 	return maxi(1, int(round(p)))
 
 
@@ -101,6 +105,11 @@ func buy_price(g: String) -> int:
 	if city.effects.get("mercury_blessing", 0) > 0:
 		p *= 0.85
 	return maxi(1, int(round(p)))
+
+
+## So viel nimmt ein Händler je Ware höchstens mit
+func visit_limit(sea: bool) -> int:
+	return MAX_PER_VISIT + (int(city.perk("cargo")) if sea else 0)
 
 
 func new_year() -> void:
@@ -117,7 +126,7 @@ func update() -> void:
 		r.timer = int(r.timer) - 60
 		if r.timer > 0:
 			continue
-		r.timer = VISIT_INTERVAL
+		r.timer = int(VISIT_INTERVAL * (1.0 - (city.perk("visits") if r.kind == "sea" else 0.0)))
 		_send(p)
 
 
@@ -183,6 +192,7 @@ func trade_with(w: Walker, at: Building) -> void:
 	var storages := _storages_near(at)
 	if storages.is_empty():
 		return
+	var limit := visit_limit(r.kind == "sea")
 	var income := 0
 	var cost := 0
 	var lines := []
@@ -194,7 +204,7 @@ func trade_with(w: Walker, at: Building) -> void:
 		var total := 0
 		for s: Building in storages:
 			total += int(s.stock.get(g, 0))
-		var amount := mini(mini(quota, MAX_PER_VISIT), total - keep(g))
+		var amount := mini(mini(quota, limit), total - keep(g))
 		if amount <= 0:
 			continue
 		var left := amount
@@ -214,7 +224,7 @@ func trade_with(w: Walker, at: Building) -> void:
 		var total := 0
 		for s: Building in storages:
 			total += int(s.stock.get(g, 0))
-		var amount := mini(mini(quota, MAX_PER_VISIT), keep(g) - total)
+		var amount := mini(mini(quota, limit), keep(g) - total)
 		var price := buy_price(g)
 		amount = mini(amount, (city.treasury - cost) / price)
 		if amount <= 0:

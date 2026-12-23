@@ -67,7 +67,7 @@ func is_open(x: int, y: int) -> bool:
 	if not city.map.in_bounds(x, y):
 		return false
 	var i := city.map.idx(x, y)
-	return city.map.roads[i] == 0 and city.map.occupant[i] == 0 and city.map.terrain[i] in EARTH
+	return city.map.roads[i] == 0 and city.map.occupant[i] == 0 and city.map.pools[i] == 0 and city.map.paving[i] != Decor.RETAINING and city.map.terrain[i] in EARTH
 
 
 ## Blumen auf einem Feld, 0 bis 7: aus einem weichen Rauschfeld, damit Streifen ohne Kanten entstehen
