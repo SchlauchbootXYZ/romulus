@@ -558,8 +558,11 @@ void fragment() {
 
 	float vary = texture(noise_tex, p * 0.031).r;
 
-	// Grasland, je nach Fruchtbarkeit saftiger
-	float fert = smoothstep(0.3, 0.8, mb.b + n3 * 0.35);
+	// Fruchtbarkeit: karg unter 0,37 (dort trägt der Boden keinen Hof, siehe City.can_place), satt ab etwa 0,6.
+	// Das Rauschen franst nur die Übergänge aus und darf die Aussage nicht verfälschen.
+	float yield_here = mb.b + n3 * 0.10 + n1 * 0.08;
+	float fert = smoothstep(0.42, 0.76, yield_here);
+	float poor = smoothstep(0.43, 0.25, yield_here) * (1.0 - mb.g);
 	vec4 g = soil_at(L_GRASS, uv, dx, dy, vary);
 	if (fert > FAINT) {
 		vec4 md = soil_at(L_MEADOW, uv, dx, dy, vary);
@@ -568,11 +571,20 @@ void fragment() {
 	// etwas beruhigt, damit Gebäude und Wege sich klar abheben
 	vec3 col = mix(mix(vec3(0.440, 0.468, 0.222), vec3(0.392, 0.468, 0.200), fert), g.rgb, 0.80);
 
+	// satter Boden trägt dichtes, dunkles Grün
+	col *= mix(vec3(1.0), vec3(0.80, 0.93, 0.78), fert);
+	// karger Boden: ausgeblichenes, schütteres Gras, dazwischen blanke Erde
+	if (poor > FAINT) {
+		vec4 t = soil_at(L_DRY, uv, dx, dy, vary);
+		col = mix(col, col * vec3(1.22, 1.06, 0.86), poor);
+		col = mix(col, mix(t.rgb, vec3(0.55, 0.51, 0.32), 0.62), over(poor * 0.72 + n2 * 0.5, t.a) * 0.70 * poor);
+	}
+
 	// trockene Erde (fruchtbare Stellen bleiben grünlich)
 	float dry_w = mb.g + n1 * 0.5;
 	if (dry_w > FAINT) {
 		vec4 t = soil_at(L_DRY, uv, dx, dy, vary);
-		col = mix(col, t.rgb, over(dry_w, t.a) * (1.0 - 0.8 * smoothstep(0.35, 0.95, mb.b + n3 * 0.3)));
+		col = mix(col, t.rgb, over(dry_w, t.a) * (1.0 - 0.85 * smoothstep(0.28, 0.72, yield_here)));
 	}
 	// Waldboden
 	float forest_w = ma.a + n2 * 0.5;
@@ -612,9 +624,9 @@ void fragment() {
 	vec3 aged = mix(vec3(dot(col, vec3(0.38, 0.50, 0.12))) * vec3(1.06, 1.0, 0.78), col, season_sat) * season_tint;
 	col = mix(col, aged, green);
 
-	// Großflächig wechseln saftige und sonnengebleichte Stellen
+	// Großflächig wechseln hellere und dunklere Stellen; auf Grasland nur schwach, sonst wirkt es wie Fruchtbarkeit
 	float bleach = textureLod(noise_tex, p * 0.016 + 0.37, 3.0).a;
-	col *= mix(vec3(0.95, 0.98, 0.95), vec3(1.07, 1.03, 0.95), smoothstep(0.30, 0.70, bleach));
+	col *= mix(vec3(0.95, 0.98, 0.95), vec3(1.07, 1.03, 0.95), mix(0.5, smoothstep(0.30, 0.70, bleach), 0.4 + 0.6 * mb.g));
 
 	// Hügel: der Sonne zugewandte Hänge hell, abgewandte dunkler (die Sonne steht links)
 	vec2 sun = view_dir(vec2(-1.0, 0.0));

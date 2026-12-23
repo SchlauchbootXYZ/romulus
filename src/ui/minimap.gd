@@ -35,6 +35,9 @@ func _scan(rows: int) -> void:
 	var last := mini(_row + rows, n)
 	for i in range(_row * n, last * n):
 		var c: Color = COLORS[m.terrain[i]]
+		if m.fertility[i] > 0:         # karg gelblich, fruchtbar sattgrün wie der Boden in der Stadtansicht
+			var rich := m.fertility[i] / 255.0
+			c = c.lerp(Color(0.62, 0.56, 0.33), 0.7 * smoothstep(0.43, 0.25, rich)).lerp(Color(0.30, 0.49, 0.19), 0.8 * smoothstep(0.42, 0.76, rich))
 		if m.trees[i] > 0:
 			c = Color(0.2, 0.33, 0.16)
 		# Höhen heller, von der Sonne abgewandte Hänge dunkler

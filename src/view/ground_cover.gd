@@ -75,11 +75,17 @@ func is_open(x: int, y: int) -> bool:
 	return city.map.roads[i] == 0 and city.map.occupant[i] == 0 and city.map.pools[i] == 0 and city.map.paving[i] != Decor.RETAINING and city.map.terrain[i] in EARTH
 
 
-## Blumen auf einem Feld, 0 bis 7: aus einem weichen Rauschfeld, damit Streifen ohne Kanten entstehen
+## Wie üppig es auf einem Feld wächst: 0 auf kargem, 1 auf sattem Boden (gleiche Grenzen wie im Boden-Shader)
+func _lush(x: int, y: int) -> float:
+	return smoothstep(0.30, 0.70, city.map.fertility[city.map.idx(x, y)] / 255.0)
+
+
+## Blumen auf einem Feld, 0 bis 7: aus einem weichen Rauschfeld, damit Streifen ohne Kanten entstehen;
+## auf fruchtbarem Boden sind die Streifen breiter und dichter
 func flowers_on(x: int, y: int) -> int:
 	if not is_open(x, y) or city.map.trees[city.map.idx(x, y)] > 0:
 		return 0
-	var v := (_meadows.get_noise_2d(x, y) - 0.16) * 15.0 + (ObjectLayer._rand(x, y, 51) - 0.5) * 2.5
+	var v := (_meadows.get_noise_2d(x, y) - lerpf(0.28, 0.08, _lush(x, y))) * 15.0 + (ObjectLayer._rand(x, y, 51) - 0.5) * 2.5
 	return clampi(roundi(v), 0, 7)
 
 
@@ -105,9 +111,11 @@ func _draw_grass(at: Vector2i, n: Node2D) -> void:
 						var along := (k + ObjectLayer._rand(x, y, salt + 1)) / 5.0 - 0.5
 						var out := 0.5 + lerpf(-0.16, into, ObjectLayer._rand(x, y, salt + 2))
 						spots.append([mid + Vector2(d) * out + Vector2(d.y, d.x) * along, salt])
-			# verstreute Schöpfe auf der freien Wiese
-			if ObjectLayer._rand(x, y, 50) < 0.42:
-				spots.append([Vector2(x + ObjectLayer._rand(x, y, 52), y + ObjectLayer._rand(x, y, 53)), 54])
+			# verstreute Schöpfe auf der freien Wiese, je fruchtbarer, desto dichter
+			var lush := _lush(x, y)
+			for k in 3:
+				if ObjectLayer._rand(x, y, 50 + k * 200) < lerpf(0.10, 0.80, lush):
+					spots.append([Vector2(x + ObjectLayer._rand(x, y, 52 + k * 200), y + ObjectLayer._rand(x, y, 53 + k * 200)), 54 + k * 200])
 	_put(n, spots, func(s: Array) -> String: return "prop_blade_%d" % (_pick(s, 1) % BLADES), 0.75, 0.65)
 
 
