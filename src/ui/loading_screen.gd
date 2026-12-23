@@ -27,7 +27,7 @@ func _ready() -> void:
 	layer = 100
 	visible = false
 	_root = Control.new()
-	_root.theme = StartTheme.get_theme()
+	_root.theme = UITheme.get_dark_theme()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_root)
@@ -50,9 +50,8 @@ func _ready() -> void:
 	_title = UITheme.label("", "Title", 54)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(_title)
-	var line := ColorRect.new()
-	line.color = StartTheme.CLAY_LIGHT
-	line.custom_minimum_size = Vector2(72, 3)
+	var line := UITheme.meander(false, 20)
+	line.custom_minimum_size.x = 240
 	line.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(line)
 	_tip = UITheme.label("", "", 20)
