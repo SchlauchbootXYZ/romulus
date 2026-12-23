@@ -22,6 +22,8 @@ freies Spiel ohne Kampagne, für Linux, Windows und macOS.
 - **Hügel und Täler**: Das Land hat echte Höhenstufen. Gebäude brauchen ebenen Grund, Straßen ziehen sich die Hänge hinauf.
 - **Licht und Wetter**: Schatten wandern mit der Sonne, Regenschauer machen die Straßen nass, morgens steht Nebel über den Wiesen.
 - **Tag und Nacht, vier Jahreszeiten**: Abends leuchten Fenster und Straßenlaternen, im Herbst färbt sich das Laub.
+- **Klang zum Bildausschnitt**: Am Hafen knarren die Schiffe, am Markt rufen die Händler, nachts zirpen Grillen. Aus der Höhe
+  bleibt der Wind.
 - **Gärten und Parks**: sechs Baumarten, Hecken, Blumenbeete, Peristylgarten, Park und Heiliger Hain.
 - **Schönbau**: Mauern, Hecken, Zäune, Balustraden und Säulengänge zum Ziehen mit Toren über den Wegen, sechs Pflaster-
   und Mosaikmuster, Wasserbecken und Kanäle, Springbrunnen in drei Größen und 16 Schmuckstücke, die frei neben dem Raster stehen.

@@ -1,7 +1,7 @@
 """Erzeugt alle Klänge und die Musik von Romulus synthetisch (eigene Kompositionen).
 
 Aufruf: /opt/artenv/bin/python tools/audio/gen_audio.py
-Ergebnis: assets/audio/*.ogg
+Ergebnis: assets/audio/*.ogg (die Umgebungsklänge der Stadt erzeugt gen_ambience.py)
 """
 import os
 
@@ -323,32 +323,6 @@ def sfx_road():
     save("road", s, 0.5)
 
 
-def ambience():
-    dur = 40.0
-    x = t(dur)
-    wind = lowpass(rng.standard_normal(len(x)), 500) * (0.6 + 0.4 * np.sin(2 * np.pi * x / 13.0))
-    murmur = bandpass(rng.standard_normal(len(x)), 250, 900) * (0.5 + 0.5 * np.sin(2 * np.pi * x / 7.0 + 1)) * 0.6
-    out = wind * 0.5 + murmur * 0.25
-    # Vogelgezwitscher
-    for k in range(26):
-        st = rng.uniform(0.5, dur - 2)
-        f0 = rng.uniform(2800, 4800)
-        n_ch = rng.integers(2, 6)
-        for c in range(n_ch):
-            d = rng.uniform(0.05, 0.12)
-            xx = t(d)
-            f = f0 * (1 + rng.uniform(-0.3, 0.3) * xx / d)
-            s = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.sin(np.pi * xx / d) ** 2 * 0.25
-            i = int((st + c * rng.uniform(0.09, 0.16)) * SR)
-            out[i:i + len(s)] += s[: len(out) - i]
-    # nahtlose Schleife
-    fade = int(2 * SR)
-    out[:fade] = out[:fade] * np.linspace(0, 1, fade) + out[-fade:] * np.linspace(1, 0, fade)
-    out = out[:-fade]
-    st = np.stack([out, np.roll(out, 900)], 1)
-    save("ambience", st, 0.4)
-
-
 def rain():
     """Schauer: Rauschen, das atmet, dazu einzelne Tropfen auf Dach und Stein."""
     dur = 20.0
@@ -379,7 +353,6 @@ if __name__ == "__main__":
     sfx_fanfare()
     sfx_coins()
     sfx_road()
-    ambience()
     rain()
     compose(7, 146.83, 72, 44, 0.85, "music_via_appia")      # D-Dorisch, ruhig
     compose(12, 164.81, 88, 48, 0.9, "music_forum")          # E-Dorisch, lebhafter
