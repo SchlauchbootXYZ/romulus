@@ -283,6 +283,28 @@ def cloth(color, name="cloth", stripes=False):
     return g.finish(base, fold, 0.02, rough=0.95, grime=0.3, ground=0.2)
 
 
+_garments = {}
+
+
+def garment(color, name):
+    """Kleiderstoff für Figuren: feiner Faden, kleine Knitter, dunkle Tiefen in den Falten, verblasste Grate."""
+    if name in _garments:
+        return _garments[name]
+    g = Graph("garment_" + name)
+    c = lin(color)
+    crease = g.noise(g.scale(g.pos, (60.0, 60.0, 14.0)), 1.0, 4.0, 0.6)
+    thread = g.noise(g.scale(g.pos, (340.0, 340.0, 520.0)), 1.0, 1.0)
+    base = g.shade(c, g.rng(crease, 0.28, 0.72, 0.82, 1.12))
+    base = g.shade(base, g.rng(thread, 0.3, 0.7, 0.93, 1.06))
+    ao = g.nodes.new("ShaderNodeAmbientOcclusion")
+    ao.samples = 4
+    ao.inputs["Distance"].default_value = 0.030
+    base = g.mix(g.rng(ao.outputs["AO"], 0.30, 0.92, 0.62, 0.0), base, g.shade(base, 0.34))
+    height = g.math("ADD", crease, g.math("MULTIPLY", thread, 0.25))
+    _garments[name] = g.finish(base, height, 0.0045, rough=0.92, grime=0.0, ground=0.22)
+    return _garments[name]
+
+
 # ------------------------------------------------------------------ Dach
 def roof_tiles(color):
     """Ziegel sind Geometrie (lib.tile_face); das Attribut „tv“ gibt jedem Ziegel seinen Farbton."""

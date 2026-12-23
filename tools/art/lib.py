@@ -29,6 +29,7 @@ _initialized = False
 ASSET_COLLECTION = "asset"
 
 
+MASKS = False       # Farbflächen: Dachziegel rot, Putz grün, damit das Spiel beides umfärben kann (render_all.py --masks)
 LIGHTS = False      # Nachtbilder: nur das Licht aus Fenstern, Laternen und Feuern (render_all.py --lights)
 
 
@@ -934,6 +935,8 @@ def render(out_path, footprint, shadow=True, margin=6, extra_bounds=None, catche
         pad = catcher_pad
         catcher = ground_plane(-pad, -pad, w + pad, h + pad, shadow_catcher_mat(), z=0.0, name="catcher")
         catcher.is_shadow_catcher = True
+    if MASKS:
+        _paint_masks(scene, catcher)
     right, up, fwd = _cam_basis()
     pts = []
     for ob in bpy.data.collections[ASSET_COLLECTION].objects:
@@ -981,10 +984,16 @@ def render(out_path, footprint, shadow=True, margin=6, extra_bounds=None, catche
         py = res_y / 2 - (o.dot(up) - cy) * PPU
         bpy.data.objects.remove(catcher, do_unlink=True)
         return _save_lights(png, out_path[:-5] + "_n.webp", px, py)
+    if MASKS:
+        if catcher:
+            bpy.data.objects.remove(catcher, do_unlink=True)
+        a = np.asarray(Image.open(png).convert("RGB"))
+        os.remove(png)
+        Image.fromarray(np.where(a > 60, a, 0).astype(np.uint8), "RGB").save(out_path[:-5] + "_m.webp", quality=70, method=5)
+        return [0, 0], [res_x, res_y]
     if shadow:
         _soften_shadow(png, shade)
     if png != out_path:
-        from PIL import Image
         Image.open(png).save(out_path, quality=92, alpha_quality=100, method=5)
         os.remove(png)
     # Anker berechnen: Ursprung (0,0,0) in Pixel
@@ -994,6 +1003,42 @@ def render(out_path, footprint, shadow=True, margin=6, extra_bounds=None, catche
     if catcher:
         bpy.data.objects.remove(catcher, do_unlink=True)
     return [round(px, 2), round(py, 2)], [res_x, res_y]
+
+
+def _flat(name, color):
+    m = bpy.data.materials.get(name)
+    if m is None:
+        m = bpy.data.materials.new(name)
+        m.use_nodes = True
+        t = m.node_tree
+        t.nodes.clear()
+        e = t.nodes.new("ShaderNodeEmission")
+        e.inputs[0].default_value = (*color, 1.0)
+        t.links.new(e.outputs[0], t.nodes.new("ShaderNodeOutputMaterial").inputs[0])
+    return m
+
+
+def _paint_masks(scene, catcher):
+    """Ersetzt alle Werkstoffe durch reine Farben: Ziegel rot, Putz grün, der Rest schwarz."""
+    if catcher:
+        catcher.hide_render = True
+    bpy.data.objects["sun"].hide_render = True
+    scene.world.node_tree.nodes["Background"].inputs[1].default_value = 0.0
+    scene.view_settings.view_transform = "Standard"
+    scene.view_settings.look = "None"
+    scene.render.film_transparent = False
+    scene.cycles.samples = 12
+    scene.cycles.use_denoising = False
+    scene.cycles.max_bounces = 0
+    names = {m.name: k for k, m in M().items() if m is not None}
+    for ob in bpy.data.collections[ASSET_COLLECTION].objects:
+        if ob.type != "MESH" or ob == catcher:
+            continue
+        for i, m in enumerate(ob.data.materials):
+            if m is None or m.name.startswith("mask_"):
+                continue
+            k = names.get(m.name, m.name)
+            ob.data.materials[i] = _flat("mask_roof", (1, 0, 0)) if k.startswith("tiles") else _flat("mask_wall", (0, 1, 0)) if k.startswith("plaster") else _flat("mask_none", (0, 0, 0))
 
 
 def _save_lights(png, out_path, px, py):
@@ -1033,6 +1078,8 @@ class Manifest:
             if anchor is None:
                 return
             key, file = key + "_n", file[:-5] + "_n.webp"
+        if MASKS:
+            key, file = key + "_m", file[:-5] + "_m.webp"
         e = {"file": file, "anchor": anchor, "size": size, "footprint": footprint, "res": RES}
         e.update(extra)
         self.data[key] = e
