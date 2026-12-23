@@ -15,6 +15,8 @@ func _ready() -> void:
 	_slider(g, "Musik", Settings.music_volume, 0.0, 1.0, 0.05, func(v): Settings.music_volume = v)
 	_slider(g, "Effekte", Settings.sfx_volume, 0.0, 1.0, 0.05, func(v): Settings.sfx_volume = v)
 	_slider(g, "Größe der Oberfläche", Settings.ui_scale, 0.75, 1.75, 0.05, func(v): Settings.ui_scale = v, true)
+	_choice(g, "Grafik", ["Niedrig", "Mittel", "Hoch"], Settings.quality, func(i): Settings.quality = i)
+	_check(g, "Bildrate anzeigen", Settings.show_fps, func(on): Settings.show_fps = on)
 	_check(g, "Vollbild", Settings.fullscreen, func(on): Settings.fullscreen = on)
 	_check(g, "Am Bildschirmrand scrollen", Settings.edge_scroll, func(on): Settings.edge_scroll = on)
 	_check(g, "Raster anzeigen (G)", Settings.show_grid, func(on): Settings.show_grid = on)
@@ -63,3 +65,23 @@ func _check(g: GridContainer, caption: String, value: bool, cb: Callable) -> voi
 		Settings.apply()
 		Settings.save_settings())
 	g.add_child(c)
+
+
+func _choice(g: GridContainer, caption: String, names: Array, value: int, cb: Callable) -> void:
+	g.add_child(UITheme.label(caption))
+	var h := UITheme.hbox(6)
+	var group := ButtonGroup.new()
+	for i in names.size():
+		var b := Button.new()
+		b.text = names[i]
+		b.toggle_mode = true
+		b.button_group = group
+		b.button_pressed = i == value
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size.x = 84
+		b.pressed.connect(func():
+			cb.call(i)
+			Settings.apply()
+			Settings.save_settings())
+		h.add_child(b)
+	g.add_child(h)

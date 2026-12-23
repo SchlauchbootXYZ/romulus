@@ -42,7 +42,8 @@ theme/default_font_antialiasing=1
 texture={
 "mipmaps/generate": true,
 "process/fix_alpha_border": true,
-"compress/mode": 0
+"compress/lossy_quality": 0.92,
+"compress/mode": 1
 }
 
 [input_devices]

@@ -15,10 +15,10 @@ dest_files=["res://.godot/imported/fence_8_s.webp-2f8d82c8afa3f8b94cff3ee93c351f
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

@@ -326,7 +326,7 @@ kein Handel, Import oder Export (mit Mindestvorrat).
   Der Shader trägt Wellen und Schaumfäden in zwei versetzten Lagen damit fort (`carried`, `streak`), Textur aus `water.py`.
 * Betriebe (`tools/art/industry.py`) zeigen ihr Handwerk: Kran und Stufen im Bruch, Stollen, Schlämmgrube, Ölmühle, Esse.
 * Bäume: 24 Bilder je Landschaft, die letzten sechs mit verzweigtem Geäst (`nature.grown`), dazu Unterholz; Größe und Grünton wechseln je Feld, benachbarte Felder bilden Haine.
-  `wind.gdshader` wiegt Bäume und Schilf und färbt das Laub der Laubbäume (`ObjectLayer.LEAFY`) im Herbst.
+  `nature.gdshader` wiegt Bäume und Schilf und färbt das Laub der Laubbäume (`NatureAtlas.LEAFY`) im Herbst.
 * Bodenbewuchs (`ground_cover.gd`): Grasschöpfe an den Rändern von Wegen und Gebäuden, Blumenstreifen aus einem Rauschfeld.
 * Trampelpfade (`TerrainLayer.trail_field`): Abkürzungen über Wegecken und Pfade zwischen Häusern, Wegen und Wasser. Sie
   werden im Hintergrund aus der Karte berechnet, sind immer gleich und stehen nicht im Spielstand.
@@ -350,6 +350,28 @@ kein Handel, Import oder Export (mit Mindestvorrat).
 * Große Gebäude werden zur korrekten Tiefensortierung in Streifen von einem halben Feld zerlegt.
 * Overlays färben Gebäude (rot schlecht … grün gut) und dunkeln die übrigen ab; nur die Attraktivität
   wird als Bodenfärbung mit weicher Sättigung (tanh) gezeigt.
+
+## Leistung und Grafikstufen
+
+* **Zeichenaufrufe**: Godot fasst nur zusammen, was Bild, Werkstoff und `modulate` teilt. Bäume, Felsen und Kleinkram liegen
+  deshalb auf einem gemeinsamen Bild (`nature_atlas.gd`, beim Laden der Stadt gepackt) und tragen ihre Einfärbung im
+  Zeichenbefehl (`scenery.gd`). Schatten und Bodenbewuchs sind je Block ein einziges Netz (`quads.gd`).
+* **Boden**: Er braucht den größten Teil der Grafikleistung. Der Shader überspringt Schichten, die unsichtbar blieben, und
+  auf Feldern ohne Wege und Häuser ringsum (`near_map`) den ganzen Teil dafür.
+* **Gegen Ruckler**: Die nächste Ausbau- und Reifestufe lädt im Hintergrund (`Sprites.prefetch`), ebenso entstehen Lichtschein,
+  Übersichtskarte und der jährliche Spielstand. Schattenhöhen stehen fertig im Manifest (`tools/art/heights.py`).
+* **Grafikstufen** (`Settings.quality`, sofort umschaltbar). Halbierte Bilder gelten für alles, was danach geladen wird:
+
+  | | Niedrig | Mittel | Hoch |
+  |---|---|---|---|
+  | Auflösung des Bodens | 50 % | 75 % | 100 % |
+  | Wandernde Schatten | aus, mitgemalte kräftiger | einfacher weicher Rand | weicher Rand |
+  | Wolkenschatten, Farbstimmung, Bodenbewuchs | aus | an | an |
+  | Passanten | 35 % | 70 % | 100 % |
+  | Gebäude- und Figurenbilder | halbe Kantenlänge | voll | voll |
+
+* **Dateigröße**: Sprites werden mit `compress/mode=1` (WebP, Qualität 0,92) eingelesen, der Alphakanal bleibt verlustfrei.
+* **Messen**: `tools/bench.sh` nennt je Zoomstufe Bildzeit, Zeichenaufrufe und Grafikspeicher einer großen Stadt.
 
 ## Startbildschirm und Übergänge
 

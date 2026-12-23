@@ -1049,7 +1049,9 @@ func house_desirability_value(b: Building) -> Array:
 func _update_desirability() -> void:
 	_desir_dirty = false
 	var n := map.size
-	map.desirability.fill(0.0)
+	# örtliche Kopie: Zugriffe über map kosten in den inneren Schleifen ein Vielfaches
+	var field := map.desirability
+	field.fill(0.0)
 	var sources := []
 	for b: Building in buildings.values():
 		var d: Array = house_desirability_value(b) if b.is_house() else b.def.get("desirability", [0, 0])
@@ -1062,19 +1064,22 @@ func _update_desirability() -> void:
 		var sz: int = s[2]
 		var val: float = s[3]
 		var r: int = s[4]
+		var x1 := sx + sz - 1
+		var y1 := sy + sz - 1
+		var worth := PackedFloat64Array()      # Wirkung nach Abstand; auf dem Grundstück selbst keine
+		worth.resize(r + 1)
+		for d in range(1, r + 1):
+			worth[d] = val * float(r - d + 1) / float(r)
 		for ty in range(maxi(0, sy - r), mini(n, sy + sz + r)):
-			var dy := maxi(maxi(sy - ty, ty - (sy + sz - 1)), 0)
+			var dy := maxi(maxi(sy - ty, ty - y1), 0)
 			for tx in range(maxi(0, sx - r), mini(n, sx + sz + r)):
-				var dx := maxi(maxi(sx - tx, tx - (sx + sz - 1)), 0)
-				var d := maxi(dx, dy)
-				if d == 0 or d > r:
-					continue
-				map.desirability[ty * n + tx] += val * float(r - d + 1) / float(r)
+				field[ty * n + tx] += worth[maxi(maxi(sx - tx, tx - x1), dy)]
 	# Wasser in der Nähe ist schön
 	for i in n * n:
 		var wd := map.water_dist[i]
 		if wd > 0 and wd <= 3:
-			map.desirability[i] += float(4 - wd)
+			field[i] += float(4 - wd)
+	map.desirability = field
 	for b: Building in buildings.values():
 		if b.is_house():
 			var total := 0.0

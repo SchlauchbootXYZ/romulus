@@ -1,7 +1,7 @@
 shader_type canvas_item;
 render_mode unshaded;
 // Wandernde Schlagschatten, siehe cast_shadows.gd.
-// COLOR beim Zeichnen: B = 1 Quader mit Höhe R; B = 0 Bild, R = Fußzeile (0..1), G = Bildhöhe
+// COLOR beim Zeichnen: B = 1 Quader mit Höhe R; B = 0 Bild, R = Höhe der Ecke über dem Fuß
 
 uniform vec2 cast = vec2(0.6, 0.1);
 const float TALLEST = 512.0;
@@ -14,7 +14,7 @@ void vertex() {
 	if (COLOR.b > 0.5) {
 		VERTEX += cast * COLOR.r * TALLEST;
 	} else {
-		float h = (COLOR.r - UV.y) * COLOR.g * TALLEST;
+		float h = COLOR.r * TALLEST;
 		// das Bild klappt um seinen Fuß auf den Boden
 		VERTEX.y += h;
 		VERTEX += cast * h;

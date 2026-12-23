@@ -9,8 +9,13 @@ const MARGIN := 26
 var city_map: CityMap
 var data_image: Image
 var data_tex: ImageTexture
+var _near_image: Image             ## siehe near_map im Shader
+var _near_tex: ImageTexture
 var material_ref: ShaderMaterial
 var _poly: MeshInstance2D
+var _canvas: SubViewport           ## Boden in geringerer Auflösung, siehe _follow
+var _scale := 1.0
+var _canvas_picture: Sprite2D
 var _mask_a_tex: ImageTexture
 var _mask_b_tex: ImageTexture
 var _mask_c_tex: ImageTexture
@@ -27,6 +32,8 @@ var _lots := PackedByteArray()     ## 4 = bebaut, 5 = Grünanlage (für den Bode
 
 func setup(m: CityMap) -> void:
 	city_map = m
+	process_priority = 1000            # nach der Kamera
+	set_process(false)
 	var n := m.size
 	_lots.resize(n * n)
 	data_image = Image.create(n, n, false, Image.FORMAT_RGBA8)
@@ -34,6 +41,9 @@ func setup(m: CityMap) -> void:
 		for x in n:
 			_write_pixel(x, y)
 	data_tex = ImageTexture.create_from_image(data_image)
+	_near_image = Image.create(n, n, false, Image.FORMAT_R8)
+	_mark_near(Rect2i(0, 0, n, n))
+	_near_tex = ImageTexture.create_from_image(_near_image)
 
 	var images: Array[Image] = []
 	for layer: String in GROUND_LAYERS:
@@ -41,10 +51,11 @@ func setup(m: CityMap) -> void:
 	var arr := Texture2DArray.new()
 	arr.create_from_images(images)
 
-	var shader: Shader = load("res://src/view/terrain.gdshader")
+	var shader: Shader = Settings.shader("res://src/view/terrain.gdshader")
 	material_ref = ShaderMaterial.new()
 	material_ref.shader = shader
 	material_ref.set_shader_parameter("map_data", data_tex)
+	material_ref.set_shader_parameter("near_map", _near_tex)
 	material_ref.set_shader_parameter("ground", arr)
 	material_ref.set_shader_parameter("noise_tex", load("res://assets/textures/noise.png"))
 	material_ref.set_shader_parameter("water_tex", load("res://assets/textures/water.png"))
@@ -101,6 +112,19 @@ func _write_pixel(x: int, y: int) -> void:
 	if city_map.pools[i] != 0:
 		use = 6 if city_map.roads[i] == 0 else city_map.roads[i] + 8
 	data_image.set_pixel(x, y, Color8(city_map.terrain[i] + 16 * city_map.paving[i], city_map.fertility[i], use, a))
+
+
+## Kennzeichnet Felder, auf oder neben denen etwas liegt, das der Boden zeichnen muss.
+func _mark_near(r: Rect2i) -> void:
+	var n := city_map.size
+	for y in range(maxi(r.position.y, 0), mini(r.end.y, n)):
+		for x in range(maxi(r.position.x, 0), mini(r.end.x, n)):
+			var near := false
+			for qy in range(maxi(y - 1, 0), mini(y + 2, n)):
+				for qx in range(maxi(x - 1, 0), mini(x + 2, n)):
+					var i := qy * n + qx
+					near = near or city_map.roads[i] != 0 or _lots[i] != 0 or city_map.pools[i] != 0 or city_map.paving[i] != 0
+			_near_image.set_pixel(x, y, Color.WHITE if near else Color.BLACK)
 
 
 ## Baut die weich interpolierten Gewichtsfelder für die Geländeübergänge neu auf.
@@ -326,6 +350,8 @@ func refresh_tiles(rect: Rect2i) -> void:
 		for x in range(r.position.x, r.end.x):
 			_write_pixel(x, y)
 	data_tex.update(data_image)
+	_mark_near(r.grow(1))
+	_near_tex.update(_near_image)
 	_trails_changed()
 
 
@@ -467,6 +493,52 @@ static func _tread(out: PackedByteArray, n: int, a: Vector2, b: Vector2, bend: f
 				if q.x >= 0 and q.y >= 0 and q.x < size and q.y < size:
 					var w := clampf(1.25 - Vector2(q).distance_to(p) * 0.85, 0.0, 1.0)
 					out[q.y * size + q.x] = maxi(out[q.y * size + q.x], int(w * 235.0))
+
+
+## Übernimmt die Grafikstufe; alle Werte des Werkstoffs bleiben beim Tausch des Shaders erhalten.
+func apply_quality() -> void:
+	material_ref.shader = Settings.shader("res://src/view/terrain.gdshader")
+	_scale = [0.5, 0.75, 1.0][Settings.quality]
+	var coarse := _scale < 1.0
+	set_process(coarse)
+	if coarse == (_canvas != null):
+		return
+	if coarse:
+		_canvas = SubViewport.new()
+		_canvas.disable_3d = true
+		_canvas.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		add_child(_canvas)
+		_poly.reparent(_canvas, false)
+		_canvas_picture = Sprite2D.new()
+		_canvas_picture.centered = false
+		_canvas_picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		_canvas_picture.texture = _canvas.get_texture()
+		add_child(_canvas_picture)
+		_follow()
+	else:
+		_poly.reparent(self, false)
+		_canvas.queue_free()
+		_canvas_picture.queue_free()
+		_canvas = null
+		_canvas_picture = null
+
+
+## Unterhalb von Hoch: Der Boden kostet weit mehr als alles andere und entsteht deshalb in geringerer Auflösung auf
+## einer eigenen Fläche. Sie muss jedes Bild genau dem Ausschnitt der Kamera folgen.
+func _follow() -> void:
+	var cam := get_viewport().get_camera_2d()
+	if cam:
+		cam.force_update_scroll()      # sonst hinkt der Boden beim Schieben ein Bild hinterher
+	var size := get_viewport_rect().size
+	var shown := get_viewport().get_canvas_transform()
+	_canvas.size = Vector2i((size * _scale).ceil()).max(Vector2i(2, 2))
+	_canvas.canvas_transform = Transform2D(0.0, Vector2.ONE * _scale, 0.0, Vector2.ZERO) * shown
+	_canvas_picture.global_transform = shown.affine_inverse() * Transform2D(0.0, Vector2.ONE / _scale, 0.0, Vector2.ZERO)
+
+
+func _process(_delta: float) -> void:
+	if _canvas:
+		_follow()
 
 
 func set_view_turn(k: int) -> void:

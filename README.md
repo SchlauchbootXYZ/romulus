@@ -52,6 +52,7 @@ freies Spiel ohne Kampagne, für Linux, Windows und macOS.
   und Festen.
 - **Risiken**: Brände mit Funkenflug und baufällige Gebäude, die einstürzen. Eine Ruine lässt sich anklicken und
   mit einem Knopfdruck wieder aufbauen.
+- **Grafikstufen** Niedrig, Mittel und Hoch für schwächere und stärkere Rechner, dazu eine Bildratenanzeige.
 - **Drehbare Ansicht**: Die ganze Stadt lässt sich in vier Richtungen betrachten.
 - **Reichweite auf einen Blick**: Ein Klick auf ein Gebäude färbt sein Einzugsgebiet auf der Karte ein.
 - **Zoombare Weltkarte** des Mittelmeers mit 13 Handelsstädten von Gades bis Antiochia. Karawanen kommen
@@ -221,6 +222,8 @@ Screenshots für Dokumentation und Fehlersuche entstehen mit `tools/shot.sh`, et
 ```sh
 tools/shot.sh bild.png --scene=game --map=tiber --demo=4 --rich --months=18 --focus=theater
 ```
+
+Die Leistung misst `tools/bench.sh`, etwa mit `--quality=low`. Gibt es einen Bildschirm, läuft die Messung auf der echten Grafikkarte.
 
 ## Lizenzen
 

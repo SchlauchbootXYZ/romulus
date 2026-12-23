@@ -1,4 +1,8 @@
 shader_type canvas_item;
+// Grafikstufen: TerrainLayer setzt hier „#define THRIFT 1“ (Mittel) oder „2“ (Niedrig) ein, ohne Angabe gilt Hoch.
+#ifndef THRIFT
+#define THRIFT 0
+#endif
 // Boden der Stadtkarte: Übergänge zwischen Geländetypen, animiertes Wasser, Straßen, Overlays.
 // map_data: R = Geländetyp + 16 × Pflastermuster (Decor.PAVINGS, 8 = Stützmauer), G = Fruchtbarkeit,
 // B = Belegung (1 Straße, 2 Platz, 3 Feldweg, 4 bebaut, 5 Grünanlage, 6 Wasserbecken, +8 = Kanal unter dem Weg), A = Overlay (0 = keins)
@@ -8,6 +12,8 @@ uniform sampler2D map_data : filter_nearest, repeat_disable;
 // und Schatten fallen so in jeder Blickrichtung richtig. Alpha = Höhe, beim Pflaster ein Zufallswert je Stein.
 uniform sampler2DArray ground : filter_linear_mipmap, repeat_enable;
 uniform int view_turn = 0;
+// > 0, wo auf dem Feld oder ringsum ein Weg, ein Haus, ein Becken oder Pflaster liegt; anderswo entfällt der ganze Teil
+uniform sampler2D near_map : filter_nearest, repeat_disable;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 // Weich interpolierte Gewichtsfelder (4-fache Auflösung):
 // mask_a: R Wasser, G Wassertiefe nach Uferabstand, B Sand, A Wald
@@ -181,12 +187,22 @@ vec2 hash22(vec2 p) {
 vec4 soil_at(float layer, vec2 uv, vec2 dx, vec2 dy, float k) {
 	float l = k * 9.0 + layer * 2.3;
 	float i = floor(l);
-	vec4 a = textureGrad(ground, vec3(uv + sin(vec2(3.0, 7.0) * i) * 0.5, layer), dx, dy);
+	float f = l - i;
+#if THRIFT > 0
+	return textureGrad(ground, vec3(uv + sin(vec2(3.0, 7.0) * (f < 0.5 ? i : i + 1.0)) * 0.5, layer), dx, dy);
+#else
+	vec4 a = f < 0.68 ? textureGrad(ground, vec3(uv + sin(vec2(3.0, 7.0) * i) * 0.5, layer), dx, dy) : vec4(0.0);
+	if (f <= 0.32) {
+		return a;
+	}
+	// nur im schmalen Übergang sind beide Ausschnitte nötig; der Boden ist der teuerste Teil des Bildes
 	vec4 b = textureGrad(ground, vec3(uv + sin(vec2(3.0, 7.0) * (i + 1.0)) * 0.5, layer), dx, dy);
-	return mix(a, b, smoothstep(0.3, 0.7, l - i + (b.a - a.a) * 0.35));
+	return f >= 0.68 ? b : mix(a, b, smoothstep(0.41, 0.59, f + clamp((b.a - a.a) * 0.35, -0.09, 0.09)));
+#endif
 }
 
-// Überblenden nach Höhe: w = Gewicht der neuen Schicht, h = ihre Höhe
+// Überblenden nach Höhe: w = Gewicht der neuen Schicht, h = ihre Höhe. Unter FAINT bleibt nichts von ihr sichtbar.
+const float FAINT = 0.105;
 float over(float w, float h) {
 	return smoothstep(0.38, 0.62, w + (h - 0.5) * 0.55);
 }
@@ -470,6 +486,9 @@ float hills(vec2 p) {
 // Zwei versetzte Phasen blenden ineinander, damit das Bild trotz ständiger Verschiebung nicht zerfließt.
 vec4 carried(vec2 p, vec2 flow, float tm, float scale, float pace) {
 	float t = tm * pace;
+#if THRIFT > 1
+	return texture(water_tex, (p - flow * tm) * scale);
+#endif
 	float a = fract(t);
 	float b = fract(t + 0.5);
 	vec4 u = texture(water_tex, (p - flow * (a - 0.5) / pace) * scale + 0.37 * floor(t));
@@ -542,7 +561,7 @@ void fragment() {
 	// Grasland, je nach Fruchtbarkeit saftiger
 	float fert = smoothstep(0.3, 0.8, mb.b + n3 * 0.35);
 	vec4 g = soil_at(L_GRASS, uv, dx, dy, vary);
-	if (fert > 0.01) {
+	if (fert > FAINT) {
 		vec4 md = soil_at(L_MEADOW, uv, dx, dy, vary);
 		g = mix(g, md, over(fert, md.a));
 	}
@@ -551,25 +570,25 @@ void fragment() {
 
 	// trockene Erde (fruchtbare Stellen bleiben grünlich)
 	float dry_w = mb.g + n1 * 0.5;
-	if (dry_w > 0.05) {
+	if (dry_w > FAINT) {
 		vec4 t = soil_at(L_DRY, uv, dx, dy, vary);
 		col = mix(col, t.rgb, over(dry_w, t.a) * (1.0 - 0.8 * smoothstep(0.35, 0.95, mb.b + n3 * 0.3)));
 	}
 	// Waldboden
 	float forest_w = ma.a + n2 * 0.5;
-	if (forest_w > 0.05) {
+	if (forest_w > FAINT) {
 		vec4 t = soil_at(L_FOREST, uv, dx, dy, vary);
 		col = mix(col, t.rgb, over(forest_w, t.a) * 0.9);
 	}
 	// Sand
 	float sand_w = ma.b + n1 * 0.45;
-	if (sand_w > 0.05) {
+	if (sand_w > FAINT) {
 		vec4 t = soil_at(L_SAND, uv, dx, dy, vary);
 		col = mix(col, t.rgb, over(sand_w, t.a));
 	}
 	// Fels
 	float rock_w = mb.r + n2 * 0.4;
-	if (rock_w > 0.05) {
+	if (rock_w > FAINT) {
 		vec4 t = soil_at(L_ROCK, uv, dx, dy, vary);
 		float tint = mb.a - 0.5;
 		vec3 rock = mix(t.rgb, t.rgb * vec3(1.04, 0.84, 0.72), smoothstep(0.0, -0.3, tint));
@@ -580,7 +599,7 @@ void fragment() {
 	// Hänge trocknen aus: helles, dürres Gras an den steilen Stellen
 	float steep = length(incline) / rise;
 	float worn = (steep * 0.50 + n1 * 0.75 + n3 * 0.45 - ma.a * 0.3) * (1.0 - mb.r) * smoothstep(0.1, 0.5, steep);
-	if (worn > 0.05) {
+	if (worn * 0.8 > FAINT) {
 		vec4 t = soil_at(mb.g > 0.5 ? L_SAND : L_DRY, uv, dx, dy, vary);
 		col = mix(col, mix(t.rgb, vec3(0.50, 0.44, 0.26), 0.35), over(worn * 0.8, t.a) * 0.55);
 	}
@@ -599,8 +618,10 @@ void fragment() {
 
 	// Hügel: der Sonne zugewandte Hänge hell, abgewandte dunkler (die Sonne steht links)
 	vec2 sun = view_dir(vec2(-1.0, 0.0));
+#if THRIFT < 2
 	float slope = hills(p) - hills(p + sun * 2.4);
 	col *= 1.0 + clamp(slope * 1.3, -0.13, 0.13);
+#endif
 
 	// Wasser
 	float ww = ma.r + (n1 * 0.13 + n2 * 0.07) * smoothstep(0.1, 0.4, ma.r);
@@ -664,13 +685,18 @@ void fragment() {
 		wc += mix(vec3(0.92, 0.95, 1.0), vec3(1.0, 0.93, 0.76), open) * spark * mix(0.22, 0.34, open) * k * (1.0 - 0.6 * shore);
 
 		// Fluss: Schaumfäden und Blasen ziehen mit der Strömung, am Ufer und in der Enge dichter
-		if (river > 0.01 && speed > 0.02) {
+		if (THRIFT < 2 && river > 0.01 && speed > 0.02) {
 			vec2 along = flow / speed;
 			float strand = 0.0;
-			for (int i = -4; i <= 4; i++) {
-				strand += streak(TILT * (p + along * float(i) * 0.15), TILT * flow, tm);
+#if THRIFT > 0
+			for (int i = -1; i <= 1; i++) {
+				strand += streak(TILT * (p + along * float(i) * 0.40), TILT * flow, tm) / 3.0;
 			}
-			strand /= 9.0;
+#else
+			for (int i = -4; i <= 4; i++) {
+				strand += streak(TILT * (p + along * float(i) * 0.15), TILT * flow, tm) / 9.0;
+			}
+#endif
 			float edge_f = smoothstep(0.42, 0.04, k);
 			// Schaumfäden: schmale, in Fließrichtung gezogene Linien, am Ufer dichter
 			float thread = 1.0 - smoothstep(0.0, 0.028 + 0.03 * edge_f, abs(strand - 0.30));
@@ -700,7 +726,8 @@ void fragment() {
 	float flags = use_of(here);
 	float kind = pattern(here);
 	bool inside = p.x >= 0.0 && p.y >= 0.0 && p.x < map_size && p.y < map_size;
-	if (inside) {
+	float trail = texture(trail_map, muv).r;
+	if (inside && (trail > 0.0 || texelFetch(near_map, cell, 0).r > 0.0)) {
 		bool water_here = is_water(ttype(here));
 		// Umgebung: nächstes offenes Feld, nächste Straße, nächstes Gebäude
 		float open_x = 9.0;
@@ -735,7 +762,6 @@ void fragment() {
 		float fray = n1 * 0.26 + (texture(noise_tex, p * 0.21).b - 0.5) * 0.30 + (texture(noise_tex, p * 0.83).a - 0.5) * 0.16;
 		// Festgetretene Erde: unter Gebäuden, am Straßenrand und um die Häuser
 		vec4 earth_s = vec4(0.0);
-		float trail = texture(trail_map, muv).r;
 		if (flags > 0.0 || near_way < 0.6 || near_lot < 0.6 || trail > 0.02) {
 			earth_s = soil_at(L_EARTH, uv, dx, dy, vary);
 			fray += (earth_s.a - 0.5) * 0.10;

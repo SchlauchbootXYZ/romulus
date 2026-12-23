@@ -15,10 +15,10 @@ dest_files=["res://.godot/imported/tree_mixed_18.webp-2a7576ae7988a23d7da2a0ff46
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

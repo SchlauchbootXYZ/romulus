@@ -14,6 +14,10 @@ func _ready() -> void:
 	_shot_frames = int(Game.arg("frames", "90"))
 	_loading = LoadingScreen.new()
 	add_child(_loading)
+	add_child(FpsLabel.new())
+	if Game.args.has("fps"):
+		Settings.show_fps = true
+		Settings.changed.emit()
 	var scene := Game.arg("scene", "menu")
 	if scene == "menu" or scene == "maps":
 		show_menu()
@@ -138,6 +142,8 @@ func _start_scripted() -> void:
 	if Game.args.has("photo"):
 		gs.hud.photo.open()
 	Game.speed_index = int(Game.arg("speed", "1"))
+	if Game.args.has("bench"):
+		add_child(Bench.new())
 	if Game.args.has("person"):      # Hinweis zu einer Figur dieser Art, für Bildschirmfotos
 		await get_tree().create_timer(0.5).timeout
 		var all: Dictionary = gs.view.objects._walkers.merged({})
