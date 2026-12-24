@@ -19,7 +19,7 @@ das Mare Nostrum. Isometrische 2D-Ansicht, freies Spiel ohne Kampagne, für Linu
 - **Schnell gebaut**: Ein Rechtsklick auf freies Gelände öffnet ein Baumenü, ein Doppelklick versetzt ein Gebäude.
 - **Natürliche Landschaft**: Wälder mit Unterholz, Felsklippen, Bäche mit Kiesufer, Brandung und Meerestiefe,
   steinerne Bogenbrücken, Bergmassive, Blumenstreifen und Trampelpfade. Bäume wiegen sich im Wind.
-- **Hügel und Täler**: Das Land hat echte Höhenstufen. Gebäude brauchen ebenen Grund, Straßen ziehen sich die Hänge hinauf.
+- **Hügel und Täler**: Sanft geschwungene Hänge verbinden Talböden und Hochflächen. Gebäude brauchen ebenen Grund, Straßen ziehen sich die Hänge hinauf.
 - **Torbögen als Straßensperren**: Lege für jeden Bogen fest, wer hindurch darf, von der Wasserträgerin bis zur Karawane.
 - **Licht und Wetter**: Schatten wandern mit der Sonne, Regenschauer machen die Straßen nass, morgens steht Nebel über den Wiesen.
 - **Tag und Nacht, vier Jahreszeiten**: Abends leuchten Fenster und Straßenlaternen, im Herbst färbt sich das Laub.
@@ -42,7 +42,8 @@ das Mare Nostrum. Isometrische 2D-Ansicht, freies Spiel ohne Kampagne, für Linu
 - **Werkzeuge**: Rückgängig und Wiederholen, ganze Viertel kopieren, Fotomodus mit freier Tageszeit und Wetter,
   Kreativmodus ohne Kosten und Rangsperren.
 - **Wer ist das?** Ein Klick auf eine Figur zeigt Rolle, Namen und womit sie gerade beschäftigt ist.
-- **Aquädukte**: Ein Schöpfwerk am Ufer hebt Wasser in die Bogenleitung. Sie überquert Straßen und speist Nymphäen,
+- **Aquädukte**: Ein Schöpfwerk am Ufer hebt Wasser in die Bogenleitung. Wasser fließt darin
+  nur eben oder bergab. Sie überquert Straßen und speist Nymphäen,
   die ganze Viertel versorgen und Brände seltener machen.
 - **Ziele** führen auf Wunsch durch den Aufbau, von den ersten Häusern bis zum Triumphbogen. Rom belohnt jedes mit Geld.
 - **Häuser wachsen sichtbar** vom Zelt bis zur großen Insula. Für Patrizier gibt es eigene Villen.
@@ -144,8 +145,8 @@ das Mare Nostrum. Isometrische 2D-Ansicht, freies Spiel ohne Kampagne, für Linu
 
 **[Aktuellen Build für Linux, Windows oder macOS herunterladen](DOWNLOAD.md)**
 
-Die CI baut die Pakete bei jedem Push auf `main` neu und tauscht sie dort aus. Für Versionsmarken `v*`
-legt sie außerdem ein eigenes Release an.
+Die CI baut das Linux-Paket bei jedem Push auf `main` neu und tauscht es dort aus. Windows und macOS baut sie
+nur einmalig bei einem neuen Release, also für jede Versionsmarke `v*`.
 
 **Linux** (x86_64):
 

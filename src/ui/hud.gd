@@ -683,7 +683,10 @@ func _on_hover(t: Vector2i) -> void:
 	elif city.map.barriers[i] != 0:
 		parts.push_front("Torbogen (%s)" % city.decor.gate_text(t.x, t.y) if city.decor.is_arch(t.x, t.y) else Defs.building(city.decor.barrier_at(t.x, t.y)).name + (" mit Tor" if city.decor.gate(t.x, t.y) != 0 else ""))
 	if city.map.aqueducts[i] != 0:
-		parts.push_front("Aquädukt (%s)" % ("Wasser fließt" if city.map.aqueducts[i] == Aqueducts.WET else "trocken"))
+		var flows := "Wasser fließt"
+		if city.map.aqueducts[i] != Aqueducts.WET:
+			flows = "trocken, Wasser fließt nicht bergauf" if city.aqueducts.is_uphill(t, city.aqueducts.wet_tiles()) else "trocken"
+		parts.push_front("Aquädukt (%s)" % flows)
 	var f := city.map.fertility[i]
 	if f > 0 and b == null:
 		parts.append("Fruchtbarkeit %d %%" % roundi(f / 2.55))

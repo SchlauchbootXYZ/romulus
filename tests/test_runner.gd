@@ -939,6 +939,60 @@ func test_aqueduct() -> void:
 	check(c.map.has_road(x.x, x.y) and not c.aqueducts.has(x.x, x.y), "Abriss nimmt zuerst den Bogen, die Straße bleibt")
 
 
+## Leitung in gerader Linie nach Osten; das Gelände wird darunter nach Bedarf geformt.
+func test_aqueduct_downhill() -> void:
+	const RUN := 8
+	var c := City.create("tiber")
+	c.creative = true
+	var m := c.map
+	var at := Vector2i(-1, -1)
+	for y in range(5, m.size - 5):
+		for x in range(5, m.size - RUN - 8):
+			if at.x < 0 and c.can_place("waterwheel", x, y, true).ok and c.can_place("nymphaeum", x + 2 + RUN, y, true).ok \
+					and range(RUN).all(func(k): return c.aqueducts.can_place(x + 2 + k, y)):
+				at = Vector2i(x, y)
+	check(at.x >= 0, "Platz am Ufer gefunden")
+	if at.x < 0:
+		return
+	var wheel := c.place("waterwheel", at.x, at.y, true)
+	var f := c.place("nymphaeum", at.x + 2 + RUN, at.y, true)
+	for k in RUN:
+		c.aqueducts.place(at.x + 2 + k, at.y)
+	# Höhe allein nach Spalte: shape bekommt den Abstand zum Schöpfwerk
+	var form := func(shape: Callable) -> void:
+		for i in m.heights.size():
+			m.heights[i] = 20 + int(shape.call(i % (m.size + 1) - at.x - 2))
+		c.aqueducts.recompute()
+	var wet := func(k: int) -> bool: return m.aqueducts[m.idx(at.x + 2 + k, at.y)] == Aqueducts.WET
+	form.call(func(_d): return 0)
+	check(c.aqueducts.fed.has(f.id), "Auf ebenem Grund fließt das Wasser")
+	form.call(func(d): return -clampi(d - 2, 0, 3))
+	check(c.aqueducts.fed.has(f.id), "Bergab fließt das Wasser")
+	form.call(func(d): return clampi(d - 2, 0, 3))
+	check(wet.call(1) and not wet.call(2) and not wet.call(RUN - 1) and not c.aqueducts.fed.has(f.id), "Bergauf bleibt es am Fuß des Hangs stehen")
+	check(c.aqueducts.is_uphill(at + Vector2i(4, 0), c.aqueducts.wet_tiles()) and not c.aqueducts.is_uphill(at + Vector2i(5, 0), c.aqueducts.wet_tiles()), "Die Steigung wird benannt")
+	check(not c.aqueducts.reached.has(f.id) and c.aqueducts.network(f).works.has(wheel.id), "Verbunden, aber vom Wasser nicht erreicht")
+	check(c.buildings_in_reach(wheel, c.reach_of(wheel).field).is_empty(), "Das Schöpfwerk zeigt nur, was sein Wasser erreicht")
+	form.call(func(d): return 1 if d == 4 else 0)
+	check(wet.call(2) and not wet.call(5) and not c.aqueducts.fed.has(f.id), "Auch hinter einer Kuppe bleibt die Leitung trocken")
+	# Die Vorschau rechnet geplante Bögen mit
+	form.call(func(_d): return 0)
+	c.aqueducts.remove(at.x + 5, at.y)
+	check(not c.aqueducts.fed.has(f.id), "Lücke unterbricht die Leitung")
+	check(c.aqueducts.preview({at + Vector2i(5, 0): true}).has(at + Vector2i(1 + RUN, 0)), "Vorschau zeigt Wasser hinter der geschlossenen Lücke")
+
+
+func test_aqueduct_shares() -> void:
+	var a := City.create("tiber").aqueducts
+	# Schöpfwerk 1 erreicht alle vier Nymphäen, Schöpfwerk 2 nur die ersten drei
+	var sources := {11: [1, 2], 12: [1, 2], 13: [1, 2], 14: [1]}
+	var loads := {}
+	check(sources.keys().all(func(id): return a._assign(id, sources, loads, {})), "Nymphäen weichen auf das zweite Schöpfwerk aus")
+	sources = {11: [1], 12: [1], 13: [1], 14: [1]}
+	loads = {}
+	check(sources.keys().filter(func(id): return a._assign(id, sources, loads, {})).size() == Aqueducts.FOUNTAINS_PER_WHEEL, "Ein Schöpfwerk speist höchstens drei")
+
+
 func test_reach() -> void:
 	var c := City.create("tiber")
 	c.treasury = 50000
@@ -1285,7 +1339,7 @@ func test_terrace() -> void:
 			for hy in m.size:
 				for hx in m.size:
 					steep = maxi(steep, maxi(absi(m.heights[hy * w + hx] - m.heights[hy * w + hx + 1]), absi(m.heights[hy * w + hx] - m.heights[(hy + 1) * w + hx])))
-			check(steep <= 1, "Hänge steigen höchstens einen Schritt je Feld")
+			check(steep <= Relief.UNIT, "Hänge steigen höchstens einen Schritt je Feld")
 			check(c.decor.level_cost(r, level) == 0, "Eine fertige Terrasse kostet nichts mehr")
 			c.history.undo()
 			check(m.heights == old and c.treasury == 5000, "Terrasse lässt sich zurücknehmen")
@@ -1654,14 +1708,17 @@ func test_relief() -> void:
 		var wet := 0
 		var flat := 0
 		var highest := 0
+		var kinks := 0
 		for y in w:
 			for x in w:
 				var h := m.heights[y * w + x]
 				highest = maxi(highest, h)
 				if x > 0:
-					steep += int(absi(h - m.heights[y * w + x - 1]) > 1)
+					steep += int(absi(h - m.heights[y * w + x - 1]) > Relief.UNIT)
+				if x > 0 and x < w - 1:
+					kinks += int(absi(m.heights[y * w + x - 1] + m.heights[y * w + x + 1] - 2 * h) > 3 and not m.is_rock(mini(x, m.size - 1), mini(y, m.size - 1)))
 				if y > 0:
-					steep += int(absi(h - m.heights[(y - 1) * w + x]) > 1)
+					steep += int(absi(h - m.heights[(y - 1) * w + x]) > Relief.UNIT)
 		for y in m.size:
 			for x in m.size:
 				wet += int(m.is_water(x, y) and (m.heights[y * w + x] != 0 or not m.is_flat(x, y)))
@@ -1669,7 +1726,8 @@ func test_relief() -> void:
 		check(steep == 0, "%s: kein Hang ist steiler als ein Schritt je Feld" % id)
 		check(wet == 0, "%s: Wasser liegt unten und eben" % id)
 		check(flat > m.size * m.size / 4, "%s: genug ebenes Bauland (%d)" % [id, flat])
-		check(highest >= Relief.STEPS * 3, "%s: das Land hat Höhen (%d)" % [id, highest])
+		check(kinks < 12, "%s: Hänge laufen weich aus (%d Knicke)" % [id, kinks])
+		check(highest >= Relief.STEPS * Relief.UNIT * 3, "%s: das Land hat Höhen (%d)" % [id, highest])
 
 
 func test_building_on_slopes() -> void:
@@ -1689,6 +1747,66 @@ func test_building_on_slopes() -> void:
 	var old := m.to_dict()
 	old.erase("heights")
 	check(CityMap.from_dict(old).is_flat(hang.x, hang.y), "ältere Spielstände bleiben flach")
+
+
+## Terrassen quer über die Karte: Nirgends entsteht ein zu steiler Hang, Bebautes und Wasser bleiben liegen.
+func test_many_terraces() -> void:
+	var c := City.create("campania")
+	c.creative = true
+	var m := c.map
+	var w := m.size + 1
+	var before := m.heights.duplicate()
+	var made := 0
+	for y in range(3, m.size - 8, 7):
+		for x in range(3, m.size - 8, 6):
+			var level := c.decor.level_at(x, y)
+			var r := Rect2i(x, y, 3 + y % 3, 2 + x % 4)
+			if c.decor.can_level(r, level) and c.decor.make_level(r, level):
+				made += 1
+	check(made > 20, "viele Terrassen entstehen (%d)" % made)
+	var steep := 0
+	var moved := 0
+	for y in m.size:
+		for x in m.size:
+			var i := y * w + x
+			steep += int(absi(m.heights[i] - m.heights[i + 1]) > Relief.UNIT or absi(m.heights[i] - m.heights[i + w]) > Relief.UNIT)
+			if m.is_water(x, y) or m.is_rock(x, y) or m.has_road(x, y):
+				for k: int in [0, 1, w, w + 1]:
+					moved += int(m.heights[i + k] != before[i + k])
+	check(steep == 0, "kein Hang steiler als ein Schritt je Feld (%d)" % steep)
+	check(moved == 0, "Wasser, Fels und Straßen bleiben liegen (%d)" % moved)
+
+
+func test_old_slopes_get_soft() -> void:
+	var c := City.create("tiber")
+	var m := c.map
+	var w := m.size + 1
+	# gerade Rampe in ganzen Schritten, wie sie frühere Spielstände enthalten
+	var ramp := func(x: int) -> int: return clampi(x - 40, 0, 3)
+	for y in w:
+		for x in w:
+			m.heights[y * w + x] = ramp.call(x)
+	m.terrain.fill(CityMap.Terrain.GRASS)
+	m.trees.fill(0)
+	m.roads.fill(0)
+	m.roads[m.idx(41, 60)] = CityMap.ROAD
+	c.creative = true
+	check(c.place("well", 43, 30) != null, "Brunnen steht am Hangfuß")
+	var old := c.to_dict()
+	old.map.erase("height_unit")
+	var back := City.from_dict(JSON.parse_string(JSON.stringify(old)))
+	var h := back.map.heights
+	check(h[80 * w + 20] == 0 and h[80 * w + 60] == 12, "ebenes Land bleibt liegen")
+	check(h[80 * w + 40] > 0 and h[80 * w + 43] < 12, "die Rampe läuft weich aus")
+	check(back.map.is_flat(43, 30) and h[30 * w + 43] == 12, "Gebäude behalten ihren Platz")
+	check(h[60 * w + 41] == 4 and h[60 * w + 42] == 8, "Straßen behalten ihre Höhe")
+	var steep := 0
+	for y in w:
+		for x in range(1, w):
+			steep += int(absi(h[y * w + x] - h[y * w + x - 1]) > Relief.UNIT)
+	check(steep == 0, "kein Hang wird steiler")
+	var again := City.from_dict(JSON.parse_string(JSON.stringify(back.to_dict())))
+	check(again.map.heights == h, "neue Spielstände bleiben beim Laden unverändert")
 
 
 func test_picking_on_hills() -> void:

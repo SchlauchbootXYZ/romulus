@@ -1427,7 +1427,7 @@ func reach_of(b: Building) -> Dictionary:
 		return {"kind": "service", "field": field}
 	if b.type == "waterwheel":
 		field.resize(n * n)
-		for t: Vector2i in aqueducts.network(b).tiles:
+		for t: Vector2i in aqueducts.flow(b).tiles:
 			field[map.idx(t.x, t.y)] = 255
 		return {"kind": "service", "field": field}
 	var d: Array = b.def.get("desirability", [0, 0])
@@ -1447,7 +1447,7 @@ func reach_of(b: Building) -> Dictionary:
 func buildings_in_reach(b: Building, field: PackedByteArray) -> Array:
 	var all: bool = b.def.get("service", "") in ["fire", "repair"]
 	if b.type == "waterwheel":
-		return aqueducts.network(b).works.keys().filter(func(id): return id != b.id).map(func(id): return buildings[id])
+		return aqueducts.flow(b).works.keys().filter(func(id): return id != b.id).map(func(id): return buildings[id])
 	return buildings.values().filter(func(o: Building) -> bool:
 		if o == b or o.kind in ["decoration", "ruin"] or not (all or o.is_house()):
 			return false
@@ -1697,6 +1697,9 @@ static func from_dict(d: Dictionary) -> City:
 		for ty in range(b.y, b.y + b.size):
 			for tx in range(b.x, b.x + b.size):
 				c.map.occupant[c.map.idx(tx, ty)] = b.id
+	if c.map.angular:
+		Relief.refine(c.map)
+		c.map.angular = false
 	for wd in d.walkers:
 		var w := Walker.from_dict(wd)
 		c.walkers[w.id] = w

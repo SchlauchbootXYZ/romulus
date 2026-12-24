@@ -197,7 +197,10 @@ wartet, zählt immer mehr, auch wenn er abseits wohnt. Häuser, zu denen schon j
 - Ein **Schöpfwerk** (2×2, am Wasser) speist die Bogenleitung, ein **Nymphäum** (2×2) am anderen Ende verteilt das Wasser.
 - Die Leitung verbindet sich mit benachbarten Bögen und Bauwerken. Eine Straße darf sie nur gerade überqueren,
   Fels und Gebäude nicht. Fehlt ein Bogen, fällt alles dahinter trocken; die Karte zeigt trockene Rinnen ohne Wasser.
-- Ein Schöpfwerk versorgt bis zu 3 Nymphäen.
+- Wasser läuft von Feld zu Feld nur eben oder bergab (`Aqueducts.runs_down`, Höhe = Summe der vier Feldecken). Hinter einer
+  Steigung bleibt die Leitung trocken, auch wenn sie danach wieder fällt. Bauen lässt sie sich dort trotzdem: Ob sie bergauf
+  führt, hängt davon ab, wo das Schöpfwerk steht. Die Bauvorschau zeigt, wie weit das Wasser kommt, und warnt an der Steigung.
+- Ein Schöpfwerk versorgt bis zu 3 Nymphäen, die sein Wasser erreicht.
 - Ein Nymphäum versorgt alle Häuser im Umkreis von 10 Feldern ohne Walker und halbiert dort die Brandgefahr.
 - Abriss nimmt über einer Straße zuerst den Bogen, die Straße bleibt.
 
@@ -383,11 +386,15 @@ kein Handel, Import oder Export (mit Mindestvorrat).
 * Wer ein Gebäudebild neu rendert, rendert mit `relief.py` auch sein Formbild; `test_relight_images` prüft, ob alle da sind.
 * Spiegelungen: In Ultra verfolgt `grade.gdshader` für jeden Wasserpunkt den gespiegelten Blick über die Formleinwand.
 * Brände zeichnet `flame.gdshader` in allen Stufen als züngelnde Flammen, dazu kommen Funken und Rauch als Teilchen.
-* Höhenstufen (`src/sim/relief.gd`): je Feldecke eine Höhe in `CityMap.heights`. Ebene Terrassen liegen drei Schritte
-  übereinander, dazwischen zieht sich ein drei Felder breiter Hang. Gebäude brauchen vier gleich hohe Ecken; Straßen,
-  Aquädukte und einzelne Bäume gehen auch am Hang. Ufer liegen unten, in der Kartenmitte bleibt ein ebener Talboden.
-  Ein Schritt sind `Defs.RISE` = 11 Pixel und damit weniger als eine halbe Feldhöhe: So verdeckt kein Hang etwas und die
+* Höhen (`src/sim/relief.gd`): je Feldecke eine Höhe in `CityMap.heights`, gezählt in Einheiten; `Relief.UNIT` = 4 Einheiten
+  sind ein Schritt. Ebene Terrassen liegen drei Schritte übereinander. Dazwischen liegen geschwungene Hänge, die unten und
+  oben weich auslaufen; ihre Breite folgt dem Rauschen des Geländes. Kein Hang steigt mehr als einen Schritt je Feld.
+  Gebäude brauchen vier gleich hohe Ecken; Straßen, Aquädukte und einzelne Bäume gehen auch am Hang. Ufer liegen unten, in
+  der Kartenmitte bleibt ein ebener Talboden.
+  Ein Schritt sind 4 × `Defs.RISE` = 11 Pixel und damit weniger als eine halbe Feldhöhe: So verdeckt kein Hang etwas und die
   Sortierung nach Bildhöhe stimmt weiter. `Defs.iso` hebt jeden Punkt an, `Defs.screen_to_tile` rechnet zurück.
+  Das Licht rechnet mit einer geglätteten Fassung der Höhen (`soft_map` im Boden-Shader): Sonnenhänge hell, Rückseiten und
+  Hangfüße dunkler. Spielstände mit den früheren geraden Rampen rundet `Relief.refine` beim Laden ab; Bebautes bleibt liegen.
   Ältere Spielstände ohne Höhen bleiben flach.
 * Wasser: Tiefe folgt dem Abstand zum Ufer (`TerrainLayer._water_depth`). Flaches Wasser zeigt den Grund mit Lichtnetzen, Rot
   verschwindet mit der Tiefe. An Meer und Seen läuft Brandung auf, Bäche haben Kiesufer, Schilf und Steine.

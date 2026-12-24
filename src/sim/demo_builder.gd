@@ -118,12 +118,13 @@ static func hillside(city: City) -> Vector2i:
 	for y in range(6, m.size - 18):
 		for x in range(6, m.size - 16):
 			var level := city.decor.level_at(x + 4, y + 1)
-			if out.x >= 0 or level < 3 or absi(level - 2 - city.decor.level_at(x + 4, y + 9)) > 1 or not city.decor.can_level(Rect2i(x, y, W, 3), level):
+			if out.x >= 0 or level < 3 * Relief.UNIT or absi(level - 2 * Relief.UNIT - city.decor.level_at(x + 4, y + 9)) > Relief.UNIT or not city.decor.can_level(Rect2i(x, y, W, 3), level):
 				continue
 			var ok := true
 			for k in 3:
 				var r := Rect2i(x, y + 4 * k, W, 3)
-				ok = ok and (city.decor.level_cost(r, level - k) == 0 or city.decor.make_level(r, level - k))
+				var at := level - k * Relief.UNIT
+				ok = ok and (city.decor.level_cost(r, at) == 0 or city.decor.make_level(r, at))
 			if ok:
 				out = Vector2i(x, y)
 			else:
@@ -646,13 +647,14 @@ static func _build_aqueduct(city: City, area: Rect2i) -> void:
 			city.remove_building(wheel)
 
 
-## Kürzester Weg vom Schöpfwerk zum ersten Wohnhaus; kreuzt Straßen nur gerade. Das letzte Feld liegt im Haus.
+## Kürzester Weg vom Schöpfwerk zum ersten Wohnhaus, nie bergauf; kreuzt Straßen nur gerade. Das letzte Feld liegt im Haus.
 static func _aqueduct_route(city: City, wheel: Building) -> Array:
 	var prev := {}
 	var queue := []
 	for t in Aqueducts.border(wheel):
 		for k in 4:
-			if not wheel.contains(t.x - Walker.DIRS[k].x, t.y - Walker.DIRS[k].y):
+			var from: Vector2i = t - Walker.DIRS[k]
+			if not wheel.contains(from.x, from.y) or not city.map.in_bounds(t.x, t.y) or not city.aqueducts.runs_down(from, t):
 				continue
 			prev[[t, k]] = null
 			queue.append([t, k])
@@ -676,7 +678,7 @@ static func _aqueduct_route(city: City, wheel: Building) -> Array:
 			continue
 		for k: int in [s[1]] if road else [s[1], (s[1] + 1) % 4, (s[1] + 3) % 4]:
 			var n := [t + Walker.DIRS[k], k]
-			if not prev.has(n):
+			if not prev.has(n) and city.map.in_bounds(n[0].x, n[0].y) and city.aqueducts.runs_down(t, n[0]):
 				prev[n] = s
 				queue.append(n)
 	return []
