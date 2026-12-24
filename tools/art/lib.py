@@ -221,6 +221,7 @@ def M():
         "gold": mat("gold", (0.85, 0.62, 0.22), rough=0.3, metallic=1.0, noise=0.1),
         "iron": mat("iron", (0.30, 0.30, 0.32), rough=0.5, metallic=0.8),
         "water": mt.water((0.18, 0.42, 0.50)),
+        "water_jet": mat("water_jet", (0.42, 0.78, 0.95), rough=0.2, noise=0.05, emission=((0.42, 0.78, 0.95), 0.35)),   # fallendes Wasser, siehe pools in solid.gdshader
         # Kern der Laubmassen; die sichtbaren Blätter legt scatter_leaves darüber
         "foliage": mt.leaves((0.27, 0.36, 0.15)),
         "foliage_light": mt.leaves((0.34, 0.42, 0.17), "foliage_light"),
@@ -929,8 +930,9 @@ def _soften_shadow(path, strength):
     Image.fromarray(px, "RGBA").save(path)
 
 
-def render(out_path, footprint, shadow=True, margin=6, extra_bounds=None, catcher_pad=2.5, shade=0.62):
+def render(out_path, footprint, shadow=True, margin=6, extra_bounds=None, catcher_pad=2.5, shade=0.62, fade=0.0):
     """Rendert die aktuelle Szene. footprint = (w, h) in Feldern.
+    fade: Was nach hinten über die Grundfläche ragt, blendet auf dieser Breite (in Feldern) aus.
     Gibt den Anker zurück: Pixelposition der oberen Ecke der Grundfläche (Spielfeld 0,0)."""
     scene = bpy.context.scene
     w, h = footprint
@@ -991,6 +993,8 @@ def render(out_path, footprint, shadow=True, margin=6, extra_bounds=None, catche
     png = out_path[:-5] + "_tmp.png" if out_path.endswith(".webp") else out_path
     scene.render.filepath = png
     bpy.ops.render.render(write_still=True)
+    if fade and not RELIEF:
+        _fade_back(scene, png, fade)
     if LIGHTS:
         o = Vector((0, 0, 0))
         px = (o.dot(right) - cx) * PPU + res_x / 2
@@ -1019,6 +1023,41 @@ def render(out_path, footprint, shadow=True, margin=6, extra_bounds=None, catche
     if catcher:
         bpy.data.objects.remove(catcher, do_unlink=True)
     return [round(px, 2), round(py, 2)], [res_x, res_y]
+
+
+def _fade_back(scene, png, width):
+    """Blendet die Bildpunkte aus, die hinter der Grundfläche liegen (x oder y unter 0): voll am Rand, weg bei -width."""
+    m = bpy.data.materials.get("fade_back")
+    if m is None:
+        m = bpy.data.materials.new("fade_back")
+        m.use_nodes = True
+        t = m.node_tree
+        t.nodes.clear()
+        geo, pos = t.nodes.new("ShaderNodeNewGeometry"), t.nodes.new("ShaderNodeSeparateXYZ")
+        t.links.new(geo.outputs["Position"], pos.inputs[0])
+        both = t.nodes.new("ShaderNodeCombineColor")
+        for i, sign in enumerate((1, -1)):      # y zeigt in Blender nach hinten, siehe g2b
+            n = t.nodes.new("ShaderNodeMapRange")
+            t.links.new(pos.outputs[i], n.inputs[0])
+            n.inputs[1].default_value, n.inputs[2].default_value = -width * sign, 0.0
+            t.links.new(n.outputs[0], both.inputs[i])
+        e = t.nodes.new("ShaderNodeEmission")
+        t.links.new(both.outputs[0], e.inputs[0])
+        t.links.new(e.outputs[0], t.nodes.new("ShaderNodeOutputMaterial").inputs[0])
+    layer, view, cycles = scene.view_layers[0], scene.view_settings, scene.cycles
+    was = view.view_transform, view.look, view.exposure, cycles.samples, cycles.use_denoising
+    layer.material_override = m
+    view.view_transform, view.look, view.exposure, cycles.samples, cycles.use_denoising = "Raw", "None", 0.0, 16, False
+    scene.render.filepath = png[:-4] + "_fade.png"
+    bpy.ops.render.render(write_still=True)
+    layer.material_override = None
+    view.view_transform, view.look, view.exposure, cycles.samples, cycles.use_denoising = was
+    scene.render.filepath = png
+    ramp = np.asarray(Image.open(png[:-4] + "_fade.png").convert("RGB")).astype(np.float32)[..., :2].min(axis=2) / 255.0
+    os.remove(png[:-4] + "_fade.png")
+    px = np.array(Image.open(png).convert("RGBA"))
+    px[..., 3] = np.round(px[..., 3] * ramp).astype(np.uint8)
+    Image.fromarray(px, "RGBA").save(png)
 
 
 TILE_Z = 39.2       # Bildhöhe eines Feldes senkrecht nach oben, wie Defs.TILE_Z

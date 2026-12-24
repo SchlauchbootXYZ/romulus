@@ -964,8 +964,12 @@ func _show_ghosts() -> void:
 		sp.texture = tex
 		var top := Defs.site(Vector2(e.x, e.y), int(Defs.building(e.type).size))
 		var sc := Sprites.scale_of(key)
-		sp.scale = Vector2(sc, sc)
-		sp.position = (Defs.tile_to_screen(e.at) if e.has("at") else top) - Sprites.anchor(key) * sc
+		var tilt := 0.0
+		if e.has("mask"):      # Aquädukt folgt dem Hang
+			var slopes := ObjectLayer.aqueduct_slopes(Vector2i(e.x, e.y), e.mask)
+			tilt = (slopes.x + slopes.y) * 0.5
+		var turned := Transform2D(Vector2(sc, tilt * sc), Vector2(0.0, sc), Vector2.ZERO)
+		sp.transform = turned.translated((Defs.tile_to_screen(e.at) if e.has("at") else top) - turned * Sprites.anchor(key))
 		var l: Array = e.look if e.has("look") else look if can_style(e.type) else [0, 0, 0]
 		sp.material = objects.paint_material(key, l[1], l[2])
 		sp.modulate = Color(1, 1, 1, 0.75) if e.ok else Color(1.0, 0.45, 0.4, 0.5)

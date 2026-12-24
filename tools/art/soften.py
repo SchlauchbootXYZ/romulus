@@ -10,6 +10,7 @@ Manifest den Vermerk „soft“ und bleiben beim nächsten Lauf unberührt.
 """
 import json
 import os
+import re
 import sys
 import zlib
 from concurrent.futures import ProcessPoolExecutor
@@ -23,6 +24,11 @@ SKIP = ("tree_", "rock_", "crag_", "aqueduct", "bridge_", "wall_stone", "hedge_r
 QUAYS = ("dock_", "fishing_wharf_", "jetty_", "lighthouse_", "naval_harbour_", "promenade_", "shipyard_")
 # Rasen: auch die Halme laufen mit aus
 LAWNS = ("garden_", "park", "rose_garden", "sacred_grove", "flowerbed_", "meadow_", "horti", "pond_garden", "orchard", "grotto", "copse", "temple_diana", "mausoleum")
+
+
+def still(key):
+    """Bewegte Bilder (waterwheel_f3_r1) laufen genauso aus wie ihr Standbild, sonst flackert der Rand"""
+    return re.sub(r"_f\d+(?=_r\d$|$)", "", key)
 
 
 def noise(w, h, step, rng):
@@ -53,13 +59,13 @@ def soften(job):
     with Image.open(path) as im:
         a = np.asarray(im.convert("RGBA")).copy()
     h, w = a.shape[:2]
-    with Image.open(OUT + key + "_g.webp") as g:
+    with Image.open(OUT + still(key) + "_g.webp") as g:
         tall = np.asarray(g.convert("RGB").resize((w, h), Image.BILINEAR))[..., 2]
     limit = 4 if key.startswith(LAWNS) else 1
     ground = Image.fromarray(((tall <= limit) * 255).astype(np.uint8))
     # dicht an Mauern und Stufen bleibt der Boden stehen, sonst bekämen sie einen hellen Saum
     ground = np.asarray(ground.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(1.2))).astype(np.float32) / 255.0
-    rng = np.random.default_rng(zlib.crc32(key.encode()))
+    rng = np.random.default_rng(zlib.crc32(still(key).encode()))
     tile = 64.0 * e["res"] / 2
     n = 0.50 * noise(w, h, tile * 0.42, rng) + 0.30 * noise(w, h, tile * 0.15, rng) + 0.20 * noise(w, h, tile * 0.045, rng)
     size = e["footprint"][0]
@@ -92,7 +98,7 @@ def main():
     with open(OUT + "manifest.json") as f:
         data = json.load(f)
     jobs = [(k, e) for k, e in data.items() if not e.get("soft") and "frame" not in e and e["footprint"][0] >= 1 and not k.startswith(SKIP + QUAYS)
-            and k[-2:] not in ("_n", "_m", "_s") and os.path.exists(OUT + k + "_g.webp") and (not only or k.startswith(only))]
+            and k[-2:] not in ("_n", "_m", "_s") and os.path.exists(OUT + still(k) + "_g.webp") and (not only or k.startswith(only))]
     with ProcessPoolExecutor() as pool:
         for key in pool.map(soften, jobs, chunksize=4):
             data[key]["soft"] = True

@@ -982,6 +982,123 @@ func test_aqueduct_downhill() -> void:
 	check(c.aqueducts.preview({at + Vector2i(5, 0): true}).has(at + Vector2i(1 + RUN, 0)), "Vorschau zeigt Wasser hinter der geschlossenen Lücke")
 
 
+## Die Quellfassung steht über dem Tal; ihr Wasser läuft über den Hang hinunter.
+func test_spring_house() -> void:
+	for id in Defs.maps:
+		var c := City.create(id)
+		c.creative = true
+		var spots := 0
+		var fed := false
+		for y in range(4, c.map.size - 4):
+			for x in range(4, c.map.size - 4):
+				if not c.can_place("spring_house", x, y, true).ok:
+					continue
+				spots += 1
+				if c.aqueducts.level(Vector2i(x, y)) == 0:
+					check(false, "%s: Quelle im Talboden" % id)
+				if not fed and spots % 5 == 1:
+					fed = _spring_feeds_below(c, Vector2i(x, y))
+		check(spots >= 10, "%s: Plätze für Quellfassungen (%d)" % [id, spots])
+		check(fed, "%s: Wasser fließt von der Quelle zu einem tieferen Nymphäum" % id)
+
+
+## Baut Quellfassung, gerade Leitung und Nymphäum weiter unten; false, wenn dort kein Platz ist.
+func _spring_feeds_below(c: City, at: Vector2i) -> bool:
+	for dir: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]:
+		for run in range(3, 14):
+			var end := at + dir * (2 + run)
+			if not c.can_place("nymphaeum", end.x, end.y, true).ok or c.aqueducts.level(end) >= c.aqueducts.level(at):
+				continue
+			var tiles := range(run).map(func(k): return at + dir * (2 + k))
+			var last := at
+			var falls := true
+			for t: Vector2i in tiles + [end]:
+				falls = falls and c.aqueducts.runs_down(last, t) and (t == end or c.aqueducts.can_place(t.x, t.y))
+				last = t
+			if not falls:
+				continue
+			c.place("spring_house", at.x, at.y, true)
+			var f := c.place("nymphaeum", end.x, end.y, true)
+			for t: Vector2i in tiles:
+				c.aqueducts.place(t.x, t.y)
+			return c.aqueducts.fed.has(f.id)
+	return false
+
+
+## Benachbarte Bögen treffen sich auch am Hang auf gleicher Höhe, und das Muster des Wassers läuft über die Feldgrenze weiter.
+func test_aqueduct_joints() -> void:
+	var c := City.create("tiber")
+	c.creative = true
+	Defs.relief = c.map.heights
+	Defs.view_size = c.map.size
+	for turn in 4:
+		Defs.view_turn = turn
+		var gap := 0.0
+		var hills := 0
+		for y in range(20, 100):
+			for x in range(20, 100):
+				var a := Vector2i(x, y)
+				var b := Vector2i(x + 1, y)
+				if c.aqueducts.level(a) == c.aqueducts.level(b) or c.map.is_rock(x, y) or c.map.is_rock(x + 1, y):
+					continue
+				hills += 1
+				var ends := []
+				for t: Vector2i in [a, b]:
+					var mid := Defs.site(Vector2(t), 1.0) + Vector2(0.0, Defs.HALF_H)
+					var edge := Defs.flat_iso(Defs.to_view(Vector2(b) + Vector2(0.0, 0.5))) - Defs.flat_iso(Defs.to_view(Vector2(t) + Vector2(0.5, 0.5)))
+					var slopes := ObjectLayer.aqueduct_slopes(t, 5)
+					ends.append(mid + edge + Vector2(0.0, edge.x * (slopes.x if edge.x < 0.0 else slopes.y)))
+				gap = maxf(gap, ends[0].distance_to(ends[1]))
+		check(hills > 50 and gap < 0.01, "Ansicht %d: keine Stufe zwischen zwei Bögen (%.2f px)" % [turn, gap])
+	Defs.view_turn = 0
+	# Schöpfwerk wendet sein Becken der Leitung zu; sein Rad steht nie im Weg
+	var at := Vector2i(-1, -1)
+	for y in range(5, c.map.size - 10):
+		for x in range(5, c.map.size - 10):
+			if at.x < 0 and c.can_place("waterwheel", x, y, true).ok and range(4).all(func(k): return c.aqueducts.can_place(x + 1, y + 2 + k)):
+				at = Vector2i(x, y)
+	var wheel := c.place("waterwheel", at.x, at.y, true)
+	for k in 4:
+		c.aqueducts.place(at.x + 1, at.y + 2 + k)
+	check(wheel.rot != 0 and c.aqueducts.flush_joins(wheel, wheel.rot) == 1, "Schöpfwerk wendet sich zur Leitung")
+	var first := at + Vector2i(1, 2)
+	check(c.aqueducts.steps[first] == 1 and c.aqueducts.steps[first + Vector2i(0, 3)] == 4, "Der Weg des Wassers zählt ab dem Schöpfwerk")
+	var flow := c.aqueducts.currents(first)
+	check(flow[Walker.DIRS.find(Vector2i(0, -1))] < 0.0 and flow[Walker.DIRS.find(Vector2i(0, 1))] > 0.0, "Strömung führt vom Schöpfwerk weg")
+
+
+## Alle Stellungen des Schöpfrads passen genau übereinander, und nur Bauwerke mit Wasser bewegen sich.
+func test_waterworks_move() -> void:
+	var ok := true
+	for suffix in ["", "_r1", "_r2", "_r3"]:
+		var base := Sprites.entry("waterwheel" + suffix)
+		for i in range(1, ObjectLayer.WHEEL_FRAMES):
+			var e := Sprites.entry("waterwheel_f%d%s" % [i, suffix])
+			ok = ok and not e.is_empty() and e.size == base.size and Sprites.anchor("waterwheel_f%d%s" % [i, suffix]).distance_to(Sprites.anchor("waterwheel" + suffix)) < 0.5
+	check(ok, "Jede Stellung des Rades liegt in jeder Richtung vor und passt")
+	var c := City.create("tiber")
+	DemoBuilder.build(c, 3, true)
+	var view := CityView.new()
+	add_child(view)
+	view.setup(c)
+	var layer := view.objects
+	var works := c.buildings_of_kind("waterworks")
+	check(works.size() == 2 and works.all(func(b): return layer._buildings[b.id].all(func(s): return s.material == layer._pool)), "Schöpfwerk und Nymphäum führen bewegtes Wasser")
+	var f: Building = works.filter(func(b): return b.type == "nymphaeum")[0]
+	var w: Building = works.filter(func(b): return b.type == "waterwheel")[0]
+	layer._seen = Rect2(-100000, -100000, 200000, 200000)
+	var seen := {}
+	layer._wheel_time = 0.5 / ObjectLayer.WHEEL_FPS
+	for i in ObjectLayer.WHEEL_FRAMES:
+		layer._turn_wheels(1.0 / ObjectLayer.WHEEL_FPS)
+		seen[layer._buildings[w.id][0].texture] = true
+	check(seen.size() == ObjectLayer.WHEEL_FRAMES, "Das Schöpfrad dreht sich")
+	var t: Vector2i = c.aqueducts.network(f).tiles.keys().filter(func(q): return not c.map.has_road(q.x, q.y))[0]
+	c.aqueducts.remove(t.x, t.y)
+	check(layer._buildings[f.id].all(func(s): return s.material == layer._solid), "Trocken steht das Nymphäum still")
+	view.free()
+
+
 func test_aqueduct_shares() -> void:
 	var a := City.create("tiber").aqueducts
 	# Schöpfwerk 1 erreicht alle vier Nymphäen, Schöpfwerk 2 nur die ersten drei
@@ -990,7 +1107,7 @@ func test_aqueduct_shares() -> void:
 	check(sources.keys().all(func(id): return a._assign(id, sources, loads, {})), "Nymphäen weichen auf das zweite Schöpfwerk aus")
 	sources = {11: [1], 12: [1], 13: [1], 14: [1]}
 	loads = {}
-	check(sources.keys().filter(func(id): return a._assign(id, sources, loads, {})).size() == Aqueducts.FOUNTAINS_PER_WHEEL, "Ein Schöpfwerk speist höchstens drei")
+	check(sources.keys().filter(func(id): return a._assign(id, sources, loads, {})).size() == Aqueducts.FOUNTAINS_PER_SOURCE, "Ein Schöpfwerk speist höchstens drei")
 
 
 func test_reach() -> void:
@@ -1661,7 +1778,7 @@ func test_relight_images() -> void:
 	var wrong := []
 	for key: String in Sprites.entries:
 		var e: Dictionary = Sprites.entries[key]
-		if e.has("frame") or key.begins_with("icon_") or key.begins_with("pile_") or key.right(2) in ["_n", "_m", "_s"] or key.begins_with("walker_") or key.begins_with("worker_"):
+		if e.has("frame") or key.begins_with("icon_") or key.begins_with("pile_") or key.right(2) in ["_n", "_m", "_s"] or key.begins_with("walker_") or key.begins_with("worker_") or key.begins_with("waterwheel_f"):
 			continue
 		if not e.get("relief", false):
 			missing.append(key)
