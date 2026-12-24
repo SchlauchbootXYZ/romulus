@@ -56,12 +56,13 @@ uniform int view_turn = 0;
 varying flat float shape_pass;
 varying flat float ground;
 instance uniform float foot_at = 0.0;   // Fußpunkt unter der Sortierposition des Knotens, siehe object_layer.gd
+varying float tilt;             // geneigte Leitung am Hang: so viel höher liegt der Boden hier als in der Feldmitte
 varying float over_foot;        // Höhe über dem Fußpunkt, für Bilder ohne Formbild
 
 // Form statt Farbe; grow: Vergrößerung gegenüber dem Bild. Ohne Formbild steht das Bild wie ein Schild auf dem Boden.
 vec4 shape_of(vec3 g, float grow) {
 	bool none = g.b > 0.99 && abs(g.r - 0.5) + abs(g.g - 0.5) < 0.02;
-	return none ? pack_shape(vec2(-0.05, 0.25), ground + max(over_foot, 0.0), K_THIN) : pack_shape(g.rg * 2.0 - 1.0, ground + g.b * 255.0 * grow, K_SOLID);
+	return none ? pack_shape(vec2(-0.05, 0.25), ground + tilt + max(over_foot, 0.0), K_THIN) : pack_shape(g.rg * 2.0 - 1.0, ground + tilt + g.b * 255.0 * grow, K_SOLID);
 }
 #endif
 
@@ -73,6 +74,7 @@ void vertex() {
 	}
 #ifdef RELIT
 	shape_pass = is_shape_pass(CANVAS_MATRIX) ? 1.0 : 0.0;
+	tilt = flowing ? -MODEL_MATRIX[0].y * VERTEX.x : 0.0;
 	if (shape_pass > 0.5) {
 		vec2 foot = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xy + vec2(0.0, foot_at);
 		ground = ground_under(height_map, foot, map_size, view_turn, rise, 0.0, 14);
