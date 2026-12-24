@@ -18,6 +18,22 @@
   "soft": true,
   "top": 9
  },
+ "altar_peace_n": {
+  "anchor": [
+   132.72,
+   56.09
+  ],
+  "file": "altar_peace_n.webp",
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 2,
+  "size": [
+   277,
+   190
+  ]
+ },
  "altar_peace_r1": {
   "anchor": [
    198.15,
@@ -36,6 +52,22 @@
   ],
   "soft": true,
   "top": 9
+ },
+ "altar_peace_r1_n": {
+  "anchor": [
+   89.43,
+   56.06
+  ],
+  "file": "altar_peace_r1_n.webp",
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 2,
+  "size": [
+   224,
+   190
+  ]
  },
  "altar_peace_r2": {
   "anchor": [
@@ -56,6 +88,22 @@
   "soft": true,
   "top": 9
  },
+ "altar_peace_r2_n": {
+  "anchor": [
+   130.37,
+   48.23
+  ],
+  "file": "altar_peace_r2_n.webp",
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 2,
+  "size": [
+   264,
+   163
+  ]
+ },
  "altar_peace_r3": {
   "anchor": [
    198.61,
@@ -74,6 +122,22 @@
   ],
   "soft": true,
   "top": 9
+ },
+ "altar_peace_r3_n": {
+  "anchor": [
+   133.74,
+   49.25
+  ],
+  "file": "altar_peace_r3_n.webp",
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 2,
+  "size": [
+   223,
+   181
+  ]
  },
  "amphitheater": {
   "anchor": [
@@ -1394,7 +1458,7 @@
    206
   ],
   "soft": true,
-  "top": 9
+  "top": 12
  },
  "ball_court_r2_n": {
   "anchor": [
@@ -2494,6 +2558,22 @@
   "soft": true,
   "top": 69
  },
+ "capitolium_n": {
+  "anchor": [
+   322.18,
+   86.05
+  ],
+  "file": "capitolium_n.webp",
+  "footprint": [
+   5,
+   5
+  ],
+  "res": 2,
+  "size": [
+   589,
+   409
+  ]
+ },
  "capitolium_r1": {
   "anchor": [
    486.95,
@@ -2512,6 +2592,22 @@
   ],
   "soft": true,
   "top": 69
+ },
+ "capitolium_r1_n": {
+  "anchor": [
+   96.3,
+   145.05
+  ],
+  "file": "capitolium_r1_n.webp",
+  "footprint": [
+   5,
+   5
+  ],
+  "res": 2,
+  "size": [
+   435,
+   467
+  ]
  },
  "capitolium_r2": {
   "anchor": [
@@ -2532,6 +2628,22 @@
   "soft": true,
   "top": 15
  },
+ "capitolium_r2_n": {
+  "anchor": [
+   245.3,
+   169.08
+  ],
+  "file": "capitolium_r2_n.webp",
+  "footprint": [
+   5,
+   5
+  ],
+  "res": 2,
+  "size": [
+   582,
+   368
+  ]
+ },
  "capitolium_r3": {
   "anchor": [
    486.27,
@@ -2550,6 +2662,22 @@
   ],
   "soft": true,
   "top": 15
+ },
+ "capitolium_r3_n": {
+  "anchor": [
+   322.18,
+   172.08
+  ],
+  "file": "capitolium_r3_n.webp",
+  "footprint": [
+   5,
+   5
+  ],
+  "res": 2,
+  "size": [
+   345,
+   459
+  ]
  },
  "carpenter": {
   "anchor": [
@@ -2778,7 +2906,7 @@
    244
   ],
   "soft": true,
-  "top": 15
+  "top": 18
  },
  "charcoal_kiln_r2_n": {
   "anchor": [
@@ -12293,6 +12421,22 @@
   "soft": true,
   "top": 12
  },
+ "great_baths_n": {
+  "anchor": [
+   365.91,
+   89.55
+  ],
+  "file": "great_baths_n.webp",
+  "footprint": [
+   6,
+   6
+  ],
+  "res": 2,
+  "size": [
+   734,
+   468
+  ]
+ },
  "great_baths_r1": {
   "anchor": [
    582.83,
@@ -12311,6 +12455,22 @@
   ],
   "soft": true,
   "top": 12
+ },
+ "great_baths_r1_n": {
+  "anchor": [
+   376.89,
+   96.55
+  ],
+  "file": "great_baths_r1_n.webp",
+  "footprint": [
+   6,
+   6
+  ],
+  "res": 2,
+  "size": [
+   741,
+   475
+  ]
  },
  "great_baths_r2": {
   "anchor": [
@@ -12331,6 +12491,22 @@
   "soft": true,
   "top": 39
  },
+ "great_baths_r2_n": {
+  "anchor": [
+   369.89,
+   6.9
+  ],
+  "file": "great_baths_r2_n.webp",
+  "footprint": [
+   6,
+   6
+  ],
+  "res": 2,
+  "size": [
+   747,
+   389
+  ]
+ },
  "great_baths_r3": {
   "anchor": [
    582.37,
@@ -12349,6 +12525,22 @@
   ],
   "soft": true,
   "top": 42
+ },
+ "great_baths_r3_n": {
+  "anchor": [
+   368.91,
+   6.9
+  ],
+  "file": "great_baths_r3_n.webp",
+  "footprint": [
+   6,
+   6
+  ],
+  "res": 2,
+  "size": [
+   748,
+   387
+  ]
  },
  "grotto": {
   "anchor": [
@@ -29107,6 +29299,22 @@
   "soft": true,
   "top": 12
  },
+ "mausoleum_n": {
+  "anchor": [
+   259.32,
+   139.38
+  ],
+  "file": "mausoleum_n.webp",
+  "footprint": [
+   4,
+   4
+  ],
+  "res": 2,
+  "size": [
+   479,
+   399
+  ]
+ },
  "mausoleum_r1": {
   "anchor": [
    390.19,
@@ -29125,6 +29333,22 @@
   ],
   "soft": true,
   "top": 12
+ },
+ "mausoleum_r1_n": {
+  "anchor": [
+   74.46,
+   139.38
+  ],
+  "file": "mausoleum_r1_n.webp",
+  "footprint": [
+   4,
+   4
+  ],
+  "res": 2,
+  "size": [
+   361,
+   399
+  ]
  },
  "mausoleum_r2": {
   "anchor": [
@@ -29145,6 +29369,22 @@
   "soft": true,
   "top": 12
  },
+ "mausoleum_r2_n": {
+  "anchor": [
+   219.46,
+   126.5
+  ],
+  "file": "mausoleum_r2_n.webp",
+  "footprint": [
+   4,
+   4
+  ],
+  "res": 2,
+  "size": [
+   508,
+   260
+  ]
+ },
  "mausoleum_r3": {
   "anchor": [
    390.56,
@@ -29163,6 +29403,22 @@
   ],
   "soft": true,
   "top": 12
+ },
+ "mausoleum_r3_n": {
+  "anchor": [
+   258.7,
+   12.5
+  ],
+  "file": "mausoleum_r3_n.webp",
+  "footprint": [
+   4,
+   4
+  ],
+  "res": 2,
+  "size": [
+   280,
+   254
+  ]
  },
  "meadow_0": {
   "anchor": [
@@ -29637,6 +29893,22 @@
   "soft": true,
   "top": 18
  },
+ "obelisk_n": {
+  "anchor": [
+   132.69,
+   71.23
+  ],
+  "file": "obelisk_n.webp",
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 2,
+  "size": [
+   299,
+   204
+  ]
+ },
  "obelisk_r1": {
   "anchor": [
    198.04,
@@ -29655,6 +29927,22 @@
   ],
   "soft": true,
   "top": 18
+ },
+ "obelisk_r1_n": {
+  "anchor": [
+   66.69,
+   74.23
+  ],
+  "file": "obelisk_r1_n.webp",
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 2,
+  "size": [
+   255,
+   207
+  ]
  },
  "obelisk_r2": {
   "anchor": [
@@ -29675,6 +29963,22 @@
   "soft": true,
   "top": 18
  },
+ "obelisk_r2_n": {
+  "anchor": [
+   129.69,
+   40.23
+  ],
+  "file": "obelisk_r2_n.webp",
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 2,
+  "size": [
+   315,
+   136
+  ]
+ },
  "obelisk_r3": {
   "anchor": [
    198.04,
@@ -29693,6 +29997,22 @@
   ],
   "soft": true,
   "top": 18
+ },
+ "obelisk_r3_n": {
+  "anchor": [
+   132.69,
+   86.23
+  ],
+  "file": "obelisk_r3_n.webp",
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 2,
+  "size": [
+   194,
+   216
+  ]
  },
  "oil_press": {
   "anchor": [
@@ -33693,6 +34013,22 @@
   "soft": true,
   "top": 12
  },
+ "sanctuary_fortuna_n": {
+  "anchor": [
+   369.37,
+   125.51
+  ],
+  "file": "sanctuary_fortuna_n.webp",
+  "footprint": [
+   6,
+   6
+  ],
+  "res": 2,
+  "size": [
+   688,
+   502
+  ]
+ },
  "sanctuary_fortuna_r1": {
   "anchor": [
    582.83,
@@ -33711,6 +34047,22 @@
   ],
   "soft": true,
   "top": 18
+ },
+ "sanctuary_fortuna_r1_n": {
+  "anchor": [
+   100.89,
+   122.74
+  ],
+  "file": "sanctuary_fortuna_r1_n.webp",
+  "footprint": [
+   6,
+   6
+  ],
+  "res": 2,
+  "size": [
+   465,
+   501
+  ]
  },
  "sanctuary_fortuna_r2": {
   "anchor": [
@@ -33731,6 +34083,22 @@
   "soft": true,
   "top": 27
  },
+ "sanctuary_fortuna_r2_n": {
+  "anchor": [
+   172.89,
+   28.88
+  ],
+  "file": "sanctuary_fortuna_r2_n.webp",
+  "footprint": [
+   6,
+   6
+  ],
+  "res": 2,
+  "size": [
+   549,
+   230
+  ]
+ },
  "sanctuary_fortuna_r3": {
   "anchor": [
    582.33,
@@ -33749,6 +34117,22 @@
   ],
   "soft": true,
   "top": 18
+ },
+ "sanctuary_fortuna_r3_n": {
+  "anchor": [
+   366.55,
+   28.44
+  ],
+  "file": "sanctuary_fortuna_r3_n.webp",
+  "footprint": [
+   6,
+   6
+  ],
+  "res": 2,
+  "size": [
+   539,
+   367
+  ]
  },
  "school": {
   "anchor": [
@@ -35389,6 +35773,22 @@
   "soft": true,
   "top": 18
  },
+ "temple_diana_n": {
+  "anchor": [
+   195.94,
+   19.96
+  ],
+  "file": "temple_diana_n.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 2,
+  "size": [
+   381,
+   215
+  ]
+ },
  "temple_diana_r1": {
   "anchor": [
    294.87,
@@ -35407,6 +35807,22 @@
   ],
   "soft": true,
   "top": 33
+ },
+ "temple_diana_r1_n": {
+  "anchor": [
+   80.92,
+   23.71
+  ],
+  "file": "temple_diana_r1_n.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 2,
+  "size": [
+   277,
+   219
+  ]
  },
  "temple_diana_r2": {
   "anchor": [
@@ -35427,6 +35843,22 @@
   "soft": true,
   "top": 33
  },
+ "temple_diana_r2_n": {
+  "anchor": [
+   193.64,
+   53.47
+  ],
+  "file": "temple_diana_r2_n.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 2,
+  "size": [
+   414,
+   175
+  ]
+ },
  "temple_diana_r3": {
   "anchor": [
    294.06,
@@ -35445,6 +35877,22 @@
   ],
   "soft": true,
   "top": 24
+ },
+ "temple_diana_r3_n": {
+  "anchor": [
+   195.37,
+   50.93
+  ],
+  "file": "temple_diana_r3_n.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 2,
+  "size": [
+   234,
+   248
+  ]
  },
  "temple_jupiter": {
   "anchor": [
@@ -35605,6 +36053,22 @@
   "soft": true,
   "top": 9
  },
+ "temple_mars_n": {
+  "anchor": [
+   258.81,
+   30.48
+  ],
+  "file": "temple_mars_n.webp",
+  "footprint": [
+   4,
+   4
+  ],
+  "res": 2,
+  "size": [
+   494,
+   290
+  ]
+ },
  "temple_mars_r1": {
   "anchor": [
    390.79,
@@ -35623,6 +36087,22 @@
   ],
   "soft": true,
   "top": 9
+ },
+ "temple_mars_r1_n": {
+  "anchor": [
+   78.86,
+   142.48
+  ],
+  "file": "temple_mars_r1_n.webp",
+  "footprint": [
+   4,
+   4
+  ],
+  "res": 2,
+  "size": [
+   350,
+   402
+  ]
  },
  "temple_mars_r2": {
   "anchor": [
@@ -35643,6 +36123,22 @@
   "soft": true,
   "top": 48
  },
+ "temple_mars_r2_n": {
+  "anchor": [
+   -44.13,
+   12.18
+  ],
+  "file": "temple_mars_r2_n.webp",
+  "footprint": [
+   4,
+   4
+  ],
+  "res": 2,
+  "size": [
+   226,
+   146
+  ]
+ },
  "temple_mars_r3": {
   "anchor": [
    390.22,
@@ -35661,6 +36157,22 @@
   ],
   "soft": true,
   "top": 48
+ },
+ "temple_mars_r3_n": {
+  "anchor": [
+   259.81,
+   16.18
+  ],
+  "file": "temple_mars_r3_n.webp",
+  "footprint": [
+   4,
+   4
+  ],
+  "res": 2,
+  "size": [
+   216,
+   264
+  ]
  },
  "temple_mercury": {
   "anchor": [
@@ -36241,6 +36753,22 @@
   "soft": true,
   "top": 45
  },
+ "temple_vesta_n": {
+  "anchor": [
+   133.5,
+   84.73
+  ],
+  "file": "temple_vesta_n.webp",
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 2,
+  "size": [
+   304,
+   218
+  ]
+ },
  "temple_vesta_r1": {
   "anchor": [
    198.59,
@@ -36259,6 +36787,22 @@
   ],
   "soft": true,
   "top": 45
+ },
+ "temple_vesta_r1_n": {
+  "anchor": [
+   117.06,
+   85.73
+  ],
+  "file": "temple_vesta_r1_n.webp",
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 2,
+  "size": [
+   308,
+   219
+  ]
  },
  "temple_vesta_r2": {
   "anchor": [
@@ -36279,6 +36823,22 @@
   "soft": true,
   "top": 45
  },
+ "temple_vesta_r2_n": {
+  "anchor": [
+   131.06,
+   83.45
+  ],
+  "file": "temple_vesta_r2_n.webp",
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 2,
+  "size": [
+   320,
+   205
+  ]
+ },
  "temple_vesta_r3": {
   "anchor": [
    198.75,
@@ -36297,6 +36857,22 @@
   ],
   "soft": true,
   "top": 45
+ },
+ "temple_vesta_r3_n": {
+  "anchor": [
+   133.5,
+   83.45
+  ],
+  "file": "temple_vesta_r3_n.webp",
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 2,
+  "size": [
+   238,
+   215
+  ]
  },
  "temple_vulcan": {
   "anchor": [
