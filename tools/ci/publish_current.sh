@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Legt die fertigen Pakete als fortlaufendes Release ab, auf das DOWNLOAD.md verlinkt.
-# Es gibt davon immer genau eins: Marke, Pakete und Beschreibung werden bei jedem Lauf ersetzt.
+# Es gibt davon immer genau eins: Marke, Beschreibung und die übergebenen Pakete werden ersetzt.
+# main übergibt nur Linux, eine neue Version alle Pakete. Nicht übergebene Pakete bleiben liegen.
 #
 # Aufruf: [TAG=Marke] publish_current.sh <Paket> …
 # Erwartet GH_TOKEN, GITHUB_REPOSITORY, GITHUB_SHA und die Historie im Arbeitsverzeichnis.
@@ -40,12 +41,19 @@ downloads() {
   done
 }
 
+hint=""
+if [[ "$*" != *windows* || "$*" != *macos* ]]; then
+  hint="Diese Angaben gelten nur für die Pakete in der Tabelle. Windows und macOS werden nur bei neuen Releases gebaut, ihre Pakete unten können deshalb älter sein."
+fi
+
 cat > "$notes" <<NOTES
 **Version $version** vom $built, Stand $GITHUB_SHA
 
 | System | Download | Größe |
 |---|---|---|
 $(downloads "$@")
+
+$hint
 
 ### Zuletzt geändert
 
