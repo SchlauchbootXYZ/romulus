@@ -346,6 +346,9 @@ func _check_site(def: Dictionary, x: int, y: int) -> Dictionary:
 		"water_near":
 			if not _near(x, y, s, 3, func(tx, ty): return map.is_water(tx, ty)):
 				return {"ok": false, "reason": "Kein Wasser in der Nähe"}
+		"spring":
+			if not _has_spring(x, y, s):
+				return {"ok": false, "reason": "Quellen gibt es nur über dem Tal, an Fels oder am Fuß eines Hangs"}
 		"rock":
 			if not _near(x, y, s, 1, func(tx, ty): return map.is_rock(tx, ty)):
 				return {"ok": false, "reason": "Muss an Felsen stehen"}
@@ -373,6 +376,12 @@ func _near(x: int, y: int, s: int, r: int, pred: Callable) -> bool:
 			if map.in_bounds(tx, ty) and pred.call(tx, ty):
 				return true
 	return false
+
+
+## Quellen treten über dem Talboden aus, wo Fels oder höheres Gelände ansteht.
+func _has_spring(x: int, y: int, s: int) -> bool:
+	var here := aqueducts.level(Vector2i(x, y))
+	return here > 0 and _near(x, y, s, 3, func(tx, ty): return map.is_rock(tx, ty) or aqueducts.level(Vector2i(tx, ty)) > here)
 
 
 func _shore_side(x: int, y: int, s: int) -> String:
@@ -454,6 +463,8 @@ func rotate_building(b: Building, step := 1) -> void:
 ## Wendet ein nicht von Hand gedrehtes Gebäude zur Straße, solange es noch nicht an einer steht.
 func _face_road(b: Building) -> void:
 	if b.rot_fixed or b.kind == "decoration" or b.type.begins_with("farm_") or _front_has_road(b.x, b.y, b.size, b.rot):
+		return
+	if b.kind == "waterworks" and aqueducts.flush_joins(b, b.rot) > 0:
 		return
 	var r := auto_rot(b.type, b.x, b.y)
 	if r != b.rot:
@@ -1423,7 +1434,7 @@ func reach_of(b: Building) -> Dictionary:
 			for tx in range(r.position.x, r.end.x):
 				field[ty * n + tx] = 130
 		return {"kind": "service", "field": field}
-	if b.type == "waterwheel":
+	if Aqueducts.is_source(b):
 		field.resize(n * n)
 		for t: Vector2i in aqueducts.flow(b).tiles:
 			field[map.idx(t.x, t.y)] = 255
@@ -1444,7 +1455,7 @@ func reach_of(b: Building) -> Dictionary:
 ## Gebäude, denen der Dienst von b in seinem Einzugsgebiet nützt
 func buildings_in_reach(b: Building, field: PackedByteArray) -> Array:
 	var all: bool = b.def.get("service", "") in ["fire", "repair"]
-	if b.type == "waterwheel":
+	if Aqueducts.is_source(b):
 		return aqueducts.flow(b).works.keys().filter(func(id): return id != b.id).map(func(id): return buildings[id])
 	return buildings.values().filter(func(o: Building) -> bool:
 		if o == b or o.kind in ["decoration", "ruin"] or not (all or o.is_house()):

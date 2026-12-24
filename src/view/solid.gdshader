@@ -12,6 +12,40 @@ uniform sampler2D mask : hint_default_black, filter_linear_mipmap;
 uniform vec4 roof = vec4(0.0);
 uniform vec4 wall = vec4(0.0);
 
+// Aquädukt: Das Wasser in der Rinne fließt. Alle Längen in Feldern, Richtungen wie im Bild: +x, +y, -x, -y.
+uniform bool flowing = false;
+instance uniform vec4 current = vec4(1.0);   // je Richtung -1: hier kommt das Wasser an, 1: hier läuft es ab
+instance uniform float way = 0.0;            // Weg des Wassers bis zur Feldmitte; so läuft das Muster über Feldgrenzen weiter
+varying vec2 channel_at;                     // Ort in der Rinne, von der Feldmitte aus
+const float SORT = 17.0;                     // ObjectLayer.AQUEDUCT_SORT
+const float WATER_Z = 46.8;                  // Höhe des Wasserspiegels in Pixeln (TOP in waterworks.py)
+
+float hash(vec2 p) {
+	p = fract(p * vec2(0.1031, 0.1030));
+	p += dot(p, p.yx + 33.33);
+	return fract((p.x + p.y) * p.x);
+}
+
+float ripple(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+vec3 stream(vec3 c) {
+	float water = smoothstep(0.06, 0.18, c.b - c.r);
+	bool along_x = abs(channel_at.x) > abs(channel_at.y);
+	float s = along_x ? channel_at.x : channel_at.y;
+	float side = along_x ? channel_at.y : channel_at.x;
+	float dir = along_x ? (s > 0.0 ? current.x : current.z) : (s > 0.0 ? current.y : current.w);
+	float at = way + dir * abs(s) - mod(TIME, 900.0) * 0.8;
+	float broad = ripple(vec2(at * 5.0, side * 16.0 + 40.0));
+	float fine = ripple(vec2(at * 11.0, side * 34.0 + 80.0));
+	float glint = smoothstep(0.60, 0.92, broad * 0.55 + fine * 0.5);
+	return mix(c, c * (0.80 + 0.36 * broad) + vec3(0.30, 0.34, 0.34) * glint, water);
+}
+
 #ifdef RELIT
 #include "res://src/view/relight.gdshaderinc"
 uniform sampler2D light_map : filter_linear, repeat_disable;
@@ -22,18 +56,25 @@ uniform int view_turn = 0;
 varying flat float shape_pass;
 varying flat float ground;
 instance uniform float foot_at = 0.0;   // Fußpunkt unter der Sortierposition des Knotens, siehe object_layer.gd
+varying float tilt;             // geneigte Leitung am Hang: so viel höher liegt der Boden hier als in der Feldmitte
 varying float over_foot;        // Höhe über dem Fußpunkt, für Bilder ohne Formbild
 
 // Form statt Farbe; grow: Vergrößerung gegenüber dem Bild. Ohne Formbild steht das Bild wie ein Schild auf dem Boden.
 vec4 shape_of(vec3 g, float grow) {
 	bool none = g.b > 0.99 && abs(g.r - 0.5) + abs(g.g - 0.5) < 0.02;
-	return none ? pack_shape(vec2(-0.05, 0.25), ground + max(over_foot, 0.0), K_THIN) : pack_shape(g.rg * 2.0 - 1.0, ground + g.b * 255.0 * grow, K_SOLID);
+	return none ? pack_shape(vec2(-0.05, 0.25), ground + tilt + max(over_foot, 0.0), K_THIN) : pack_shape(g.rg * 2.0 - 1.0, ground + tilt + g.b * 255.0 * grow, K_SOLID);
 }
 #endif
 
 void vertex() {
+	if (flowing) {
+		// Bildpunkt auf Höhe des Wasserspiegels zurück in Feldkoordinaten rechnen
+		vec2 p = VERTEX * MODEL_MATRIX[1].y + vec2(0.0, SORT + WATER_Z);
+		channel_at = vec2(p.y / 16.0 + p.x / 32.0, p.y / 16.0 - p.x / 32.0) * 0.5 - 0.5;
+	}
 #ifdef RELIT
 	shape_pass = is_shape_pass(CANVAS_MATRIX) ? 1.0 : 0.0;
+	tilt = flowing ? -MODEL_MATRIX[0].y * VERTEX.x : 0.0;
 	if (shape_pass > 0.5) {
 		vec2 foot = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xy + vec2(0.0, foot_at);
 		ground = ground_under(height_map, foot, map_size, view_turn, rise, 0.0, 14);
@@ -59,6 +100,9 @@ void fragment() {
 		COLOR = shape_of(textureLod(NORMAL_TEXTURE, UV, 0.0).rgb, 1.0);
 	} else {
 #endif
+	if (flowing) {
+		COLOR.rgb = stream(COLOR.rgb);
+	}
 	if (roof.a + wall.a > 0.0) {
 		vec2 m = texture(mask, UV).rg;
 		COLOR.rgb = mix(COLOR.rgb, repaint(COLOR.rgb, roof.rgb, 0.45), roof.a * m.r);

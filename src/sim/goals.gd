@@ -12,7 +12,7 @@ const LIST := [
 	{"id": "temple", "name": "Gunst der Götter", "hint": "Weihe einer Gottheit einen Tempel.", "icon": "religion", "reward": 100},
 	{"id": "rank1", "name": "Vom Lager zum Dorf", "hint": "Werde zum Vicus. Freie Häuser und Arbeit locken Siedler an.", "icon": "people", "reward": 140},
 	{"id": "pottery", "name": "Ton und Töpfe", "hint": "Eine Tongrube beliefert eine Töpferei. Keramik macht aus einer Casa ein Steinhaus.", "icon": "labor", "reward": 140},
-	{"id": "aqueduct", "name": "Wasser aus der Ferne", "hint": "Verbinde ein Schöpfwerk am Ufer über ein Aquädukt mit einem Nymphäum.", "icon": "water_health", "reward": 200},
+	{"id": "aqueduct", "name": "Wasser aus der Ferne", "hint": "Verbinde ein Schöpfwerk am Ufer oder eine Quellfassung am Berg über ein Aquädukt mit einem Nymphäum.", "icon": "water_health", "reward": 200},
 	{"id": "bread", "name": "Vom Korn zum Brot", "hint": "Eine Weizenfarm beliefert die Mühle, die Mühle die Bäckerei. Ohne Brot wird kein Haus zur Insula.", "icon": "food", "reward": 180},
 	{"id": "trade", "name": "Handel mit der Welt", "hint": "Öffne auf der Weltkarte eine Handelsroute.", "icon": "trade", "reward": 200},
 	{"id": "rank2", "name": "Eine richtige Stadt", "hint": "Werde zum Oppidum.", "icon": "people", "reward": 260},

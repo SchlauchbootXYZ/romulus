@@ -29,7 +29,7 @@ const SOURCES := {
 	"dock": {"harbour": 1.0}, "customs": {"harbour": 0.5, "street": 0.3}, "shipyard": {"harbour": 0.8}, "naval_harbour": {"harbour": 1.0},
 	"jetty": {"harbour": 0.6}, "promenade": {"harbour": 0.4, "street": 0.3}, "fishing_wharf": {"harbour": 0.6}, "lighthouse": {"harbour": 0.4},
 	"theater": {"arena": 0.4}, "amphitheater": {"arena": 1.0}, "stadium": {"arena": 0.6}, "circus": {"arena": 0.8, "race": 1.0}, "ball_court": {"street": 0.4},
-	"palaestra": {"street": 0.4}, "baths": {"fountain": 0.5, "street": 0.5}, "nymphaeum": {"fountain": 0.8, "street": 0.2}, "waterwheel": {"river": 0.7},
+	"palaestra": {"street": 0.4}, "baths": {"fountain": 0.5, "street": 0.5}, "nymphaeum": {"fountain": 0.8, "street": 0.2}, "waterwheel": {"river": 0.7}, "spring_house": {"fountain": 0.6},
 	"well": {"street": 0.2}, "fountain_small": {"fountain": 0.5}, "fountain_large": {"fountain": 0.8}, "fountain_grand": {"fountain": 1.0},
 }
 ## Einzellaut -> [Dateien, kürzeste und längste Pause in Sekunden bei vollem Pegel, Lautstärke in dB]

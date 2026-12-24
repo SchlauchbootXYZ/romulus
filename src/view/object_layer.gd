@@ -42,6 +42,7 @@ var _nature: ShaderMaterial        ## ihr gemeinsamer Werkstoff, siehe nature.gd
 var _paints: Dictionary = {}        ## umgefärbte Abkömmlinge von _solid
 var relight: Relight                ## Echtzeitlicht, nur in der Grafikstufe Ultra
 var _figures: ShaderMaterial       ## Figuren und alles, dessen mitgemalter Schatten bleiben soll; nur in Ultra
+var _channel: ShaderMaterial       ## Aquädukte: wie _figures, dazu fließt das Wasser in der Rinne
 var _solid: ShaderMaterial         ## Gebäude und Kleinkram, siehe solid.gdshader
 var _glow: ShaderMaterial
 var cover: GroundCover             ## Grasschöpfe und Blumen am Boden
@@ -75,6 +76,8 @@ func setup(c: City) -> void:
 	_solid = ShaderMaterial.new()
 	_solid.shader = Settings.shader("res://src/view/solid.gdshader")
 	_figures = _solid.duplicate()
+	_channel = _solid.duplicate()
+	_channel.set_shader_parameter("flowing", true)
 	_glow = ShaderMaterial.new()
 	_glow.shader = load("res://src/view/glow.gdshader")
 	_glow.set_shader_parameter("glow", 0.0)
@@ -105,7 +108,7 @@ func _use_nature() -> void:
 ## Wechsel in die Grafikstufe Ultra oder zurück: andere Bilder und Werkstoffe für alles, was steht und läuft
 func set_relight(r: Relight) -> void:
 	relight = r
-	for m: ShaderMaterial in [_solid, _figures] + _paints.values():
+	for m: ShaderMaterial in [_solid, _figures, _channel] + _paints.values():
 		m.shader = Settings.shader("res://src/view/solid.gdshader")
 	_nature.shader = Settings.shader("res://src/view/nature.gdshader")
 	nature = NatureAtlas.for_map(city.map)
@@ -121,7 +124,7 @@ func set_relight(r: Relight) -> void:
 
 func serve_light() -> void:
 	if relight:
-		relight.serve([_solid, _figures, _nature] + _paints.values())
+		relight.serve([_solid, _figures, _channel, _nature] + _paints.values())
 		relight.set_glow(_glow_now)
 
 
@@ -164,6 +167,24 @@ static func aqueduct_key(mask: int, wet: bool) -> String:
 	return "aqueduct_%d%s" % [m, "_w" if wet else ""]
 
 
+## Neigung der Leitung in der linken und rechten Bildhälfte eines Feldes, in Pixeln je Pixel nach rechts. Beide Enden liegen
+## so hoch wie die Feldkante, an der das nächste Feld anschließt; so gibt es am Hang keine Stufen.
+static func aqueduct_slopes(t: Vector2i, mask: int) -> Vector2:
+	var mid := Vector2(t) + Vector2(0.5, 0.5)
+	var at := Defs.flat_iso(Defs.to_view(mid))
+	var sum := Vector2.ZERO
+	var count := Vector2.ZERO
+	for k in 4:
+		if mask >> k & 1 == 0:
+			continue
+		var edge := mid + Vector2(Walker.DIRS[k]) * 0.5
+		var run := Defs.flat_iso(Defs.to_view(edge)).x - at.x
+		var side := 0 if run < 0.0 else 1
+		sum[side] += (Defs.lift(mid) - Defs.lift(edge)) / run
+		count[side] += 1.0
+	return sum / count.max(Vector2.ONE)
+
+
 ## Gleicht Bögen und Schatten mit dem Leitungsnetz ab; nur geänderte Felder werden neu gebaut.
 func refresh_aqueducts() -> void:
 	var m := city.map
@@ -174,27 +195,55 @@ func refresh_aqueducts() -> void:
 			continue
 		var x := i % m.size
 		var y := i / m.size
-		var key := aqueduct_key(city.aqueducts.mask(x, y), m.aqueducts[i] == Aqueducts.WET)
-		if _aqueducts.has(i):
-			if _aqueducts[i][0].get_meta("key") == key:
-				continue
-			_drop_aqueduct(i)
-		var top := Defs.site(Vector2(x, y), 1.0)
-		var parts := []
-		for k: String in [key, key.trim_suffix("_w") + "_s"]:
+		var mask := city.aqueducts.mask(x, y)
+		var key := aqueduct_key(mask, m.aqueducts[i] == Aqueducts.WET)
+		if not _aqueducts.has(i) or _aqueducts[i][0].get_meta("key") != key:
+			if _aqueducts.has(i):
+				_drop_aqueduct(i)
+			_aqueducts[i] = _build_aqueduct(Vector2i(x, y), key, aqueduct_slopes(Vector2i(x, y), mask))
+		if m.aqueducts[i] == Aqueducts.WET:
+			_set_current(i, Vector2i(x, y))
+
+
+func _build_aqueduct(t: Vector2i, key: String, slopes: Vector2) -> Array:
+	var top := Defs.site(Vector2(t), 1.0)
+	var parts := []
+	for k: String in [key, key.trim_suffix("_w") + "_s"]:
+		var tex := Sprites.lit(k)
+		var size := tex.get_size()
+		var sc := Sprites.scale_of(k)
+		var cut := roundf(Sprites.anchor(k).x)       # hier wechselt die Neigung
+		var halves := [[Rect2(Vector2.ZERO, size), slopes.x]]
+		if not is_equal_approx(slopes.x, slopes.y):
+			halves = [[Rect2(0.0, 0.0, cut, size.y), slopes.x], [Rect2(cut, 0.0, size.x - cut, size.y), slopes.y]]
+		for h: Array in halves:
 			var sp := Sprite2D.new()
-			var sc := Sprites.scale_of(k)
-			sp.texture = Sprites.lit(k)
-			sp.material = figure_material()
+			sp.texture = tex
 			sp.centered = false
-			sp.scale = Vector2(sc, sc)
-			sp.position = Vector2(top.x, top.y + AQUEDUCT_SORT)
-			sp.offset = -Sprites.anchor(k) - Vector2(0.0, AQUEDUCT_SORT / sc)
+			sp.region_enabled = true
+			sp.region_rect = h[0]
+			sp.transform = Transform2D(Vector2(sc, h[1] * sc), Vector2(0.0, sc), Vector2(top.x, top.y + AQUEDUCT_SORT))
+			sp.offset = h[0].position - Sprites.anchor(k) - Vector2(0.0, AQUEDUCT_SORT / sc)
 			sp.set_meta("key", key)
 			parts.append(sp)
-		add_child(parts[0])
-		shadows.add_child(parts[1])
-		_aqueducts[i] = parts
+			if k == key:
+				sp.material = _channel
+				add_child(sp)
+			else:
+				sp.material = figure_material()
+				shadows.add_child(sp)
+	return parts
+
+
+## Fließrichtung für solid.gdshader, gedreht in die aktuelle Blickrichtung
+func _set_current(i: int, t: Vector2i) -> void:
+	var c := city.aqueducts.currents(t)
+	var v := Defs.view_turn
+	var turned := Vector4(c[v % 4], c[(v + 1) % 4], c[(v + 2) % 4], c[(v + 3) % 4])
+	for sp: Sprite2D in _aqueducts[i]:
+		if sp.material == _channel:
+			sp.set_instance_shader_parameter("current", turned)
+			sp.set_instance_shader_parameter("way", float(city.aqueducts.steps.get(t, 0)))
 
 
 func _drop_aqueduct(i: int) -> void:
@@ -894,8 +943,9 @@ func set_surface(painted: float, wet: float) -> void:
 	for m: ShaderMaterial in [_solid, _nature] + _paints.values():
 		m.set_shader_parameter("painted", painted)
 		m.set_shader_parameter("wet", wet)
-	_figures.set_shader_parameter("painted", minf(painted * 1.5, 1.0))
-	_figures.set_shader_parameter("wet", wet)
+	for m: ShaderMaterial in [_figures, _channel]:
+		m.set_shader_parameter("painted", minf(painted * 1.5, 1.0))
+		m.set_shader_parameter("wet", wet)
 	if relight:
 		shadows.modulate.a = painted
 
