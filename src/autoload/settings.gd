@@ -16,8 +16,8 @@ var autosave := true
 var show_grid := false
 var day_night := true
 var weather := true
-enum Quality { LOW, MEDIUM, HIGH }
-var quality := Quality.HIGH
+enum Quality { LOW, MEDIUM, HIGH, ULTRA }
+var quality := Quality.ULTRA
 var show_fps := false
 
 
@@ -79,7 +79,10 @@ func load_settings() -> void:
 	show_grid = cfg.get_value("game", "show_grid", show_grid)
 	day_night = cfg.get_value("game", "day_night", day_night)
 	weather = cfg.get_value("game", "weather", weather)
-	quality = clampi(int(cfg.get_value("display", "quality", quality)), Quality.LOW, Quality.HIGH) as Quality
+	quality = clampi(int(cfg.get_value("display", "quality", quality)), Quality.LOW, Quality.ULTRA) as Quality
+	# Vor Ultra war Hoch die beste Stufe und voreingestellt: Wer sie hatte, bekommt wieder die beste
+	if quality == Quality.HIGH and not cfg.has_section_key("display", "ultra_known"):
+		quality = Quality.ULTRA
 	show_fps = cfg.get_value("display", "show_fps", show_fps)
 
 
@@ -97,6 +100,7 @@ func save_settings() -> void:
 	cfg.set_value("game", "day_night", day_night)
 	cfg.set_value("game", "weather", weather)
 	cfg.set_value("display", "quality", int(quality))
+	cfg.set_value("display", "ultra_known", true)
 	cfg.set_value("display", "show_fps", show_fps)
 	cfg.save(PATH)
 
@@ -109,7 +113,8 @@ func apply() -> void:
 	changed.emit()
 
 
-## Shader in der Fassung der Grafikstufe: Die Stufe kommt als THRIFT (0 = Hoch, 2 = Niedrig) in den Quelltext.
+## Shader in der Fassung der Grafikstufe: Die Stufe kommt als THRIFT (0 = Hoch, 2 = Niedrig) in den Quelltext,
+## Ultra als RELIT (Echtzeitlicht, siehe relight.gd).
 func shader(path: String) -> Shader:
 	var full: Shader = load(path)
 	if quality == Quality.HIGH:
@@ -117,7 +122,7 @@ func shader(path: String) -> Shader:
 	var id := "%s|%d" % [path, quality]
 	if not _shaders.has(id):
 		var s := Shader.new()
-		s.code = full.code.replace("shader_type canvas_item;", "shader_type canvas_item;\n#define THRIFT %d" % (Quality.HIGH - quality))
+		s.code = full.code.replace("shader_type canvas_item;", "shader_type canvas_item;\n" + ("#define RELIT" if quality == Quality.ULTRA else "#define THRIFT %d" % (Quality.HIGH - quality)))
 		_shaders[id] = s
 	return _shaders[id]
 

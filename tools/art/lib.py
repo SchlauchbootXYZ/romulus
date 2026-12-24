@@ -30,6 +30,7 @@ ASSET_COLLECTION = "asset"
 
 
 MASKS = False       # Farbflächen: Dachziegel rot, Putz grün, damit das Spiel beides umfärben kann (render_all.py --masks)
+RELIEF = False      # Formbilder: Richtung und Höhe jeder Fläche statt ihrer Farbe (relief.py)
 LIGHTS = False      # Nachtbilder: nur das Licht aus Fenstern, Laternen und Feuern (render_all.py --lights)
 
 
@@ -931,12 +932,14 @@ def render(out_path, footprint, shadow=True, margin=6, extra_bounds=None, catche
         scene.world.node_tree.nodes["Background"].inputs[1].default_value = 0.0
         scene.render.film_transparent = False
         scene.cycles.samples = 24
-    elif shadow:
+    elif shadow and not RELIEF:
         pad = catcher_pad
         catcher = ground_plane(-pad, -pad, w + pad, h + pad, shadow_catcher_mat(), z=0.0, name="catcher")
         catcher.is_shadow_catcher = True
     if MASKS:
         _paint_masks(scene, catcher)
+    if RELIEF:
+        _shape_only(scene)
     right, up, fwd = _cam_basis()
     pts = []
     for ob in bpy.data.collections[ASSET_COLLECTION].objects:
@@ -991,10 +994,13 @@ def render(out_path, footprint, shadow=True, margin=6, extra_bounds=None, catche
         os.remove(png)
         Image.fromarray(np.where(a > 60, a, 0).astype(np.uint8), "RGB").save(out_path[:-5] + "_m.webp", quality=70, method=5)
         return [0, 0], [res_x, res_y]
-    if shadow:
+    if shadow and not RELIEF:
         _soften_shadow(png, shade)
     if png != out_path:
-        Image.open(png).save(out_path, quality=92, alpha_quality=100, method=5)
+        if RELIEF:
+            Image.open(png).save(out_path, lossless=True, method=0, exact=True)
+        else:
+            Image.open(png).save(out_path, quality=92, alpha_quality=100, method=5)
         os.remove(png)
     # Anker berechnen: Ursprung (0,0,0) in Pixel
     o = Vector((0, 0, 0))
@@ -1003,6 +1009,64 @@ def render(out_path, footprint, shadow=True, margin=6, extra_bounds=None, catche
     if catcher:
         bpy.data.objects.remove(catcher, do_unlink=True)
     return [round(px, 2), round(py, 2)], [res_x, res_y]
+
+
+TILE_Z = 39.2       # Bildhöhe eines Feldes senkrecht nach oben, wie Defs.TILE_Z
+
+
+def _shape_only(scene):
+    """Ein Werkstoff für alles: Rot und Grün tragen die Flächenrichtung im Bild (rechts, oben), Blau die Höhe in Spielpixeln."""
+    if scene.view_layers[0].material_override:
+        return
+    m = bpy.data.materials.new("shape")
+    m.use_nodes = True
+    t = m.node_tree
+    t.nodes.clear()
+    new, link = t.nodes.new, t.links.new
+
+    def calc(op, a, b):
+        n = new("ShaderNodeMath")
+        n.operation = op
+        for i, v in enumerate((a, b)):
+            if isinstance(v, (int, float)):
+                n.inputs[i].default_value = v
+            else:
+                link(v, n.inputs[i])
+        return n.outputs[0]
+
+    geo = new("ShaderNodeNewGeometry")
+
+    def along(axis):
+        n = new("ShaderNodeVectorMath")
+        n.operation = "DOT_PRODUCT"
+        link(geo.outputs["Normal"], n.inputs[0])
+        n.inputs[1].default_value = axis
+        return n.outputs["Value"]
+
+    right, up, fwd = _cam_basis()
+    # dünne Blätter zeigen immer die Seite, die man sieht
+    seen = calc("SUBTRACT", calc("MULTIPLY", calc("LESS_THAN", along(fwd), 0.0), 2.0), 1.0)
+    pos = new("ShaderNodeSeparateXYZ")
+    link(geo.outputs["Position"], pos.inputs[0])
+    out = new("ShaderNodeCombineColor")
+    for i, axis in enumerate((right, up)):
+        link(calc("ADD", calc("MULTIPLY", calc("MULTIPLY", along(axis), seen), 0.5), 0.5), out.inputs[i])
+    link(calc("MULTIPLY", pos.outputs[2], TILE_Z / 255.0), out.inputs[2])
+    e = new("ShaderNodeEmission")
+    link(out.outputs[0], e.inputs[0])
+    link(e.outputs[0], new("ShaderNodeOutputMaterial").inputs[0])
+    scene.view_layers[0].material_override = m
+    bpy.data.objects["sun"].hide_render = True
+    scene.world.node_tree.nodes["Background"].inputs[1].default_value = 0.0
+    scene.view_settings.view_transform = "Raw"
+    scene.view_settings.look = "None"
+    scene.view_settings.exposure = 0.0
+    scene.cycles.samples = 8
+    scene.cycles.use_adaptive_sampling = False
+    scene.cycles.use_denoising = False
+    scene.cycles.max_bounces = 0
+    scene.render.dither_intensity = 0.0
+    scene.render.image_settings.compression = 10
 
 
 def _flat(name, color):

@@ -36,6 +36,7 @@ var overlay := ""
 var sky: SkyLayer
 var rain: ColorRect
 var _grade: ColorRect
+var relight: Relight              ## Echtzeitlicht, nur in der Grafikstufe Ultra
 var day: DayCycle
 var reach := {"kind": "", "field": PackedByteArray()}   ## Einzugsgebiet des ausgewählten Gebäudes
 var reached: Array = []         ## Gebäude, die es versorgt
@@ -53,7 +54,8 @@ func setup(c: City) -> void:
 	Defs.relief = c.map.heights
 	c.heights_changed.connect(func():
 		Defs.relief = c.map.heights
-		terrain.update_heights())
+		terrain.update_heights()
+		objects.serve_light())
 	terrain = TerrainLayer.new()
 	add_child(terrain)
 	terrain.setup(c.map)
@@ -99,6 +101,7 @@ func setup(c: City) -> void:
 	grade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	grade.material = ShaderMaterial.new()
 	grade.material.shader = load("res://src/view/grade.gdshader")
+	grade.material.set_shader_parameter("waves", load("res://assets/textures/water.png"))
 	grade_layer.add_child(grade)
 	_grade = grade
 	add_child(grade_layer)
@@ -133,9 +136,48 @@ func apply_quality() -> void:
 	var rich := Settings.quality > Settings.Quality.LOW
 	terrain.apply_quality()
 	objects.casts.apply_quality()
+	(_grade.material as ShaderMaterial).shader = Settings.shader("res://src/view/grade.gdshader") if rich else load("res://src/view/grade.gdshader")
+	var ultra := Settings.quality == Settings.Quality.ULTRA
+	if ultra != (relight != null):
+		_switch_relight(ultra)
 	sky.set_clouds(rich)
 	_grade.visible = rich
 	objects.cover.enabled = rich
+
+
+func _switch_relight(on: bool) -> void:
+	if on:
+		relight = Relight.new()
+		add_child(relight)
+		relight.setup(self)
+		# was keine Form hat, fehlt auf der Formleinwand
+		for n: CanvasItem in [marker, ghosts, sky, objects.casts, objects.shadows]:
+			n.visibility_layer = Relight.HIDDEN_LAYER
+		var mat := ShaderMaterial.new()
+		mat.shader = load("res://src/view/flat_lit.gdshader")
+		mat.set_shader_parameter("light_map", relight.light_texture())
+		terrain.material_ref.set_shader_parameter("light_map", relight.light_texture())
+		objects.cover.set_lit(mat)
+	else:
+		relight.queue_free()
+		relight = null
+		objects.cover.set_lit(null)
+		objects.shadows.modulate.a = 1.0
+	objects.set_relight(relight)
+	if day.view:
+		day.refresh()
+
+
+## Vom Echtzeitlicht je Bild aufgerufen: Die Spiegelung im Wasser braucht den aktuellen Ausschnitt.
+func follow_grade() -> void:
+	if relight:
+		relight.serve_grade(_grade.material)
+
+
+## dark: 0 = Tag, 1 = tiefe Nacht
+func set_mood(dark: float) -> void:
+	(_grade.material as ShaderMaterial).set_shader_parameter("glare", 1.0 + 0.7 * dark)
+	(_grade.material as ShaderMaterial).set_shader_parameter("punch", 1.0 - dark)
 
 
 static func _lot_kind(b: Building) -> int:
@@ -150,6 +192,7 @@ func turn_view(step: int) -> void:
 	terrain.set_view_turn(Defs.view_turn)
 	sky.set_view_turn(Defs.view_turn)
 	objects.rebuild()
+	objects.serve_light()
 	camera.look_at_point(Defs.tile_to_screen(center))
 	hover = Vector2i(-1, -1)
 	_update_hover()

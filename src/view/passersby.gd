@@ -22,7 +22,7 @@ var _doors_tick := -1000
 
 ## Wie viele Leute sollen unterwegs sein? Nachts (dark = 1) bleiben die meisten zu Hause.
 static func target(population: int, dark: float) -> int:
-	return int(minf(population / PER_CITIZENS, MAX_PEOPLE) * (1.0 - 0.65 * dark) * [0.35, 0.7, 1.0][Settings.quality])
+	return int(minf(population / PER_CITIZENS, MAX_PEOPLE) * (1.0 - 0.65 * dark) * [0.35, 0.7, 1.0, 1.0][Settings.quality])
 
 
 func update(city: City, dark: float) -> void:

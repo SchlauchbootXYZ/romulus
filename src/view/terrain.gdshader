@@ -3,6 +3,12 @@ shader_type canvas_item;
 #ifndef THRIFT
 #define THRIFT 0
 #endif
+#ifdef RELIT
+render_mode unshaded;
+#include "res://src/view/relight.gdshaderinc"
+uniform sampler2D light_map : filter_linear, repeat_disable;
+varying flat float shape_pass;
+#endif
 // Boden der Stadtkarte: Übergänge zwischen Geländetypen, animiertes Wasser, Straßen, Overlays.
 // map_data: R = Geländetyp + 16 × Pflastermuster (Decor.PAVINGS, 8 = Stützmauer), G = Fruchtbarkeit,
 // B = Belegung (1 Straße, 2 Platz, 3 Feldweg, 4 bebaut, 5 Grünanlage, 6 Wasserbecken, +8 = Kanal unter dem Weg), A = Overlay (0 = keins)
@@ -109,6 +115,9 @@ float height_at(vec2 w) {
 }
 
 void vertex() {
+#ifdef RELIT
+	shape_pass = is_shape_pass(CANVAS_MATRIX) ? 1.0 : 0.0;
+#endif
 	world_pos = VERTEX;
 	// Mittel über zwei Felder, damit Hangkanten weich ausleuchten
 	const vec2 X = vec2(32.0, 16.0);
@@ -555,6 +564,14 @@ void fragment() {
 	float n1 = nz_fine.r - 0.5;
 	float n2 = nz_fine.g - 0.5;
 	float n3 = nz.b - 0.5;
+#ifdef RELIT
+	if (shape_pass > 0.5) {
+		// Nur die Form: Neigung des Hangs, Höhe und ob hier Wasser steht
+		vec2 up = incline / 39.2 * 1.25;
+		vec3 n = normalize(vec3(-(up.x - up.y) * 0.7071, -(up.x + up.y) * 0.7071, 1.0));
+		COLOR = pack_shape(vec2(n.x, n.z * 0.866 - n.y * 0.5), height_at(world_pos), ma.r + (n1 * 0.13 + n2 * 0.07) * smoothstep(0.1, 0.4, ma.r) > 0.52 ? K_WATER : K_GROUND);
+	} else {
+#endif
 
 	float vary = texture(noise_tex, p * 0.031).r;
 
@@ -934,6 +951,10 @@ void fragment() {
 		col *= mix(0.82, 1.0, smoothstep(0.0, 0.025, gl));
 	}
 
+#ifdef RELIT
+	col = lit(light_map, SCREEN_UV, col);
+#endif
+
 	// Overlay
 	if (overlay_mode > 0 && inside) {
 		float ov = here.a;
@@ -964,8 +985,10 @@ void fragment() {
 
 	// Licht von links: Hänge, die nach links abfallen, leuchten, die andere Seite liegt im Schatten
 	// weich begrenzt, damit an steilen Stellen keine Kante entsteht
+#ifndef RELIT
 	float tilt = dot(incline / rise, vec2(0.19, -0.15));
 	col *= 1.0 + (tilt > 0.0 ? 0.24 : 0.40) * tanh(tilt / (tilt > 0.0 ? 0.24 : 0.40));
+#endif
 
 	// Kartenrand
 	float edge_d = min(min(p.x, p.y), min(map_size - p.x, map_size - p.y));
@@ -975,4 +998,7 @@ void fragment() {
 	col = mix(col, border_color.rgb, smoothstep(-1.0, -22.0, edge_d + 3.0 * n3));
 
 	COLOR = vec4(col, 1.0);
+#ifdef RELIT
+	}
+#endif
 }

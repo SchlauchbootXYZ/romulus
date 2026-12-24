@@ -473,7 +473,7 @@ def render_all(out_dir, manifest, only=None):
         lib.render_turned(out_dir, manifest, key, size)
         if key == "circus" and not lib.LIGHTS:
             render_layers(out_dir, manifest)
-    if lib.LIGHTS:
+    if lib.LIGHTS or lib.RELIEF:
         return
     scene = bpy.context.scene
     old = scene.cycles.samples

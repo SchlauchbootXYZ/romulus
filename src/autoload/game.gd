@@ -21,8 +21,8 @@ func _ready() -> void:
 		if a.begins_with("--"):
 			var kv := a.substr(2).split("=", true, 1)
 			args[kv[0]] = kv[1] if kv.size() > 1 else "1"
-	if args.has("quality"):      # nur für diesen Lauf: low, medium oder high
-		Settings.quality = maxi(["low", "medium", "high"].find(arg("quality")), 0) as Settings.Quality
+	if args.has("quality"):      # nur für diesen Lauf: low, medium, high oder ultra
+		Settings.quality = maxi(["low", "medium", "high", "ultra"].find(arg("quality")), 0) as Settings.Quality
 
 
 func arg(key: String, default: String = "") -> String:

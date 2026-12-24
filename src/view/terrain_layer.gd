@@ -528,7 +528,7 @@ static func _tread(out: PackedByteArray, n: int, a: Vector2, b: Vector2, bend: f
 ## Übernimmt die Grafikstufe; alle Werte des Werkstoffs bleiben beim Tausch des Shaders erhalten.
 func apply_quality() -> void:
 	material_ref.shader = Settings.shader("res://src/view/terrain.gdshader")
-	_scale = [0.5, 0.75, 1.0][Settings.quality]
+	_scale = [0.5, 0.75, 1.0, 1.0][Settings.quality]
 	var coarse := _scale < 1.0
 	set_process(coarse)
 	if coarse == (_canvas != null):

@@ -122,7 +122,7 @@ func _draw_hearths() -> void:
 	var seen := get_viewport().get_canvas_transform().affine_inverse() * get_viewport_rect()
 	seen = seen.grow(90.0)
 	for b: Building in city.buildings.values():
-		if b.kind != "house" or b.level < 1 or b.burning > 0 or hash(b.id) % 100 >= [0, 17, 34][Settings.quality]:
+		if b.kind != "house" or b.level < 1 or b.burning > 0 or hash(b.id) % 100 >= [0, 17, 34, 34][Settings.quality]:
 			continue
 		var at := Defs.tile_to_screen(Vector2(b.x, b.y) + Vector2.ONE * b.size * 0.5) - Vector2(0.0, 20.0 * b.size + 4.0 * b.level)
 		if not seen.has_point(at):

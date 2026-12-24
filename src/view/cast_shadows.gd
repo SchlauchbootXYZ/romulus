@@ -66,7 +66,8 @@ static func direction(hour: float) -> Vector2:
 
 
 func apply_quality() -> void:
-	(material as ShaderMaterial).shader = Settings.shader("res://src/view/shadow_soft.gdshader")
+	if Settings.quality != Settings.Quality.ULTRA:
+		(material as ShaderMaterial).shader = Settings.shader("res://src/view/shadow_soft.gdshader")
 
 
 static func visibility(hour: float) -> float:
@@ -76,7 +77,7 @@ static func visibility(hour: float) -> float:
 ## clear: 1 = klarer Himmel, 0 = bedeckt
 func set_sun(hour: float, clear: float) -> void:
 	var a := STRENGTH * visibility(hour) * clear
-	visible = a > 0.01 and Settings.quality > Settings.Quality.LOW
+	visible = a > 0.01 and Settings.quality in [Settings.Quality.MEDIUM, Settings.Quality.HIGH]      # Ultra: relight.gd
 	(material as ShaderMaterial).set_shader_parameter("tone", Color(0.07, 0.09, 0.17, a))
 	_mat.set_shader_parameter("cast", direction(hour))
 
