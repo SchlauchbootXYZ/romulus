@@ -137,10 +137,10 @@ das Mare Nostrum. Isometrische 2D-Ansicht, freies Spiel ohne Kampagne, für Linu
 
 ## Installieren und spielen
 
-**[Aktuellen Build für Linux, Windows oder macOS herunterladen](DOWNLOAD.md)**
+**[Aktuelle Version für Linux, Windows oder macOS herunterladen](DOWNLOAD.md)**
 
-Die CI baut die Pakete bei jedem Push auf `main` neu und tauscht sie dort aus. Für Versionsmarken `v*`
-legt sie außerdem ein eigenes Release an.
+Die CI baut die Pakete einmalig bei jedem neuen Release, also für jede Versionsmarke `v*`, und tauscht sie
+dann auf der Download-Seite aus. Pull Requests und `main` werden nur getestet.
 
 **Linux** (x86_64):
 

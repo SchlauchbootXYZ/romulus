@@ -1,5 +1,7 @@
 name: Build
 
+# Pull Requests und main werden nur getestet. Pakete entstehen einmalig je Versionsmarke v*
+# oder wenn jemand den Ablauf von Hand startet.
 on:
   push:
     branches: [main]
@@ -15,8 +17,8 @@ env:
 
 concurrency:
   group: build-${{ github.ref }}
-  # Läufe auf main nicht abbrechen, sonst könnte der Austausch des aktuellen Builds halb fertig bleiben.
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  # Läufe für Versionen nicht abbrechen, sonst könnte ein Release halb fertig bleiben.
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
 
 jobs:
   test:
@@ -37,6 +39,7 @@ jobs:
 
   export:
     name: Export ${{ matrix.preset }}
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     needs: test
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -93,12 +96,12 @@ jobs:
         with:
           name: ${{ matrix.package }}
           path: dist/${{ matrix.package }}
-          # Die Pakete von main liegen dauerhaft im Release; drei Plattformen füllen sonst schnell den Speicher.
+          # Die Pakete einer Version liegen dauerhaft im Release; drei Plattformen füllen sonst schnell den Speicher.
           retention-days: 3
 
-  current:
-    name: Aktuellen Build bereitstellen
-    if: github.ref == 'refs/heads/main'
+  release:
+    name: Veröffentlichen
+    if: startsWith(github.ref, 'refs/tags/v')
     needs: export
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -114,29 +117,21 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Pakete für die Download-Seite austauschen
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: tools/ci/publish_current.sh dist/*
-
-  release:
-    name: Veröffentlichen
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: export
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: dist
-          merge-multiple: true
-
       - name: Release anlegen
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "Romulus $GITHUB_REF_NAME" \
-            --generate-notes
+          # Wer das Release auf GitHub anlegt, erzeugt damit auch die Marke. Dann fehlen nur noch die Pakete.
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Romulus $GITHUB_REF_NAME" \
+              --generate-notes
+          fi
+
+      - name: Pakete für die Download-Seite austauschen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/ci/publish_current.sh dist/*

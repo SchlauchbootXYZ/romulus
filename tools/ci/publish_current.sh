@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
-# Legt die fertigen Pakete als fortlaufendes Release ab, auf das DOWNLOAD.md verlinkt.
-# Es gibt davon immer genau eins: Marke, Pakete und Beschreibung werden bei jedem Lauf ersetzt.
+# Legt die Pakete der neuesten Version als fortlaufendes Release ab, auf das DOWNLOAD.md verlinkt.
+# Es gibt davon immer genau eins: Marke, Pakete und Beschreibung werden bei jeder neuen Version ersetzt.
 #
 # Aufruf: [TAG=Marke] publish_current.sh <Paket> …
-# Erwartet GH_TOKEN, GITHUB_REPOSITORY, GITHUB_SHA und die Historie im Arbeitsverzeichnis.
+# Erwartet GH_TOKEN, GITHUB_REPOSITORY, GITHUB_SHA, GITHUB_REF_NAME und die Historie im Arbeitsverzeichnis.
 set -euo pipefail
 tag="${TAG:-aktuell}"
-short="${GITHUB_SHA:0:7}"
 version="$(sed -n 's|^config/version="\(.*\)"$|\1|p' project.godot)"
 built="$(TZ=Europe/Berlin date '+%d.%m.%Y, %H:%M Uhr')"
 notes="$(mktemp)"
@@ -58,7 +57,7 @@ $(cd "$(dirname "$1")" && sha256sum "${@##*/}")
 \`\`\`
 NOTES
 
-title="Romulus – aktueller Build ($short)"
+title="Romulus – aktuelle Version ($GITHUB_REF_NAME)"
 if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
   gh api --silent -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag" -f sha="$GITHUB_SHA" -F force=true
   gh release upload "$tag" "$@" --repo "$GITHUB_REPOSITORY" --clobber
