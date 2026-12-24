@@ -90,6 +90,12 @@ das Mare Nostrum. Isometrische 2D-Ansicht, freies Spiel ohne Kampagne, für Linu
 
 ![Regierungsviertel mit allen Prachtbauten](docs/screenshots/prachtbauten.jpg)
 
+![Gewachsene Altstadt mit rundem Platz, Kapitol und Gärten](docs/screenshots/altstadt.jpg)
+
+| | |
+|---|---|
+| ![Heilige Straße mit den neuen Tempeln](docs/screenshots/heilige_strasse.jpg) | ![Heilige Straße bei Nacht](docs/screenshots/heilige_strasse_nacht.jpg) |
+
 ![Hafenviertel mit Leuchtturm, Werft und Kriegshafen](docs/screenshots/hafen.jpg)
 
 | | |
