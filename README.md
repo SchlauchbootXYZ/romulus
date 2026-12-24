@@ -37,8 +37,8 @@ das Mare Nostrum. Isometrische 2D-Ansicht, freies Spiel ohne Kampagne, für Linu
 - **Werkzeuge**: Rückgängig und Wiederholen, ganze Viertel kopieren, Fotomodus mit freier Tageszeit und Wetter,
   Kreativmodus ohne Kosten und Rangsperren.
 - **Wer ist das?** Ein Klick auf eine Figur zeigt Rolle, Namen und womit sie gerade beschäftigt ist.
-- **Aquädukte**: Ein Schöpfwerk am Ufer hebt Wasser in die Bogenleitung. Wasser fließt darin
-  nur eben oder bergab. Sie überquert Straßen und speist Nymphäen,
+- **Aquädukte**: Ein Schöpfwerk am Ufer oder eine gefasste Bergquelle speist die Bogenleitung. Wasser fließt darin
+  sichtbar, aber nur eben oder bergab. Sie überquert Straßen und speist Nymphäen,
   die ganze Viertel versorgen und Brände seltener machen.
 - **Ziele** führen auf Wunsch durch den Aufbau, von den ersten Häusern bis zum Triumphbogen. Rom belohnt jedes mit Geld.
 - **Häuser wachsen sichtbar** vom Zelt bis zur großen Insula. Für Patrizier gibt es eigene Villen.
@@ -51,7 +51,7 @@ das Mare Nostrum. Isometrische 2D-Ansicht, freies Spiel ohne Kampagne, für Linu
   „Produktion“ zeigt jede Kette mit Mengen und Engpässen.
 - **Wirtschaftskreisläufe**: Farmen, Fischer, Holzfäller, Tongruben, Steinbrüche, Marmorbrüche und Eisenminen,
   Werkstätten für Keramik, Olivenöl, Wein, Möbel und Waffen. Lager und Kornspeicher, Märkte mit Einkäufern.
-  118 Gebäude und Anlagen, 23 Waren.
+  119 Gebäude und Anlagen, 23 Waren.
 - **Baustoffe**: Gebaut wird mit Holz, Stein, Ton und Marmor. Ein Vorrat reicht für den Anfang, danach liefern eigene
   Betriebe oder der Handel. Ein Abriss bringt die Hälfte zurück.
 - **Knappe Kasse**: Löhne und Instandhaltung wachsen mit der Stadt, und ab dem Municipium verlangt Rom einen Teil der Steuern.
@@ -192,7 +192,7 @@ wo die Spielstände liegen, steht auf der [Download-Seite](DOWNLOAD.md#starten).
 2. **Wohnhäuser** als Bauplätze ziehen. Einwanderer kommen, solange die Stimmung stimmt.
 3. **Brunnen** in die Nähe stellen, dann **Farmen**, einen **Kornspeicher** und einen **Markt**.
 4. **Präfektur** gegen Feuer, **Ingenieur** gegen Verfall, **Forum** für Steuern.
-5. **Schöpfwerk**, **Aquädukt** und **Nymphäum** ab dem Rang Vicus versorgen ein ganzes Viertel ohne Wasserträgerinnen.
+5. **Schöpfwerk** oder **Quellfassung**, **Aquädukt** und **Nymphäum** ab dem Rang Vicus versorgen ein ganzes Viertel ohne Wasserträgerinnen.
 6. **Holzfäller**, **Steinbruch** und **Lagerhaus** bauen, bevor der Vorrat an Baustoffen zur Neige geht.
 7. **Tempel** für die Götter, später Werkstätten, Medicus, Schule, Theater und Thermen.
 8. Überschüsse über die **Weltkarte** verkaufen und fehlende Waren einführen.

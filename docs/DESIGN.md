@@ -178,14 +178,21 @@ wartet, zählt immer mehr, auch wenn er abseits wohnt. Häuser, zu denen schon j
 
 ## Aquädukt
 
-- Ein **Schöpfwerk** (2×2, am Wasser) speist die Bogenleitung, ein **Nymphäum** (2×2) am anderen Ende verteilt das Wasser.
+- Ein **Schöpfwerk** (2×2, am Wasser) oder eine **Quellfassung** (2×2, am Berg) speist die Bogenleitung, ein **Nymphäum** (2×2) am anderen Ende verteilt das Wasser.
 - Die Leitung verbindet sich mit benachbarten Bögen und Bauwerken. Eine Straße darf sie nur gerade überqueren,
   Fels und Gebäude nicht. Fehlt ein Bogen, fällt alles dahinter trocken; die Karte zeigt trockene Rinnen ohne Wasser.
 - Wasser läuft von Feld zu Feld nur eben oder bergab (`Aqueducts.runs_down`, Höhe = Summe der vier Feldecken). Hinter einer
   Steigung bleibt die Leitung trocken, auch wenn sie danach wieder fällt. Bauen lässt sie sich dort trotzdem: Ob sie bergauf
-  führt, hängt davon ab, wo das Schöpfwerk steht. Die Bauvorschau zeigt, wie weit das Wasser kommt, und warnt an der Steigung.
-- Ein Schöpfwerk versorgt bis zu 3 Nymphäen, die sein Wasser erreicht.
+  führt, hängt davon ab, wo die Quelle steht. Die Bauvorschau zeigt, wie weit das Wasser kommt, und warnt an der Steigung.
+- Ufer liegen immer ganz unten, ein Schöpfwerk versorgt deshalb nur das Tal. Quellfassungen brauchen ebenen Grund über dem
+  Talboden mit Fels oder höherem Gelände im Umkreis von 3 Feldern. Ihr Wasser versorgt Terrassen und fällt bis ins Tal.
+- Eine Quelle versorgt bis zu 3 Nymphäen, die ihr Wasser erreicht.
 - Ein Nymphäum versorgt alle Häuser im Umkreis von 10 Feldern ohne Walker und halbiert dort die Brandgefahr.
+- Die Bögen gehen ohne Naht ineinander über: Jedes Bild ragt um 0,1 Feld nach hinten über sein Feld und blendet dort ein
+  (`SEAM` in `tools/art/waterworks.py`). Am Hang neigt `ObjectLayer.aqueduct_slopes` die Bilder, bis beide Enden auf Höhe der
+  Feldkante liegen. Schöpfwerk und Nymphäum wenden ihr Hochbecken der Leitung zu, solange der Spieler sie nicht selbst dreht.
+- Das Wasser in der Rinne fließt sichtbar (`stream` in `solid.gdshader`), immer von der Quelle weg: `Aqueducts.steps` misst den Weg
+  des Wassers, damit das Muster über Feldgrenzen hinweg weiterläuft.
 - Abriss nimmt über einer Straße zuerst den Bogen, die Straße bleibt.
 
 ## Ziele
@@ -310,7 +317,7 @@ Mercur: bessere Preise), niedrige Gunst Zorn (z. B. Vulcanus: Brände, Neptun: v
 | Rang | Bevölkerung | Neu verfügbar |
 |---|---|---|
 | Castrum | 0 | Grundversorgung, Weizen/Gemüse, Holz, Ton, Töpferei, Tempel des Ceres und Jupiter |
-| Vicus | 150 | Mühle, Bäckerei, Aquädukt, Schöpfwerk, Nymphäum, Oliven, Ölpresse, Schule, Statue, weitere Tempel |
+| Vicus | 150 | Mühle, Bäckerei, Aquädukt, Schöpfwerk, Quellfassung, Nymphäum, Oliven, Ölpresse, Schule, Statue, weitere Tempel |
 | Oppidum | 500 | Schafweide, Weberei, Walkerei, Wein, Kelterei, Schreinerei, Theater, Thermen, Schweinezucht, Hafen, Villa |
 | Municipium | 1200 | Bibliothek, Erz, Köhlerei, Schmelzhütte, Schmiede, Marmor, große Statue |
 | Colonia | 2500 | Amphitheater, Senat |

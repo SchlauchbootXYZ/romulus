@@ -18,12 +18,17 @@
 	},
 	"aqueduct": {
 		"name": "Aquädukt", "category": "water_health", "kind": "aqueduct", "size": 1, "cost": 8, "materials": { "stone": 2 }, "rank": 1,
-		"desc": "Leitet Wasser vom Schöpfwerk zum Nymphäum. Lässt sich als Strecke ziehen und führt auf Bögen quer über Straßen und Flüsse. Wasser fließt eben oder bergab, nie bergauf."
+		"desc": "Leitet Wasser vom Schöpfwerk oder von der Quellfassung zum Nymphäum. Lässt sich als Strecke ziehen und führt auf Bögen quer über Straßen und Flüsse. Wasser fließt eben oder bergab, nie bergauf."
 	},
 	"waterwheel": {
 		"name": "Schöpfwerk", "category": "water_health", "kind": "waterworks", "size": 2, "cost": 120, "materials": { "timber": 20, "stone": 10 }, "rank": 1,
-		"requires": "water_near", "desirability": [-1, 2], "fire": 0, "damage": 3,
+		"requires": "water_near", "source": true, "desirability": [-1, 2], "fire": 0, "damage": 3,
 		"desc": "Ein Schöpfrad hebt Wasser aus Fluss, See oder Meer in den Aquädukt. Muss nahe am Wasser stehen und speist bis zu drei Nymphäen."
+	},
+	"spring_house": {
+		"name": "Quellfassung", "category": "water_health", "kind": "waterworks", "size": 2, "cost": 180, "materials": { "stone": 40 }, "rank": 1,
+		"requires": "spring", "source": true, "desirability": [3, 2], "fire": 0, "damage": 1,
+		"desc": "Fasst eine Bergquelle und leitet ihr Wasser in den Aquädukt. Steht über dem Talboden an Fels oder am Fuß eines Hangs. Von hier fließt es bergab in die Stadt und speist bis zu drei Nymphäen."
 	},
 	"nymphaeum": {
 		"name": "Nymphäum", "category": "water_health", "kind": "waterworks", "size": 2, "cost": 160, "materials": { "stone": 30, "clay": 10 }, "rank": 1,
