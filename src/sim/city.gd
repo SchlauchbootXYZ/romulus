@@ -1706,6 +1706,9 @@ static func from_dict(d: Dictionary) -> City:
 		for ty in range(b.y, b.y + b.size):
 			for tx in range(b.x, b.x + b.size):
 				c.map.occupant[c.map.idx(tx, ty)] = b.id
+	if c.map.angular:
+		Relief.refine(c.map)
+		c.map.angular = false
 	for wd in d.walkers:
 		var w := Walker.from_dict(wd)
 		c.walkers[w.id] = w

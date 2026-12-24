@@ -227,7 +227,7 @@ static func iso(v: Vector2) -> Vector2:
 	return flat_iso(v) - Vector2(0.0, lift(from_view(v)))
 
 
-const RISE := 11.0                   ## Pixel je Höhenschritt; unter HALF_H, damit Hänge nichts verdecken
+const RISE := 2.75                   ## Pixel je Höheneinheit; Relief.UNIT davon bleiben unter HALF_H, damit Hänge nichts verdecken
 static var relief := PackedByteArray()   ## CityMap.heights der angezeigten Karte
 
 

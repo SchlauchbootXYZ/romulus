@@ -373,11 +373,15 @@ kein Handel, Import oder Export (mit Mindestvorrat).
 * Wer ein Gebäudebild neu rendert, rendert mit `relief.py` auch sein Formbild; `test_relight_images` prüft, ob alle da sind.
 * Spiegelungen: In Ultra verfolgt `grade.gdshader` für jeden Wasserpunkt den gespiegelten Blick über die Formleinwand.
 * Brände zeichnet `flame.gdshader` in allen Stufen als züngelnde Flammen, dazu kommen Funken und Rauch als Teilchen.
-* Höhenstufen (`src/sim/relief.gd`): je Feldecke eine Höhe in `CityMap.heights`. Ebene Terrassen liegen drei Schritte
-  übereinander, dazwischen zieht sich ein drei Felder breiter Hang. Gebäude brauchen vier gleich hohe Ecken; Straßen,
-  Aquädukte und einzelne Bäume gehen auch am Hang. Ufer liegen unten, in der Kartenmitte bleibt ein ebener Talboden.
-  Ein Schritt sind `Defs.RISE` = 11 Pixel und damit weniger als eine halbe Feldhöhe: So verdeckt kein Hang etwas und die
+* Höhen (`src/sim/relief.gd`): je Feldecke eine Höhe in `CityMap.heights`, gezählt in Einheiten; `Relief.UNIT` = 4 Einheiten
+  sind ein Schritt. Ebene Terrassen liegen drei Schritte übereinander. Dazwischen liegen geschwungene Hänge, die unten und
+  oben weich auslaufen; ihre Breite folgt dem Rauschen des Geländes. Kein Hang steigt mehr als einen Schritt je Feld.
+  Gebäude brauchen vier gleich hohe Ecken; Straßen, Aquädukte und einzelne Bäume gehen auch am Hang. Ufer liegen unten, in
+  der Kartenmitte bleibt ein ebener Talboden.
+  Ein Schritt sind 4 × `Defs.RISE` = 11 Pixel und damit weniger als eine halbe Feldhöhe: So verdeckt kein Hang etwas und die
   Sortierung nach Bildhöhe stimmt weiter. `Defs.iso` hebt jeden Punkt an, `Defs.screen_to_tile` rechnet zurück.
+  Das Licht rechnet mit einer geglätteten Fassung der Höhen (`soft_map` im Boden-Shader): Sonnenhänge hell, Rückseiten und
+  Hangfüße dunkler. Spielstände mit den früheren geraden Rampen rundet `Relief.refine` beim Laden ab; Bebautes bleibt liegen.
   Ältere Spielstände ohne Höhen bleiben flach.
 * Wasser: Tiefe folgt dem Abstand zum Ufer (`TerrainLayer._water_depth`). Flaches Wasser zeigt den Grund mit Lichtnetzen, Rot
   verschwindet mit der Tiefe. An Meer und Seen läuft Brandung auf, Bäche haben Kiesufer, Schilf und Steine.

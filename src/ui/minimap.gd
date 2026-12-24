@@ -42,7 +42,7 @@ func _scan(rows: int) -> void:
 			c = Color(0.2, 0.33, 0.16)
 		# Höhen heller, von der Sonne abgewandte Hänge dunkler
 		var h := i + i / n
-		c = c.lightened(m.heights[h] * 0.022) * (1.0 + 0.16 * (int(m.heights[h + 1]) - int(m.heights[h])))
+		c = c.lightened(m.heights[h] * 0.022 / Relief.UNIT) * (1.0 + 0.16 * (int(m.heights[h + 1]) - int(m.heights[h])) / Relief.UNIT)
 		if m.roads[i] != 0:
 			c = Color(0.68, 0.53, 0.36) if m.roads[i] == CityMap.PATH else Color(0.86, 0.72, 0.53)
 		elif m.pools[i] != 0:
