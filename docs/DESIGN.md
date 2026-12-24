@@ -193,6 +193,8 @@ wartet, zählt immer mehr, auch wenn er abseits wohnt. Häuser, zu denen schon j
   Feldkante liegen. Schöpfwerk und Nymphäum wenden ihr Hochbecken der Leitung zu, solange der Spieler sie nicht selbst dreht.
 - Das Wasser in der Rinne fließt sichtbar (`stream` in `solid.gdshader`), immer von der Quelle weg: `Aqueducts.steps` misst den Weg
   des Wassers, damit das Muster über Feldgrenzen hinweg weiterläuft.
+- Das Schöpfrad dreht sich in 8 Bildern je Schöpfkasten (`waterwheel_f1` bis `_f7`). Becken kräuseln sich und Wasserstrahlen fallen
+  (`basin` in `solid.gdshader`), solange das Bauwerk Wasser führt; ein trockenes Nymphäum steht still.
 - Abriss nimmt über einer Straße zuerst den Bogen, die Straße bleibt.
 
 ## Ziele

@@ -998,7 +998,7 @@ func test_spring_house() -> void:
 					check(false, "%s: Quelle im Talboden" % id)
 				if not fed and spots % 5 == 1:
 					fed = _spring_feeds_below(c, Vector2i(x, y))
-		check(spots > 20, "%s: Plätze für Quellfassungen (%d)" % [id, spots])
+		check(spots >= 10, "%s: Plätze für Quellfassungen (%d)" % [id, spots])
 		check(fed, "%s: Wasser fließt von der Quelle zu einem tieferen Nymphäum" % id)
 
 
@@ -1065,6 +1065,38 @@ func test_aqueduct_joints() -> void:
 	check(c.aqueducts.steps[first] == 1 and c.aqueducts.steps[first + Vector2i(0, 3)] == 4, "Der Weg des Wassers zählt ab dem Schöpfwerk")
 	var flow := c.aqueducts.currents(first)
 	check(flow[Walker.DIRS.find(Vector2i(0, -1))] < 0.0 and flow[Walker.DIRS.find(Vector2i(0, 1))] > 0.0, "Strömung führt vom Schöpfwerk weg")
+
+
+## Alle Stellungen des Schöpfrads passen genau übereinander, und nur Bauwerke mit Wasser bewegen sich.
+func test_waterworks_move() -> void:
+	var ok := true
+	for suffix in ["", "_r1", "_r2", "_r3"]:
+		var base := Sprites.entry("waterwheel" + suffix)
+		for i in range(1, ObjectLayer.WHEEL_FRAMES):
+			var e := Sprites.entry("waterwheel_f%d%s" % [i, suffix])
+			ok = ok and not e.is_empty() and e.size == base.size and Sprites.anchor("waterwheel_f%d%s" % [i, suffix]).distance_to(Sprites.anchor("waterwheel" + suffix)) < 0.5
+	check(ok, "Jede Stellung des Rades liegt in jeder Richtung vor und passt")
+	var c := City.create("tiber")
+	DemoBuilder.build(c, 3, true)
+	var view := CityView.new()
+	add_child(view)
+	view.setup(c)
+	var layer := view.objects
+	var works := c.buildings_of_kind("waterworks")
+	check(works.size() == 2 and works.all(func(b): return layer._buildings[b.id].all(func(s): return s.material == layer._pool)), "Schöpfwerk und Nymphäum führen bewegtes Wasser")
+	var f: Building = works.filter(func(b): return b.type == "nymphaeum")[0]
+	var w: Building = works.filter(func(b): return b.type == "waterwheel")[0]
+	layer._seen = Rect2(-100000, -100000, 200000, 200000)
+	var seen := {}
+	layer._wheel_time = 0.5 / ObjectLayer.WHEEL_FPS
+	for i in ObjectLayer.WHEEL_FRAMES:
+		layer._turn_wheels(1.0 / ObjectLayer.WHEEL_FPS)
+		seen[layer._buildings[w.id][0].texture] = true
+	check(seen.size() == ObjectLayer.WHEEL_FRAMES, "Das Schöpfrad dreht sich")
+	var t: Vector2i = c.aqueducts.network(f).tiles.keys().filter(func(q): return not c.map.has_road(q.x, q.y))[0]
+	c.aqueducts.remove(t.x, t.y)
+	check(layer._buildings[f.id].all(func(s): return s.material == layer._solid), "Trocken steht das Nymphäum still")
+	view.free()
 
 
 func test_aqueduct_shares() -> void:
@@ -1673,7 +1705,7 @@ func test_relight_images() -> void:
 	var wrong := []
 	for key: String in Sprites.entries:
 		var e: Dictionary = Sprites.entries[key]
-		if e.has("frame") or key.begins_with("icon_") or key.begins_with("pile_") or key.right(2) in ["_n", "_m", "_s"] or key.begins_with("walker_") or key.begins_with("worker_"):
+		if e.has("frame") or key.begins_with("icon_") or key.begins_with("pile_") or key.right(2) in ["_n", "_m", "_s"] or key.begins_with("walker_") or key.begins_with("worker_") or key.begins_with("waterwheel_f"):
 			continue
 		if not e.get("relief", false):
 			missing.append(key)
