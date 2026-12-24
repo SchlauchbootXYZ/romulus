@@ -5,6 +5,7 @@ extends Node2D
 signal view_turned
 signal overlay_changed(kind: String)
 signal building_clicked(b: Building)
+signal gate_clicked(tile: Vector2i)         ## Torbogen angeklickt
 signal person_clicked(who: Dictionary)     ## {} = Klick ins Leere, Hinweis schließen
 signal menu_requested              ## Rechtsklick auf freies Gelände
 signal hover_changed(tile: Vector2i)
@@ -32,6 +33,7 @@ var hover := Vector2i(-1, -1)
 var drag_start := Vector2i(-1, -1)
 var dragging := false
 var selected: Building = null
+var selected_gate := Vector2i(-1, -1)      ## ausgewählter Torbogen
 var overlay := ""
 var sky: SkyLayer
 var rain: ColorRect
@@ -341,6 +343,7 @@ func start_move(b: Building) -> bool:
 
 func select(b: Building) -> void:
 	selected = b
+	selected_gate = Vector2i(-1, -1)
 	refresh_reach()
 	objects.set_highlight(b.id if b else 0)
 	marker.queue_redraw()
@@ -402,7 +405,7 @@ func cancel() -> bool:
 		_update_preview()
 	elif tool != "":
 		set_tool("")
-	elif selected:
+	elif selected or selected_gate.x >= 0:
 		select(null)
 	else:
 		return false
@@ -455,6 +458,8 @@ func _update_preview() -> void:
 			hint_ok = _planned_count() > 0
 			if _plan_tiles.any(func(e): return not e[1] and city.map.has_road(e[0].x, e[0].y)):
 				hint += " · nur quer über gerade Straßen"
+			elif tool == Decor.ARCH:
+				hint += " · Klick auf den fertigen Bogen legt fest, wer durch darf" if hint_ok else " · muss auf einer geraden Straße stehen"
 		"paving":
 			var cost := 0
 			for t: Vector2i in _rect_tiles(drag_start if dragging else hover, hover):
@@ -644,7 +649,17 @@ func _plan_line() -> void:
 		if tool != Decor.BASIN:
 			var gated := ok and city.map.has_road(t.x, t.y) and not (tool == "colonnade" and city.map.roads[city.map.idx(t.x, t.y)] == CityMap.PLAZA)
 			var m := city.decor.mask(tool, t.x, t.y, planned)
-			_plan.append({"type": tool, "x": t.x, "y": t.y, "ok": ok, "key": DecorView.barrier_key(tool, m, (10 if m & 10 else 5) if gated else 0)})
+			var gate := city.decor.across_road(t.x, t.y) if tool == Decor.ARCH else (10 if m & 10 else 5) if gated else 0
+			_plan.append({"type": tool, "x": t.x, "y": t.y, "ok": ok, "key": DecorView.barrier_key(tool, m, gate)})
+
+
+## Torbogen auf dem Feld oder auf dem davor, dessen Bogen dieses Feld verdeckt; sonst (-1, -1)
+func gate_at(t: Vector2i) -> Vector2i:
+	var front := Vector2i(Defs.from_view(Defs.to_view(Vector2(t) + Vector2(0.5, 0.5)) + Vector2.ONE).floor())
+	for q: Vector2i in [t, front]:
+		if city.decor.is_arch(q.x, q.y):
+			return q
+	return Vector2i(-1, -1)
 
 
 ## Standort in Feldkoordinaten: genau unter dem Mauszeiger, mit Umschalt auf halbe Felder gerundet
@@ -719,7 +734,8 @@ func _road_path(a: Vector2i, b: Vector2i) -> Array:
 
 func _apply() -> void:
 	if tool == "":
-		var who := objects.person_at(get_global_mouse_position())
+		# Durch Torbögen geht ständig jemand; dort zählt der Klick dem Bogen
+		var who := {} if city.decor.is_arch(hover.x, hover.y) else objects.person_at(get_global_mouse_position())
 		person_clicked.emit(who)
 		if not who.is_empty():
 			Audio.play("click", -8.0)
@@ -728,6 +744,13 @@ func _apply() -> void:
 		select(b)
 		if b:
 			building_clicked.emit(b)
+			Audio.play("click")
+			return
+		var gate := gate_at(hover)
+		if gate.x >= 0:
+			selected_gate = gate
+			marker.queue_redraw()
+			gate_clicked.emit(gate)
 			Audio.play("click")
 		return
 	if tool == "move":
@@ -944,6 +967,8 @@ func _draw_marker() -> void:
 			_outline(Vector2(b.x, b.y), b.size, Color(1, 1, 1, 0.55), 1.5)
 		else:
 			_outline(Vector2(hover), 1, Color(1, 1, 1, 0.3), 1.0)
+	if selected_gate.x >= 0:
+		_outline(Vector2(selected_gate), 1, SEL_COLOR, 2.5)
 	if selected and city.buildings.has(selected.id):
 		var site := city.ruin_site(selected)
 		if site.is_empty():

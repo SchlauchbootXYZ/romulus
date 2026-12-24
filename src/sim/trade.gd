@@ -168,7 +168,7 @@ func _find_land_storage() -> Building:
 	for b: Building in city.buildings.values():
 		if b.kind != "storage" or not b.is_active() or not city.has_access(b):
 			continue
-		if not city.entry_connected(b.access):
+		if not city.connected(city.map.entry, b.access, "caravan"):
 			continue
 		if best == null or (b.def.get("storage") == "goods" and best.def.get("storage") != "goods"):
 			best = b

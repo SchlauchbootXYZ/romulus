@@ -12,6 +12,10 @@
 		"desirability": [4, 2],
 		"desc": "Mit Travertin gepflasterter Platz. Lässt sich als Fläche aufziehen, auch über Straßen und Wege, ist begehbar und macht die Umgebung schöner."
 	},
+	"archway": {
+		"name": "Torbogen", "category": "roads", "kind": "barrier", "size": 1, "cost": 40, "materials": {"stone": 4}, "desirability": [2, 2],
+		"desc": "Straßensperre mit Fallgitter. Hält zunächst alle Dienstleister auf Rundgang auf, damit sie in ihrem Viertel bleiben. Ein Klick auf den Bogen legt fest, wer durch darf."
+	},
 	"aqueduct": {
 		"name": "Aquädukt", "category": "water_health", "kind": "aqueduct", "size": 1, "cost": 8, "materials": { "stone": 2 }, "rank": 1,
 		"desc": "Leitet Wasser vom Schöpfwerk zum Nymphäum. Lässt sich als Strecke ziehen und führt auf Bögen quer über Straßen und Flüsse."

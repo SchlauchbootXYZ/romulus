@@ -11,7 +11,7 @@ das Mare Nostrum. Isometrische 2D-Ansicht, freies Spiel ohne Kampagne, für Linu
 
 - **Lebendige Stadt**: Jede Versorgung ist sichtbar. Wasserträger, Priester, Marktfrauen,
   Vigiles, Steuereintreiber und Lastkarren laufen durch die Straßen. Ein Haus bekommt nur, was
-  tatsächlich an seiner Tür vorbeikommt. Dazwischen sind Bürger, Kinder, Soldaten und Hunde unterwegs.
+  tatsächlich an seiner Tür vorbeikommt. Die Rundgänge führen dorthin, wo es am dringendsten fehlt. Dazwischen sind Bürger, Kinder, Soldaten und Hunde unterwegs.
 - **Menschen in den Gebäuden**: Das Publikum jubelt im Theater, in den Thermen wird gebadet, Schüler sitzen vor
   der Schule, Gläubige bringen Opfer, und in den Betrieben wird gearbeitet.
 - **Spiele und Sport**: Ballspielplatz, Palaestra, Stadion mit Läufern und der Circus mit Wagenrennen.
@@ -20,6 +20,7 @@ das Mare Nostrum. Isometrische 2D-Ansicht, freies Spiel ohne Kampagne, für Linu
 - **Natürliche Landschaft**: Wälder mit Unterholz, Felsklippen, Bäche mit Kiesufer, Brandung und Meerestiefe,
   steinerne Bogenbrücken, Bergmassive, Blumenstreifen und Trampelpfade. Bäume wiegen sich im Wind.
 - **Hügel und Täler**: Das Land hat echte Höhenstufen. Gebäude brauchen ebenen Grund, Straßen ziehen sich die Hänge hinauf.
+- **Torbögen als Straßensperren**: Lege für jeden Bogen fest, wer hindurch darf, von der Wasserträgerin bis zur Karawane.
 - **Licht und Wetter**: Schatten wandern mit der Sonne, Regenschauer machen die Straßen nass, morgens steht Nebel über den Wiesen.
 - **Tag und Nacht, vier Jahreszeiten**: Abends leuchten Fenster und Straßenlaternen, im Herbst färbt sich das Laub.
 - **Klang zum Bildausschnitt**: Am Hafen knarren die Schiffe, am Markt rufen die Händler, nachts zirpen Grillen. Aus der Höhe
@@ -46,7 +47,7 @@ das Mare Nostrum. Isometrische 2D-Ansicht, freies Spiel ohne Kampagne, für Linu
   Waren stapeln sich und fahren auf Karren durch die Stadt.
 - **Wirtschaftskreisläufe**: Farmen, Fischer, Holzfäller, Tongruben, Steinbrüche, Marmorbrüche und Eisenminen,
   Werkstätten für Keramik, Olivenöl, Wein, Möbel und Waffen. Lager und Kornspeicher, Märkte mit Einkäufern.
-  110 Gebäude und Anlagen, 16 Waren.
+  111 Gebäude und Anlagen, 16 Waren.
 - **Baustoffe**: Gebaut wird mit Holz, Stein, Ton und Marmor. Ein Vorrat reicht für den Anfang, danach liefern eigene
   Betriebe oder der Handel. Ein Abriss bringt die Hälfte zurück.
 - **Knappe Kasse**: Löhne und Instandhaltung wachsen mit der Stadt, und ab dem Municipium verlangt Rom einen Teil der Steuern.
@@ -190,7 +191,7 @@ wo die Spielstände liegen, steht auf der [Download-Seite](DOWNLOAD.md#starten).
 
 Die Berater (Schaltfläche rechts unten oder die Werte in der oberen Leiste) zeigen jederzeit, woran es fehlt. Ein Klick auf
 ein Haus verrät, was es für die nächste Stufe braucht. Ein Klick auf einen Brunnen, Tempel oder Markt zeigt in Blau,
-welche Straßen und Häuser er versorgt.
+welche Straßen und Häuser er versorgt. Mit **Torbögen** hältst du Dienstleister in ihrem Viertel.
 
 ## Entwicklung
 

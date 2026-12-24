@@ -55,6 +55,16 @@ Alle drei sind von Beginn an verfügbar. Plätze entstehen auf freiem Land oder 
 Feldwege. Brücken kosten immer 40 Dn. Die Wegsuche rechnet mit dem langsameren Tempo der Feldwege;
 Walker auf Rundgang bleiben am Rand großer Plätze.
 
+### Torbogen als Straßensperre
+
+Der Torbogen (40 Dn, 4 Stein) steht quer auf einer geraden Straße und legt für 16 Gruppen einzeln fest, wer durch darf
+(`Defs.PASS_GROUPS`, gespeichert als Bits in `CityMap.gates`). Neu gebaut sperrt er alle Dienstleister auf Rundgang, lässt aber
+Karren, Einkäuferinnen, Karawanen und Einwanderer passieren. Ein Klick auf den Bogen öffnet die Einstellung (`src/ui/gate_panel.gd`).
+
+* Wegsuche (`City.road_path`) und Erreichbarkeit (`City.connected`) rechnen je Walker-Art; auch die blaue Reichweite endet am Bogen.
+* Niemand strandet: Nach Hause, aus der Stadt hinaus und zum Feuer geht es notfalls durch gesperrte Bögen.
+* Bürger, die nur zur Belebung unterwegs sind, beachten Torbögen nicht.
+
 ## Gärten und Parks
 
 Bäume (Eiche, Pinie, Zypresse, Olive, Mandel, Palme), Hecke, Blumenbeet und Garten (1×1) sind von Beginn an
@@ -146,6 +156,10 @@ Bewohner ziehen aus.
 
 Dienstgebäude schicken Walker auf Rundgänge (max. 32 Felder, dann Rückkehr). Jedes Haus im Umkreis
 von 2 Feldern um den Walker erhält Zugang zum Dienst für 1,5 Monate.
+
+Der Rundgang wird beim Aufbruch geplant (`WalkerAI._plan_tour`): Strecke für Strecke geht es dorthin, wo der Dienst je Feld
+Weg am dringendsten fehlt. Dringend sind ablaufende oder fehlende Dienste, hohe Brandgefahr, Baufälligkeit und leere Vorräte. Wer lange
+wartet, zählt immer mehr, auch wenn er abseits wohnt. Häuser, zu denen schon jemand unterwegs ist, zählen kaum.
 
 | Dienst | Gebäude | Walker |
 |---|---|---|

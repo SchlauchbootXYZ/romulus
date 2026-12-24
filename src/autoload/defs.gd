@@ -21,6 +21,16 @@ const SERVICE_RADIUS := 2
 const SERVICE_DURATION := 900         # Ticks, die ein Walker-Besuch wirkt
 const WORKER_RATIO := 0.4
 
+## Wen ein Torbogen aussperren kann: [Name, Walker-Arten]. Reihenfolge = Bit in CityMap.gates; nie umsortieren.
+const PASS_GROUPS := [
+	["Wasserträgerinnen", ["water_carrier"]], ["Ärzte", ["doctor"]], ["Bademeister", ["bath_attendant"]], ["Priester", ["priest"]],
+	["Lehrer", ["teacher"]], ["Bibliothekare", ["librarian"]], ["Schauspieler und Gladiatoren", ["actor", "gladiator"]], ["Athleten und Wagenlenker", ["athlete", "charioteer"]],
+	["Marktfrauen", ["market_lady"]], ["Steuereintreiber", ["tax_collector"]], ["Vigiles", ["prefect"]], ["Baumeister", ["engineer"]],
+	["Lastkarren", ["cart"]], ["Einkäuferinnen", ["market_buyer"]], ["Handelskarawanen", ["caravan", "caravan_camel"]], ["Ein- und Auswanderer", ["immigrant", "emigrant"]],
+]
+const PASS_SERVICES := (1 << 12) - 1  # alle Dienstleister auf Rundgang
+const PASS_ALL := (1 << 16) - 1
+
 const LABOR_CATEGORIES := ["food", "industry", "infrastructure", "services", "admin", "commerce"]
 const LABOR_NAMES := {
 	"food": "Nahrung", "industry": "Industrie", "infrastructure": "Infrastruktur",
@@ -80,6 +90,7 @@ const FOOD_PER_PERSON_YEAR := 0.6
 const TERRAIN_NAMES := ["Wiese", "Fruchtbares Land", "Wald", "Fels", "Erzfels", "Marmorfels",
 		"Sand", "Trockene Erde", "Flaches Wasser", "Tiefes Wasser"]
 
+var pass_bits: Dictionary = {}        ## Walker-Art -> Bit in CityMap.gates
 var goods: Dictionary = {}
 var buildings: Dictionary = {}
 var houses: Dictionary = {}
@@ -93,6 +104,9 @@ var all_goods: Array[String] = []
 
 
 func _init() -> void:
+	for i in PASS_GROUPS.size():
+		for type: String in PASS_GROUPS[i][1]:
+			pass_bits[type] = 1 << i
 	goods = _load_json("res://data/goods.json")
 	buildings = _load_json("res://data/buildings.json")
 	houses = _load_json("res://data/houses.json")
