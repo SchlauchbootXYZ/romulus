@@ -1,6 +1,6 @@
 name: Build
 
-# Pull Requests und main werden nur getestet. Pakete entstehen einmalig je Versionsmarke v*
+# Linux wird bei jedem Lauf gebaut. Windows und macOS entstehen nur einmalig je Versionsmarke v*
 # oder wenn jemand den Ablauf von Hand startet.
 on:
   push:
@@ -17,8 +17,8 @@ env:
 
 concurrency:
   group: build-${{ github.ref }}
-  # Läufe für Versionen nicht abbrechen, sonst könnte ein Release halb fertig bleiben.
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+  # Nur Läufe in Pull Requests abbrechen, sonst könnte eine Veröffentlichung halb fertig bleiben.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
@@ -39,23 +39,16 @@ jobs:
 
   export:
     name: Export ${{ matrix.preset }}
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     needs: test
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - preset: Linux
-            output: build/linux/Romulus.x86_64
-            package: Romulus-linux-x86_64.tar.gz
-          - preset: Windows
-            output: build/windows/Romulus.exe
-            package: Romulus-windows-x86_64.zip
-          - preset: macOS
-            output: build/macos/Romulus.zip
-            package: Romulus-macos-universal.zip
+        preset: ${{ fromJSON((startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') && '["Linux", "Windows", "macOS"]' || '["Linux"]') }}
+    env:
+      OUTPUT: ${{ matrix.preset == 'Linux' && 'build/linux/Romulus.x86_64' || matrix.preset == 'Windows' && 'build/windows/Romulus.exe' || 'build/macos/Romulus.zip' }}
+      PACKAGE: ${{ matrix.preset == 'Linux' && 'Romulus-linux-x86_64.tar.gz' || matrix.preset == 'Windows' && 'Romulus-windows-x86_64.zip' || 'Romulus-macos-universal.zip' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -78,25 +71,25 @@ jobs:
 
       - name: Exportieren
         run: |
-          mkdir -p "$(dirname "${{ matrix.output }}")"
-          godot --headless --path . --export-release "${{ matrix.preset }}" "${{ matrix.output }}"
-          test -s "${{ matrix.output }}"
+          mkdir -p "$(dirname "$OUTPUT")"
+          godot --headless --path . --export-release "${{ matrix.preset }}" "$OUTPUT"
+          test -s "$OUTPUT"
 
       - name: Verpacken
         run: |
           mkdir -p dist
           case "${{ matrix.preset }}" in
-            Linux) tar -czf "dist/${{ matrix.package }}" -C build/linux Romulus.x86_64 ;;
-            Windows) (cd build/windows && zip -q "$GITHUB_WORKSPACE/dist/${{ matrix.package }}" Romulus.exe) ;;
-            macOS) cp "${{ matrix.output }}" "dist/${{ matrix.package }}" ;;
+            Linux) tar -czf "dist/$PACKAGE" -C build/linux Romulus.x86_64 ;;
+            Windows) (cd build/windows && zip -q "$GITHUB_WORKSPACE/dist/$PACKAGE" Romulus.exe) ;;
+            macOS) cp "$OUTPUT" "dist/$PACKAGE" ;;
           esac
           ls -la dist
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.package }}
-          path: dist/${{ matrix.package }}
-          # Die Pakete einer Version liegen dauerhaft im Release; drei Plattformen füllen sonst schnell den Speicher.
+          name: ${{ env.PACKAGE }}
+          path: dist/${{ env.PACKAGE }}
+          # Veröffentlichte Pakete liegen dauerhaft im Release; die Kopien hier füllen sonst schnell den Speicher.
           retention-days: 3
 
   release:
@@ -108,10 +101,6 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
       - uses: actions/download-artifact@v4
         with:
           path: dist
@@ -131,7 +120,31 @@ jobs:
               --generate-notes
           fi
 
-      - name: Pakete für die Download-Seite austauschen
+  current:
+    name: Download-Seite aktualisieren
+    # main tauscht nur das Linux-Paket aus, eine Version alle drei.
+    if: >-
+      !cancelled() && needs.export.result == 'success' &&
+      (needs.release.result == 'success' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+    needs: [export, release]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # main und eine Version dürfen nicht gleichzeitig austauschen.
+    concurrency:
+      group: download-seite
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Pakete austauschen
         env:
           GH_TOKEN: ${{ github.token }}
         run: tools/ci/publish_current.sh dist/*

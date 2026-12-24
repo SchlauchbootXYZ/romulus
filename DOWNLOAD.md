@@ -2,7 +2,7 @@
 
 ![Eine gewachsene Stadt im Tal des Tiberis](docs/screenshots/stadt.jpg)
 
-## Aktuelle Version
+## Aktueller Build
 
 | System | Download |
 |---|---|
@@ -10,9 +10,10 @@
 | **Windows** (x86_64) | **[Romulus-windows-x86_64.zip](https://github.com/SchlauchbootXYZ/romulus/releases/download/aktuell/Romulus-windows-x86_64.zip)** |
 | **macOS** (Apple Silicon und Intel) | **[Romulus-macos-universal.zip](https://github.com/SchlauchbootXYZ/romulus/releases/download/aktuell/Romulus-macos-universal.zip)** |
 
-Die Links führen immer zur neuesten veröffentlichten Version. Die Pakete werden bei jedem neuen Release
-einmalig getestet, gebaut und ausgetauscht. Datum, Größe, letzte Änderungen und Prüfsummen stehen bei der
-[aktuellen Version](https://github.com/SchlauchbootXYZ/romulus/releases/tag/aktuell).
+Das Linux-Paket entspricht immer dem neuesten Stand von `main` und wird nach jeder Änderung automatisch
+getestet, gebaut und ausgetauscht. Die Pakete für Windows und macOS entstehen nur bei einem neuen Release
+und können deshalb älter sein. Datum, letzte Änderungen und Prüfsummen stehen beim
+[aktuellen Build](https://github.com/SchlauchbootXYZ/romulus/releases/tag/aktuell).
 
 Solange das Repository privat ist, funktioniert der Download nur im Browser und nur, wenn du bei
 GitHub angemeldet bist und Zugriff auf das Repository hast.
@@ -55,6 +56,6 @@ beglaubigt, deshalb blockiert macOS den ersten Start. So gibst du es einmalig fr
 
 - [Alle Versionen](https://github.com/SchlauchbootXYZ/romulus/releases)
 - [Einzelne Build-Läufe](https://github.com/SchlauchbootXYZ/romulus/actions/workflows/build.yml),
-  nur bei Releases und von Hand gestarteten Läufen: Lauf öffnen, das Paket steht unten unter *Artifacts* (3 Tage lang)
+  auch aus Pull Requests (dort nur Linux): Lauf öffnen, das Paket steht unten unter *Artifacts* (3 Tage lang)
 
 Steuerung und erste Schritte stehen in der [README](README.md#steuerung).
