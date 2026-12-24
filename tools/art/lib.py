@@ -221,6 +221,7 @@ def M():
         "gold": mat("gold", (0.85, 0.62, 0.22), rough=0.3, metallic=1.0, noise=0.1),
         "iron": mat("iron", (0.30, 0.30, 0.32), rough=0.5, metallic=0.8),
         "water": mt.water((0.18, 0.42, 0.50)),
+        "water_jet": mat("water_jet", (0.42, 0.78, 0.95), rough=0.2, noise=0.05, emission=((0.42, 0.78, 0.95), 0.35)),   # fallendes Wasser, siehe pools in solid.gdshader
         # Kern der Laubmassen; die sichtbaren Blätter legt scatter_leaves darüber
         "foliage": mt.leaves((0.27, 0.36, 0.15)),
         "foliage_light": mt.leaves((0.34, 0.42, 0.17), "foliage_light"),

@@ -7,6 +7,8 @@ extends Node2D
 const STRIP := 32.0
 ## Sortierpunkt der Leitung: Feldmitte, knapp vor der Vorderkante eines Gebäudes direkt dahinter
 const AQUEDUCT_SORT := STRIP * 0.5 + 1.0
+const WHEEL_FRAMES := 8             ## Bilder je Schöpfkasten, siehe WHEEL_FRAMES in waterworks.py
+const WHEEL_FPS := 12.0
 const PEOPLE_SCALE := 0.78          ## Menschen und Tiere im Verhältnis zu den Häusern
 const FIRE_TINT := Color(0.55, 0.42, 0.36)
 
@@ -43,6 +45,9 @@ var _paints: Dictionary = {}        ## umgefärbte Abkömmlinge von _solid
 var relight: Relight                ## Echtzeitlicht, nur in der Grafikstufe Ultra
 var _figures: ShaderMaterial       ## Figuren und alles, dessen mitgemalter Schatten bleiben soll; nur in Ultra
 var _channel: ShaderMaterial       ## Aquädukte: wie _figures, dazu fließt das Wasser in der Rinne
+var _pool: ShaderMaterial          ## Schöpfwerk, Quellfassung und Nymphäum mit bewegtem Wasser: wie _solid
+var _wheels: Dictionary = {}       ## Bild des Schöpfwerks -> seine Bilder je Stellung des Rades
+var _wheel_time := 0.0
 var _solid: ShaderMaterial         ## Gebäude und Kleinkram, siehe solid.gdshader
 var _glow: ShaderMaterial
 var cover: GroundCover             ## Grasschöpfe und Blumen am Boden
@@ -76,6 +81,8 @@ func setup(c: City) -> void:
 	_solid = ShaderMaterial.new()
 	_solid.shader = Settings.shader("res://src/view/solid.gdshader")
 	_figures = _solid.duplicate()
+	_pool = _solid.duplicate()
+	_pool.set_shader_parameter("pools", true)
 	_channel = _solid.duplicate()
 	_channel.set_shader_parameter("flowing", true)
 	_glow = ShaderMaterial.new()
@@ -108,7 +115,7 @@ func _use_nature() -> void:
 ## Wechsel in die Grafikstufe Ultra oder zurück: andere Bilder und Werkstoffe für alles, was steht und läuft
 func set_relight(r: Relight) -> void:
 	relight = r
-	for m: ShaderMaterial in [_solid, _figures, _channel] + _paints.values():
+	for m: ShaderMaterial in [_solid, _pool, _figures, _channel] + _paints.values():
 		m.shader = Settings.shader("res://src/view/solid.gdshader")
 	_nature.shader = Settings.shader("res://src/view/nature.gdshader")
 	nature = NatureAtlas.for_map(city.map)
@@ -124,7 +131,7 @@ func set_relight(r: Relight) -> void:
 
 func serve_light() -> void:
 	if relight:
-		relight.serve([_solid, _figures, _channel, _nature] + _paints.values())
+		relight.serve([_solid, _pool, _figures, _channel, _nature] + _paints.values())
 		relight.set_glow(_glow_now)
 
 
@@ -135,6 +142,7 @@ static func _shapeless(n: CanvasItem) -> void:
 
 ## Baut alles für eine neue Blickrichtung neu auf (Defs.view_turn ist schon gesetzt).
 func rebuild() -> void:
+	_wheels.clear()
 	for sp: Node in _statics.values():
 		sp.queue_free()
 	_statics.clear()
@@ -167,6 +175,38 @@ static func aqueduct_key(mask: int, wet: bool) -> String:
 	return "aqueduct_%d%s" % [m, "_w" if wet else ""]
 
 
+## Führt das Bauwerk gerade Wasser?
+func _runs(b: Building) -> bool:
+	return b.kind == "waterworks" and b.burning == 0 and (Aqueducts.is_source(b) or city.aqueducts.fed.has(b.id))
+
+
+## Dreht die Schöpfräder im Bild. Alle Stellungen teilen sich Größe und Anker, nur das Bild der Streifen wechselt.
+func _turn_wheels(delta: float) -> void:
+	_wheel_time += delta
+	for b: Building in city.buildings_of_kind("waterworks"):
+		if b.type != "waterwheel" or not _runs(b) or not _buildings.has(b.id) or not _seen.has_point(Defs.tile_to_screen(Vector2(b.x + 1, b.y + 1))):
+			continue
+		var frames := _wheel_frames(b.sprite_key(Defs.view_turn))
+		var tex: Texture2D = frames[int(_wheel_time * WHEEL_FPS) % frames.size()]
+		for s: Sprite2D in _buildings[b.id]:
+			s.texture = tex
+
+
+func _wheel_frames(key: String) -> Array:
+	if not _wheels.has(key):
+		var out := [Sprites.lit(key)]
+		for i in range(1, WHEEL_FRAMES):
+			var tex := Sprites.texture(key.replace("waterwheel", "waterwheel_f%d" % i))
+			if out[0] is CanvasTexture:     # Ultra: ein Formbild für alle Stellungen
+				var c := CanvasTexture.new()
+				c.diffuse_texture = tex
+				c.normal_texture = out[0].normal_texture
+				tex = c
+			out.append(tex)
+		_wheels[key] = out
+	return _wheels[key]
+
+
 ## Neigung der Leitung in der linken und rechten Bildhälfte eines Feldes, in Pixeln je Pixel nach rechts. Beide Enden liegen
 ## so hoch wie die Feldkante, an der das nächste Feld anschließt; so gibt es am Hang keine Stufen.
 static func aqueduct_slopes(t: Vector2i, mask: int) -> Vector2:
@@ -188,6 +228,9 @@ static func aqueduct_slopes(t: Vector2i, mask: int) -> Vector2:
 ## Gleicht Bögen und Schatten mit dem Leitungsnetz ab; nur geänderte Felder werden neu gebaut.
 func refresh_aqueducts() -> void:
 	var m := city.map
+	for b: Building in city.buildings_of_kind("waterworks"):
+		for s: Sprite2D in _buildings.get(b.id, []):
+			s.material = _pool if _runs(b) else _solid
 	for i in m.aqueducts.size():
 		if m.aqueducts[i] == 0:
 			if _aqueducts.has(i):
@@ -340,7 +383,7 @@ func _add_building(b: Building) -> void:
 	var tint := _base_modulate(b)
 	for s: Sprite2D in sprites:
 		s.modulate = tint
-		s.material = paint_material(key, b.roof, b.plaster)
+		s.material = _pool if _runs(b) else paint_material(key, b.roof, b.plaster)
 		add_child(s)
 	_buildings[b.id] = sprites
 	if b.is_house() or b.kind == "farm":
@@ -940,7 +983,7 @@ func set_season(leaf_color: Vector3, amount: float) -> void:
 
 ## painted: Stärke der mitgemalten Schatten neben den wandernden; wet: nasse Dächer und Blätter
 func set_surface(painted: float, wet: float) -> void:
-	for m: ShaderMaterial in [_solid, _nature] + _paints.values():
+	for m: ShaderMaterial in [_solid, _pool, _nature] + _paints.values():
 		m.set_shader_parameter("painted", painted)
 		m.set_shader_parameter("wet", wet)
 	for m: ShaderMaterial in [_figures, _channel]:
@@ -1443,6 +1486,7 @@ func _process(delta: float) -> void:
 		return
 	_seen = (get_viewport().get_canvas_transform().affine_inverse() * get_viewport_rect()).grow(4.0 * STRIP)
 	_update_street_life(delta)
+	_turn_wheels(delta)
 	_work_timer -= delta
 	if _work_timer <= 0.0:
 		_work_timer = 0.4

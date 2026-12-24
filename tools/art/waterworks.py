@@ -121,24 +121,30 @@ def aqueduct(mask, wet, M, seam=SEAM):
 
 
 # ------------------------------------------------------------------ Schöpfwerk
-def wheel(cx, y, cz, r, M):
-    """Schöpfrad in der x-z-Ebene mit Speichen und Kästen"""
+WHEEL_FRAMES = 8     # Bilder, bis das Rad um einen Schöpfkasten weiter ist; danach beginnt die Folge von vorn
+
+
+def wheel(cx, y, cz, r, M, turn=0.0):
+    """Schöpfrad in der x-z-Ebene mit Speichen und Kästen; turn: Drehung in Schöpfkästen (0..1)"""
+    # unsichtbarer Kasten: hält Bildgröße und Anker in jeder Stellung gleich
+    lib.box(cx - r - 0.1, y - 0.12, max(cz - r - 0.1, 0), cx + r + 0.1, y + 0.12, cz + r + 0.1, M["wood"], name="wheel_bounds").hide_render = True
+    turn *= math.tau / 16
     seg = 24
     for dy in (-0.085, 0.085):
         for i in range(seg):
             a, b = math.tau * i / seg, math.tau * (i + 1) / seg
             limb((cx + math.cos(a) * r, y + dy, cz + math.sin(a) * r), (cx + math.cos(b) * r, y + dy, cz + math.sin(b) * r), 0.022, M["wood"], 0.022)
-        for i in range(8):
-            a = math.tau * i / 8 + 0.2
-            limb((cx, y + dy, cz), (cx + math.cos(a) * r, y + dy, cz + math.sin(a) * r), 0.016, M["wood_light"], 0.016)
+        for i in range(16):
+            a = math.tau * i / 16 + turn
+            limb((cx, y + dy, cz), (cx + math.cos(a) * r, y + dy, cz + math.sin(a) * r), 0.012, M["wood_light"], 0.012)
     for i in range(16):
-        a = math.tau * i / 16
+        a = math.tau * i / 16 + turn
         x, z = cx + math.cos(a) * r, cz + math.sin(a) * r
         lib.box(x - 0.045, y - 0.1, z - 0.04, x + 0.045, y + 0.1, z + 0.04, M["wood_dark"])
     limb((cx, y - 0.2, cz), (cx, y + 0.2, cz), 0.035, M["wood_dark"], 0.035)
 
 
-def waterwheel(rng, M):
+def waterwheel(rng, M, turn=0.0):
     lib.ground_plane(0, 0, 2, 2, M["travertine"])
     # Turm mit Hochbecken
     lib.box(0.05, 0.05, 0, 1.95, 0.98, 0.12, M["stone_dark"])
@@ -154,7 +160,7 @@ def waterwheel(rng, M):
     for (x0, y0, x1, y1) in [(0.14, 1.08, 1.86, 1.17), (0.14, 1.71, 1.86, 1.8), (0.14, 1.08, 0.23, 1.8), (1.77, 1.08, 1.86, 1.8)]:
         lib.box(x0, y0, 0, x1, y1, 0.19, M["travertine"])
     lib.box(0.2, 1.14, 0.01, 1.8, 1.74, 0.13, M["water"])
-    wheel(1.0, 1.42, 0.74, 0.62, M)
+    wheel(1.0, 1.42, 0.74, 0.62, M, turn)
     for y in (1.21, 1.63):   # Lagerböcke
         for s in (-1, 1):
             limb((1.0 + s * 0.24, y, 0.05), (1.0, y, 0.78), 0.028, M["wood"], 0.028)
@@ -209,7 +215,7 @@ def jet(x, y, z, reach, drop, M, r=0.012):
     """Wasserstrahl nach vorn (+y)"""
     pts = [(x, y + reach * t, z + 0.05 * math.sin(math.pi * t) - drop * t * t) for t in (0, 0.2, 0.4, 0.6, 0.8, 1.0)]
     for (a, b) in zip(pts, pts[1:]):
-        limb(a, b, r, M["cloth_white"], r)
+        limb(a, b, r, M["water_jet"], r)
 
 
 def nymphaeum(rng, M):
@@ -354,4 +360,13 @@ def render_all(out_dir, manifest, only=None):
             continue
         lib.clear()
         fn(random.Random(5), M)
+        lib.render_turned(out_dir, manifest, key, 2)
+    if lib.LIGHTS or lib.RELIEF:      # Formbild und Nachtlicht gelten für jede Stellung des Rades
+        return
+    for i in range(1, WHEEL_FRAMES):
+        key = "waterwheel_f%d" % i
+        if only and not key.startswith(only):
+            continue
+        lib.clear()
+        waterwheel(random.Random(5), M, i / WHEEL_FRAMES)
         lib.render_turned(out_dir, manifest, key, 2)
