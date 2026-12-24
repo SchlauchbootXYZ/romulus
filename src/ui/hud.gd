@@ -40,6 +40,7 @@ var _redo_btn: Button
 var _copy_btn: Button
 var photo: PhotoMode
 var info: InfoPanel
+var gate_panel: GatePanel
 var quick: QuickMenu
 var messages: MessageFeed
 var minimap: Minimap
@@ -67,6 +68,9 @@ func setup(s: GameScreen) -> void:
 	info = InfoPanel.new()
 	root.add_child(info)
 	info.setup(self)
+	gate_panel = GatePanel.new()
+	root.add_child(gate_panel)
+	gate_panel.setup(self)
 	messages = MessageFeed.new()
 	root.add_child(messages)
 	messages.setup(self)
@@ -602,6 +606,8 @@ static func thumb_key(id: String) -> String:
 			return id + "_4"
 		_ when id in Defs.VARIED_SPRITES:
 			return id + "_0"
+		Decor.ARCH:
+			return id + "_gate_5"
 		_ when id in Decor.BARRIERS:
 			return id + "_5"
 		_ when Defs.building(id).get("requires", "") == "shore":
@@ -643,7 +649,7 @@ func _on_hover(t: Vector2i) -> void:
 	if city.map.pools[i] != 0:
 		parts.push_front(Defs.building(Decor.BASIN).name)
 	elif city.map.barriers[i] != 0:
-		parts.push_front(Defs.building(city.decor.barrier_at(t.x, t.y)).name + (" mit Tor" if city.decor.gate(t.x, t.y) != 0 else ""))
+		parts.push_front("Torbogen (%s)" % city.decor.gate_text(t.x, t.y) if city.decor.is_arch(t.x, t.y) else Defs.building(city.decor.barrier_at(t.x, t.y)).name + (" mit Tor" if city.decor.gate(t.x, t.y) != 0 else ""))
 	if city.map.aqueducts[i] != 0:
 		parts.push_front("Aquädukt (%s)" % ("Wasser fließt" if city.map.aqueducts[i] == Aqueducts.WET else "trocken"))
 	var f := city.map.fertility[i]

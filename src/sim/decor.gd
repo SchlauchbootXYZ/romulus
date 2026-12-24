@@ -7,7 +7,8 @@ signal changed(rect: Rect2i)          ## Mauern oder Becken
 signal props_changed
 
 ## Reihenfolge = Wert in CityMap.barriers; nie umsortieren, Spielstände merken sich die Nummer
-const BARRIERS := ["", "wall_stone", "hedge_row", "fence", "balustrade", "colonnade"]
+const BARRIERS := ["", "wall_stone", "hedge_row", "fence", "balustrade", "colonnade", "archway"]
+const ARCH := "archway"               ## Torbogen als Straßensperre, siehe CityMap.gates
 ## Reihenfolge = Wert in CityMap.paving; 0 = Travertinplatz
 const STEEPEST := 24          ## so weit reicht das Angleichen eines Hangs höchstens
 const PAVINGS := ["plaza", "paving_marble", "paving_basalt", "paving_brick", "paving_mosaic", "paving_gravel", "stairs"]
@@ -60,10 +61,10 @@ func can_place(type: String, x: int, y: int, planned := {}) -> bool:
 	if type == BASIN:
 		if map.pools[i] != 0 or map.barriers[i] != 0:
 			return false
-	elif map.barriers[i] == BARRIERS.find(type) or map.pools[i] != 0:
+	elif map.barriers[i] == BARRIERS.find(type) or map.pools[i] != 0 or is_arch(x, y):
 		return false
 	if map.roads[i] == 0:
-		return true
+		return type != ARCH
 	# Säulen dürfen frei auf Plätzen stehen, man geht zwischen ihnen hindurch
 	if type == "colonnade" and map.roads[i] == CityMap.PLAZA:
 		return true
@@ -112,9 +113,16 @@ func mask(type: String, x: int, y: int, planned := {}) -> int:
 	return m
 
 
+## Verlauf eines Tors, quer zur Straße: 5 = entlang x, 10 = entlang y
+func across_road(x: int, y: int) -> int:
+	return 10 if map.has_road(x + 1, y) or map.has_road(x - 1, y) else 5
+
+
 ## 0 = kein Tor, sonst Verlauf der Mauer (5 = entlang x, 10 = entlang y)
 func gate(x: int, y: int) -> int:
 	var i := map.idx(x, y)
+	if is_arch(x, y):
+		return across_road(x, y)
 	if map.roads[i] == 0 or map.barriers[i] == 0 or map.barriers[i] == BARRIERS.find("colonnade") and map.roads[i] == CityMap.PLAZA:
 		return 0
 	var m := mask("fence", x, y)
@@ -122,7 +130,7 @@ func gate(x: int, y: int) -> int:
 		return 5
 	if m & 10:
 		return 10
-	return 10 if map.has_road(x + 1, y) or map.has_road(x - 1, y) else 5
+	return across_road(x, y)
 
 
 func place(type: String, x: int, y: int) -> bool:
@@ -137,6 +145,9 @@ func place(type: String, x: int, y: int) -> bool:
 		map.pools[i] = 1
 	else:
 		map.barriers[i] = BARRIERS.find(type)
+		map.gates[i] = Defs.PASS_SERVICES if type == ARCH else 0
+		if type == ARCH:
+			city.gates_changed()
 	_touch(x, y)
 	return true
 
@@ -145,7 +156,40 @@ func remove(x: int, y: int) -> void:
 	var i := map.idx(x, y)
 	map.barriers[i] = 0
 	map.pools[i] = 0
+	if map.gates[i] != 0:
+		map.gates[i] = 0
+		city.gates_changed()
 	_touch(x, y)
+
+
+# ================================================================ Torbögen
+func is_arch(x: int, y: int) -> bool:
+	return map.in_bounds(x, y) and map.barriers[map.idx(x, y)] == BARRIERS.find(ARCH)
+
+
+## barred: ausgesperrte Gruppen als Bits (Defs.PASS_GROUPS)
+func set_gate(x: int, y: int, barred: int) -> void:
+	if not is_arch(x, y):
+		return
+	map.gates[map.idx(x, y)] = barred & Defs.PASS_ALL
+	city.gates_changed()
+	city.tiles_changed.emit(Rect2i(x, y, 1, 1))
+
+
+## „alle dürfen durch“, „gesperrt für Priester, Lehrer“ …
+func gate_text(x: int, y: int) -> String:
+	var barred := map.gates[map.idx(x, y)]
+	if barred == 0:
+		return "alle dürfen durch"
+	if barred == Defs.PASS_ALL:
+		return "gesperrt für alle"
+	if barred == Defs.PASS_SERVICES:
+		return "gesperrt für alle Dienstleister"
+	var names := []
+	for k in Defs.PASS_GROUPS.size():
+		if barred >> k & 1:
+			names.append(Defs.PASS_GROUPS[k][0])
+	return "gesperrt für " + (", ".join(names) if names.size() <= 3 else "%d Gruppen" % names.size())
 
 
 func _touch(x: int, y: int) -> void:

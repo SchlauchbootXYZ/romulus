@@ -6,15 +6,29 @@ const S := Walker.State
 const ROAM_SPAWN_INTERVAL := 200   ## Ticks zwischen zwei Dienst-Walkern bei voller Belegschaft
 const MAX_ROAMERS := 2
 const BUYER_INTERVAL := 120
+const CLAIM_TIME := 300            ## Ticks, in denen ein Haus als angemeldet gilt, weil schon jemand dorthin unterwegs ist
 const MARKET_FOOD_TARGET := 80
 const MARKET_GOODS_TARGET := 40
 
 var city: City
 var _visits: Dictionary = {}       ## Dienst -> PackedInt32Array (Tick des letzten Besuchs je Feld)
+var _claims: Dictionary = {}       ## Dienst -> Gebäude-ID -> Tick, an dem zuletzt ein Rundgang dorthin geplant wurde
+var _around: Dictionary = {}       ## Feldindex -> IDs der Gebäude, die ein Walker von dort aus versorgt
+var _links: Dictionary = {}        ## Feldindex -> Schritte zu den Nachbarfeldern (siehe _steps)
+var _queue_tick := -1
+var _queued := 0                   ## Rundgänge, die in diesem Tick angemeldet wurden
 
 
 func _init(c: City) -> void:
 	city = c
+	c.building_added.connect(func(_b): _forget_map())
+	c.building_removed.connect(func(_b): _forget_map())
+	c.tiles_changed.connect(func(_r): _forget_map())
+
+
+func _forget_map() -> void:
+	_around.clear()
+	_links.clear()
 
 
 # ================================================================ Erzeugen / Entfernen
@@ -64,12 +78,21 @@ static func _cargo_total(w: Walker) -> int:
 
 
 func _go(w: Walker, dest: Vector2i, state: int = S.GO) -> bool:
-	var p := city.road_path(w.tile, dest)
+	var p := _route(w, w.tile, dest, state)
 	if p.is_empty():
 		return false
 	w.state = state
 	w.set_path(p)
 	return true
+
+
+## Weg, der gesperrte Torbögen meidet. Zum Feuer, nach Hause und aus der Stadt hinaus kommt man notfalls auch hindurch,
+## damit niemand vor einem Tor festsitzt, das hinter ihm geschlossen wurde.
+func _route(w: Walker, from: Vector2i, dest: Vector2i, state: int) -> Array[Vector2i]:
+	var p := city.road_path(from, dest, w.type)
+	if p.is_empty() and (state != S.GO or w.role == "fire"):
+		p = city.road_path(from, dest)
+	return p
 
 
 ## Ein Gebäude ist umgezogen: Wer zu seiner alten Tür unterwegs ist, nimmt ab dem nächsten Feld den neuen Weg.
@@ -79,7 +102,7 @@ func reroute(b: Building, old_door: Vector2i) -> void:
 	for w: Walker in city.walkers.values():
 		if (w.home != b.id and w.target != b.id) or not w.has_path() or w.path.back() != old_door:
 			continue
-		var p := city.road_path(w.next, b.access)
+		var p := _route(w, w.next, b.access, w.state)
 		if p.is_empty():
 			continue
 		if w.next != w.tile:
@@ -120,9 +143,9 @@ func _arrived(w: Walker) -> void:
 		return
 	if w.state == S.ROAM or (w.state == S.RETURN and w.service != ""):
 		_serve(w)
-		if not city.walkers.has(w.id):
-			return
-	if w.state == S.ROAM:
+		if not city.walkers.has(w.id) or w.role == "fire" and w.next != w.tile:
+			return      # entfernt oder gerade zu einem Feuer gerufen
+	if w.state == S.ROAM and w.path.is_empty():
 		if w.steps >= Defs.ROAM_DISTANCE:
 			_return_home(w)
 			return
@@ -136,12 +159,21 @@ func _arrived(w: Walker) -> void:
 	w.path_index += 1
 	if w.path_index < w.path.size():
 		var n: Vector2i = w.path[w.path_index]
-		if not on_water and not city.map.has_road(n.x, n.y):
-			# Straße wurde abgerissen: neu planen
-			if not _go(w, w.path.back(), w.state):
+		var paved := on_water or city.map.has_road(n.x, n.y)
+		if not paved or not on_water and w.role != "fire" and not city.may_enter(w.type, n):
+			# Straße abgerissen oder Torbogen inzwischen gesperrt: neu planen
+			if w.state == S.ROAM:
+				_return_home(w)
+				return
+			if _go(w, w.path.back(), w.state):
+				return
+			if not paved:
 				_remove(w)
-			return
+				return
+			# kein Umweg: Wer schon unterwegs ist, darf noch hindurch
 		w.set_next(n)
+	elif w.state == S.ROAM:
+		_return_home(w)
 	else:
 		w.next = w.tile
 		_path_end(w)
@@ -159,6 +191,7 @@ func _return_home(w: Walker) -> void:
 		w.state = S.DONE
 
 
+## Zielloses Schlendern, solange es nichts zu versorgen gibt
 func _roam_next(w: Walker) -> Vector2i:
 	var visits: PackedInt32Array = _visit_array(w.service)
 	var best := w.tile
@@ -166,7 +199,7 @@ func _roam_next(w: Walker) -> Vector2i:
 	var options := 0
 	for d in 4:
 		var t: Vector2i = w.tile + Walker.DIRS[d]
-		if t == w.last or not city.map.in_bounds(t.x, t.y) or not city.map.has_road(t.x, t.y):
+		if t == w.last or not city.map.in_bounds(t.x, t.y) or not city.map.has_road(t.x, t.y) or not city.may_enter(w.type, t):
 			continue
 		options += 1
 		var score := visits[city.map.idx(t.x, t.y)] + city.rng.randi_range(0, 40)
@@ -265,12 +298,14 @@ func _wait_done(w: Walker) -> void:
 			else:
 				w.state = S.LEAVE
 				w.set_path(p)
+		"roam" when w.steps == 0:
+			_start_tour(w)
 		_:
 			_return_home(w)
 
 
 func _leave_map(w: Walker) -> void:
-	var dest := city.map.exit if city.connected(w.tile, city.map.exit) else city.map.entry
+	var dest := city.map.exit if city.connected(w.tile, city.map.exit, w.type) or not city.connected(w.tile, city.map.entry, w.type) else city.map.entry
 	if not _go(w, dest, S.LEAVE):
 		w.state = S.DONE
 
@@ -294,18 +329,181 @@ func service_building(b: Building) -> void:
 	b.spawn_timer = int(ROAM_SPAWN_INTERVAL / maxf(0.25, b.efficiency()))
 	var w := _spawn(b.def.walker, "roam", b, b.access)
 	w.service = b.def.service
+	_queue_tour(w)
+
+
+## Rundgänge zu planen kostet Rechenzeit: Je Tick bricht nur einer auf, die übrigen warten kurz an der Tür.
+func _queue_tour(w: Walker) -> void:
+	if _queue_tick != city.tick:
+		_queue_tick = city.tick
+		_queued = 0
+	_queued += 1
+	w.state = S.WAIT
+	w.wait = _queued
+
+
+func _start_tour(w: Walker) -> void:
 	w.state = S.ROAM
-	w.dir = city.rng.randi_range(0, 3)
-	_arrived_first(w)
-
-
-func _arrived_first(w: Walker) -> void:
 	_serve(w)
+	var tour := _plan_tour(w)
+	if tour.size() > 1:
+		w.set_path(tour)
+		return
+	w.dir = city.rng.randi_range(0, 3)
 	var n := _roam_next(w)
 	if n == w.tile:
 		w.state = S.DONE
 	else:
 		w.set_next(n)
+
+
+# ================================================================ Rundgänge
+## Plant den Rundgang eines Dienstleisters: höchstens ROAM_DISTANCE Felder, Strecke für Strecke dorthin, wo er auf
+## dem kürzesten Weg am meisten gebraucht wird. Was er dabei versorgt, gilt für andere Rundgänge als angemeldet.
+func _plan_tour(w: Walker) -> Array[Vector2i]:
+	var tour: Array[Vector2i] = [w.tile]
+	var needs := {}                    # Gebäude-ID -> Dringlichkeit, 0 = auf diesem Rundgang schon versorgt
+	var at := city.map.idx(w.tile.x, w.tile.y)
+	for id in _served_from(at):
+		needs[id] = 0.0
+	if not _claims.has(w.service):
+		_claims[w.service] = {}
+	var left := Defs.ROAM_DISTANCE
+	while left > 0:
+		var leg := _best_leg(w, at, left, needs)
+		if leg.is_empty():
+			break
+		for i in leg:
+			tour.append(Vector2i(i % city.map.size, i / city.map.size))
+			for id in _served_from(i):
+				if needs.get(id, 0.0) > 0.0:
+					needs[id] = 0.0
+					_claims[w.service][id] = city.tick
+		at = leg[-1]
+		left -= leg.size()
+	return tour
+
+
+## Lohnendste Strecke ab einem Straßenfeld als Feldindizes ohne das Startfeld: Breitensuche, die unter gleich kurzen
+## Wegen den mit dem größten Bedarf behält und das Ziel mit dem besten Verhältnis von Bedarf zu Länge wählt.
+func _best_leg(w: Walker, start: int, reach: int, needs: Dictionary) -> PackedInt32Array:
+	var gates := city.map.gates
+	var bit := int(Defs.pass_bits.get(w.type, 0))
+	var gain := {start: 0.0}
+	var from := {}
+	var layer := {start: true}
+	var best := -1
+	var best_score := 0.0
+	for d in range(1, reach + 1):
+		var next := {}
+		for t: int in layer:
+			var so_far: float = gain[t]
+			for step: Array in _steps(t):
+				var q: int = step[0]
+				var known := next.has(q)
+				if not known and gain.has(q) or gates[q] & bit:
+					continue
+				var sum: float = so_far + step[1]
+				for id: int in step[2]:
+					if not needs.has(id):
+						needs[id] = _need(city.buildings[id], w)
+					sum += needs[id]
+				if not known or sum > gain[q]:
+					gain[q] = sum
+					from[q] = t
+					next[q] = true
+		for q: int in next:
+			var score: float = gain[q] / (d + 3.0)
+			if score > best_score:
+				best_score = score
+				best = q
+		layer = next
+	var leg := PackedInt32Array()
+	while best >= 0 and best != start:
+		leg.append(best)
+		best = from[best]
+	leg.reverse()
+	return leg
+
+
+## Schritte von einem Straßenfeld zu seinen Nachbarn: [Feldindex, Abzug, Gebäude, die erst von dort aus versorgt werden]
+func _steps(i: int) -> Array:
+	if _links.has(i):
+		return _links[i]
+	var out := []
+	var here := _served_from(i)
+	for d: Vector2i in Walker.DIRS:
+		var t := Vector2i(i % city.map.size, i / city.map.size) + d
+		if not city.map.has_road(t.x, t.y):
+			continue
+		var q := city.map.idx(t.x, t.y)
+		var more := PackedInt32Array()
+		for id in _served_from(q):
+			if not id in here:
+				more.append(id)
+		# auf großen Plätzen am Rand entlang gehen, dort stehen die Häuser
+		out.append([q, -0.001 if _inside_plaza(t) else 0.0, more])
+	_links[i] = out
+	return out
+
+
+## Gebäude im Umkreis eines Straßenfelds
+func _served_from(i: int) -> PackedInt32Array:
+	if _around.has(i):
+		return _around[i]
+	var out := PackedInt32Array()
+	var n := city.map.size
+	var r := Defs.SERVICE_RADIUS
+	for y in range(maxi(i / n - r, 0), mini(i / n + r + 1, n)):
+		for x in range(maxi(i % n - r, 0), mini(i % n + r + 1, n)):
+			var id := city.map.occupant[y * n + x]
+			if id != 0 and not id in out:
+				out.append(id)
+	_around[i] = out
+	return out
+
+
+## Wie dringend ein Gebäude den Dienst braucht. Das Quadrat zieht lange Vernachlässigtes nach vorn, auch wenn es
+## abseits liegt; was frisch versorgt ist, zählt fast nichts.
+func _need(b: Building, w: Walker) -> float:
+	if b.kind == "ruin" or b.burning > 0:
+		return 0.0
+	var claims: Dictionary = _claims[w.service]
+	var since: int = city.tick - claims.get(b.id, city.tick - Defs.SERVICE_DURATION)
+	var waited := clampf(float(since) / Defs.SERVICE_DURATION, 0.0, 4.0)
+	var u := 0.0
+	match w.service:
+		"fire":
+			u = maxf(b.fire_risk / 40.0, 0.05) if b.is_house() or int(b.def.get("fire", 0)) > 0 else 0.0
+		"repair":
+			u = maxf(b.damage / 40.0, 0.05) if b.is_house() or int(b.def.get("damage", 0)) > 0 else 0.0
+		"market":
+			u = _market_need(b, w) * maxf(waited, 0.3)
+		_:
+			if not b.is_house():
+				return 0.0
+			var left: int = b.tax_timer if w.service == "tax" else b.services.get(w.service, 0)
+			u = 1.0 - float(left) / Defs.SERVICE_DURATION if left > 0 else maxf(waited, 1.0)
+			if b.pop == 0:
+				u *= 0.3 if w.service != "tax" else 0.0
+	return u * u * (0.1 if since < CLAIM_TIME else 1.0)
+
+
+## Anteil dessen, was der Markt der Marktfrau führt und dem Haus fehlt (0..1)
+func _market_need(h: Building, w: Walker) -> float:
+	var m: Building = city.buildings.get(w.home)
+	if m == null or h.pop <= 0:
+		return 0.0
+	var lack := 0.0
+	var kinds := 0
+	for g: String in m.stock:
+		if int(m.stock[g]) <= 0:
+			continue
+		kinds += 1
+		var food: bool = Defs.goods[g].category == "food"
+		var have: float = (h.food if food else h.goods).get(g, 0.0)
+		lack += clampf(1.0 - have / maxf(1.0, h.pop * 0.15), 0.0, 1.0)
+	return lack / kinds if kinds > 0 else 0.0
 
 
 # ================================================================ Markt
@@ -318,9 +516,7 @@ func market_building(b: Building) -> void:
 		b.spawn_timer = int(ROAM_SPAWN_INTERVAL / maxf(0.25, b.efficiency()))
 		var w := _spawn("market_lady", "roam", b, b.access)
 		w.service = "market"
-		w.state = S.ROAM
-		w.dir = city.rng.randi_range(0, 3)
-		_arrived_first(w)
+		_queue_tour(w)
 	# Einkäuferin
 	b.progress -= 10.0
 	if b.progress > 0.0 or _count(b, "buyer") > 0:
@@ -333,7 +529,7 @@ func market_building(b: Building) -> void:
 	var best: Building = null
 	var best_score := 0.0
 	for s: Building in city.buildings.values():
-		if s.kind != "storage" or not s.is_active() or not city.connected(b.access, s.access):
+		if s.kind != "storage" or not s.is_active() or not city.connected(b.access, s.access, "market_buyer"):
 			continue
 		var gain := 0.0
 		for g: String in wanted:
@@ -424,7 +620,7 @@ func find_destination(good: String, amount: int, from: Building) -> Building:
 	var best: Building = null
 	var best_score := 1 << 30
 	for d: Building in city.buildings.values():
-		if d == from or not city.has_access(d) or not city.connected(from.access, d.access):
+		if d == from or not city.has_access(d) or not city.connected(from.access, d.access, "cart"):
 			continue
 		if d.burning > 0:
 			continue
@@ -496,7 +692,7 @@ func request_input(b: Building) -> void:
 	for s: Building in city.buildings.values():
 		if s.kind != "storage" or not s.is_active() or int(s.stock.get(good, 0)) <= 0:
 			continue
-		if not city.connected(b.access, s.access):
+		if not city.connected(b.access, s.access, "cart"):
 			continue
 		var d := absi(s.x - b.x) + absi(s.y - b.y)
 		if d < best_d:

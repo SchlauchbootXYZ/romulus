@@ -169,12 +169,9 @@ func test_city_grows() -> void:
 	for b: Building in c.buildings_of_kind("house"):
 		max_level = maxi(max_level, b.level)
 	check(max_level >= 3, "Häuser entwickeln sich (max. Stufe %d)" % max_level)
-	var food := 0
-	for b: Building in c.buildings.values():
-		if b.kind in ["storage", "market"]:
-			for f in Defs.food_goods:
-				food += int(b.stock.get(f, 0))
-	check(food > 0, "Nahrung im Umlauf (%d)" % food)
+	# Speicher und Märkte können gerade leer sein, wenn die Marktfrauen alles verteilt haben: entscheidend sind die Häuser
+	var fed := c.buildings_of_kind("house").filter(func(b): return b.food_types() > 0).size()
+	check(fed >= houses / 2, "Nahrung kommt in den Häusern an (%d von %d)" % [fed, houses])
 	check(c.employed > 0, "Arbeiter beschäftigt (%d/%d)" % [c.employed, c.workforce])
 	check(c.records.this.taxes > 0 or c.records.last.taxes > 0, "Steuern eingenommen")
 	check(not c.walkers.is_empty(), "Walker unterwegs (%d)" % c.walkers.size())
@@ -895,7 +892,7 @@ func test_sprites_complete() -> void:
 		if Defs.buildings[id].kind in ["road", "path", "plaza", "aqueduct", "paving", "terrace", "pool"]:
 			continue
 		if id in Decor.BARRIERS:
-			for piece in range(16).map(func(m): return str(m)) + ["gate_5", "gate_10"]:
+			for piece in ([] if id == Decor.ARCH else range(16).map(func(m): return str(m))) + ["gate_5", "gate_10"]:
 				for s in ["", "_s"]:
 					if not Sprites.has("%s_%s%s" % [id, piece, s]):
 						missing.append("%s_%s%s" % [id, piece, s])
@@ -944,6 +941,122 @@ func test_barriers() -> void:
 	check(c.decor.barrier_at(o.x, o.y + 2) == "" and c.map.is_free(o.x, o.y + 2), "Hecke lässt sich abreißen")
 	c.demolish(o.x + 2, o.y + 2)
 	check(c.map.has_road(o.x + 2, o.y + 2) and c.decor.gate(o.x + 2, o.y + 2) == 0, "Abriss des Tors lässt die Straße stehen")
+
+
+## Zwei Häusergruppen beiderseits eines Torbogens auf einer langen Straße
+func _gated_city() -> Dictionary:
+	var c := City.create("tiber")
+	c.creative = true
+	var o := _free_spot(c, 20, 10)
+	for i in 20:
+		c.place_road(o.x + i, o.y + 4)
+	var well := c.place("well", o.x + 4, o.y + 5)
+	var near := c.place("house", o.x + 1, o.y + 2)
+	var far := c.place("house", o.x + 17, o.y + 2)
+	for h: Building in [near, far]:
+		h.level = 1
+		h.pop = 5
+	well.workers = well.needs_workers()
+	c._recompute_roads()
+	return {"c": c, "o": o, "well": well, "near": near, "far": far, "arch": Vector2i(o.x + 10, o.y + 4)}
+
+
+func test_tour_goes_where_needed() -> void:
+	var g := _gated_city()
+	var c: City = g.c
+	var w := c.walker_ai._spawn("water_carrier", "roam", g.well, g.well.access)
+	w.service = "water"
+	c.walker_ai._start_tour(w)
+	check(w.path.size() - 1 <= Defs.ROAM_DISTANCE, "Rundgang bleibt in der erlaubten Länge")
+	for i in 700:
+		c.walker_ai._update(w)
+		if not c.walkers.has(w.id):
+			break
+	check(g.near.services.has("water") and g.far.services.has("water"), "Ein Rundgang erreicht beide Enden der Straße")
+	check(not c.walkers.has(w.id), "Danach kehrt die Wasserträgerin heim")
+	# frisch Versorgtes zieht niemanden an
+	g.near.services["water"] = Defs.SERVICE_DURATION
+	g.far.services["water"] = 0
+	c.tick += Defs.SERVICE_DURATION
+	w = c.walker_ai._spawn("water_carrier", "roam", g.well, g.well.access)
+	w.service = "water"
+	c.walker_ai._start_tour(w)
+	check(w.path[1].x > w.path[0].x, "Der Weg führt zuerst zum unversorgten Haus")
+
+
+func test_archway() -> void:
+	var g := _gated_city()
+	var c: City = g.c
+	var o: Vector2i = g.o
+	var a: Vector2i = g.arch
+	check(not c.decor.can_place("archway", a.x, a.y - 1), "Torbogen braucht eine Straße")
+	c.history.begin("Torbogen")
+	check(c.decor.place("archway", a.x, a.y) and c.decor.gate(a.x, a.y) == 10, "Torbogen steht quer auf der Straße")
+	c.history.commit()
+	check(not c.decor.can_place("wall_stone", a.x, a.y), "Eine Mauer ersetzt ihn nicht")
+	var west := a - Vector2i(3, 0)
+	var east := a + Vector2i(3, 0)
+	check(not c.connected(west, east, "priest") and c.road_path(west, east, "priest").is_empty(), "Dienstleister sind zunächst ausgesperrt")
+	check(c.connected(west, east, "cart") and c.road_path(west, east, "cart").size() == 7, "Karren fahren hindurch")
+	check(c.connected(west, a, "priest") and c.connected(a, east, "priest"), "Der Bogen selbst ist von beiden Seiten erreichbar")
+	check(not c.road_path(west, east).is_empty() and not c.road_grid.is_point_solid(a), "Die Wegsuche sperrt nur für den Augenblick")
+	# Reichweite und Rundgang enden am Bogen
+	var field: PackedByteArray = c.reach_of(g.well).field
+	check(field[c.map.idx(west.x, west.y)] == 255 and field[c.map.idx(east.x, east.y)] == 0, "Einzugsgebiet endet am Torbogen")
+	var past := false
+	for i in 1500:
+		c.walker_ai.update_all()
+		c.tick += 1
+		if c.tick % 10 == 0:
+			c.walker_ai.service_building(g.well)
+		for w: Walker in c.walkers.values():
+			past = past or w.type == "water_carrier" and w.tile.x >= a.x
+	check(g.near.services.has("water") and not g.far.services.has("water") and not past, "Wasserträgerinnen bleiben diesseits")
+	# Durchgang freigeben, zurücknehmen, speichern
+	c.history.begin("Durchgang ändern")
+	c.decor.set_gate(a.x, a.y, Defs.PASS_ALL & ~Defs.pass_bits["water_carrier"])
+	c.history.commit()
+	check(c.connected(west, east, "water_carrier") and not c.connected(west, east, "cart"), "Jede Gruppe lässt sich einzeln einstellen")
+	var again := City.from_dict(JSON.parse_string(JSON.stringify(c.to_dict())))
+	check(again.map.gates == c.map.gates and not again.connected(west, east, "cart") and again.connected(west, east, "water_carrier"), "Einstellung übersteht das Speichern")
+	c.history.undo()
+	check(c.map.gates[c.map.idx(a.x, a.y)] == Defs.PASS_SERVICES and c.connected(west, east, "cart"), "Einstellung lässt sich zurücknehmen")
+	# Kopieren nimmt die Einstellung mit
+	c.decor.set_gate(a.x, a.y, 5)
+	var bp := Blueprint.take(c, Rect2i(a - Vector2i(1, 0), Vector2i(3, 1)))
+	var at := o + Vector2i(2, 9)
+	check(bp.check(c, at).all(func(e): return e[2]) and bp.build(c, at) == 4 and c.map.gates[c.map.idx(at.x + 1, at.y)] == 5, "Kopie behält die Einstellung")
+	c.history.undo()
+	check(not c.decor.is_arch(a.x, a.y) and c.map.gates[c.map.idx(a.x, a.y)] == 0 and c.connected(west, east, "priest"), "Torbogen lässt sich zurücknehmen")
+
+
+func test_archway_strands_nobody() -> void:
+	var g := _gated_city()
+	var c: City = g.c
+	var a: Vector2i = g.arch
+	c.decor.place("archway", a.x, a.y)
+	c.decor.set_gate(a.x, a.y, 0)
+	# beim Sperren schon jenseits: kommt trotzdem heim
+	var w := c.walker_ai._spawn("water_carrier", "roam", g.well, a + Vector2i(5, 0))
+	w.service = "water"
+	c.decor.set_gate(a.x, a.y, Defs.PASS_ALL)
+	c.walker_ai._return_home(w)
+	for i in 300:
+		c.walker_ai._update(w)
+		if w.tile == g.well.access:
+			break
+	check(w.tile == g.well.access, "Wer ausgesperrt wurde, findet nach Hause")
+	# zum Feuer führt der Weg auch durch gesperrte Bögen
+	var v := c.walker_ai._spawn("prefect", "roam", g.well, g.well.access)
+	check(c.walker_ai._send_to_fire(v, g.far), "Vigiles kommen immer zum Feuer")
+	var arrived := false
+	for i in 200:
+		c.walker_ai._update(v)
+		arrived = arrived or v.tile == g.far.access
+	check(arrived, "Vigiles laufen durch den Torbogen")
+	# Einwanderer
+	var lot := c.place("house", a.x + 3, a.y - 2)
+	check(not c.connected(a - Vector2i(5, 0), lot.access, "immigrant"), "Einwanderer lassen sich aussperren")
 
 
 func test_paving_and_props() -> void:
@@ -1128,16 +1241,16 @@ func test_monuments_and_harbour() -> void:
 	check(Boats.target(boats._homes, 1.0) < Boats.target(boats._homes, 0.0), "Nachts sind weniger Boote unterwegs")
 
 
-func _free_spot(c: City, size: int) -> Vector2i:
+func _free_spot(c: City, size: int, depth := 0) -> Vector2i:
 	for y in range(20, 100):
 		for x in range(20, 100):
-			if _all_free(c, x, y, size):
+			if _all_free(c, x, y, size, depth):
 				return Vector2i(x, y)
 	return Vector2i(-1, -1)
 
 
-func _all_free(c: City, x: int, y: int, size: int) -> bool:
-	for j in size:
+func _all_free(c: City, x: int, y: int, size: int, depth := 0) -> bool:
+	for j in (depth if depth > 0 else size):
 		for i in size:
 			if not c.can_place_road(x + i, y + j) or not c.can_place("well", x + i, y + j, true).ok:
 				return false

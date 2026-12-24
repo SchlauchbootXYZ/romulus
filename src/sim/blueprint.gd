@@ -5,7 +5,7 @@ extends RefCounted
 
 var size := Vector2i.ZERO
 var ways: Array = []                  ## [Feld, Belag, Muster]
-var lines: Array = []                 ## [Feld, Art]
+var lines: Array = []                 ## [Feld, Art, Sperren eines Torbogens]
 var buildings: Array = []             ## {t, at, s, rot, look}
 var props: Array = []                 ## {k, at: Vector2, r}
 
@@ -24,9 +24,9 @@ static func take(city: City, r: Rect2i) -> Blueprint:
 			if m.roads[i] != 0 and not m.is_water(x, y):
 				bp.ways.append([at, m.roads[i], m.paving[i]])
 			if m.barriers[i] != 0:
-				bp.lines.append([at, Decor.BARRIERS[m.barriers[i]]])
+				bp.lines.append([at, Decor.BARRIERS[m.barriers[i]], m.gates[i]])
 			elif m.pools[i] != 0:
-				bp.lines.append([at, Decor.BASIN])
+				bp.lines.append([at, Decor.BASIN, 0])
 			var b := city.building_at(x, y)
 			if b == null or seen.has(b.id) or b.kind == "ruin" or not r.encloses(b.rect()) or b.def.get("unique", false):
 				continue
@@ -49,7 +49,7 @@ func turned() -> Blueprint:
 	for e: Array in ways:
 		bp.ways.append([Vector2i(e[0].y, w - 1 - e[0].x), e[1], e[2]])
 	for e: Array in lines:
-		bp.lines.append([Vector2i(e[0].y, w - 1 - e[0].x), e[1]])
+		bp.lines.append([Vector2i(e[0].y, w - 1 - e[0].x), e[1], e[2]])
 	for e: Dictionary in buildings:
 		bp.buildings.append({"t": e.t, "at": Vector2i(e.at.y, w - e.at.x - e.s), "s": e.s, "rot": (e.rot + 1) % 4, "look": e.look})
 	for e: Dictionary in props:
@@ -95,13 +95,17 @@ func check(city: City, at: Vector2i) -> Array:
 	var planned := {}
 	for e: Array in lines:
 		planned[at + e[0]] = true
+	var paved := {}
 	for e: Array in ways:
 		var t: Vector2i = at + e[0]
+		paved[t] = true
 		var ok := city.can_place_plaza(t.x, t.y) if e[1] == CityMap.PLAZA else city.can_place_road(t.x, t.y) or city.map.has_road(t.x, t.y)
 		out.append(["way", t, ok, e])
 	for e: Array in lines:
 		var t: Vector2i = at + e[0]
-		out.append(["line", t, city.decor.can_place(e[1], t.x, t.y, planned), e])
+		# Torbögen brauchen eine Straße; entsteht sie erst mit, zählt nur der Baugrund
+		var type: String = "wall_stone" if e[1] == Decor.ARCH and paved.has(t) and not city.map.has_road(t.x, t.y) else e[1]
+		out.append(["line", t, city.decor.can_place(type, t.x, t.y, planned), e])
 	for e: Dictionary in buildings:
 		var t: Vector2i = at + e.at
 		out.append(["building", t, city.can_place(e.t, t.x, t.y).ok, e])
@@ -132,7 +136,10 @@ func build(city: City, at: Vector2i) -> int:
 			city.set_look(b, e.look)
 			n += 1
 	for e: Array in lines:
-		n += int(city.decor.place(e[1], at.x + e[0].x, at.y + e[0].y))
+		var t: Vector2i = at + e[0]
+		if city.decor.place(e[1], t.x, t.y):
+			city.decor.set_gate(t.x, t.y, e[2])
+			n += 1
 	for e: Dictionary in props:
 		n += int(city.decor.put(e.k, Vector2(at) + e.at, e.r))
 	return n

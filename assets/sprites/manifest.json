@@ -1019,6 +1019,74 @@
    236
   ]
  },
+ "archway_gate_10": {
+  "anchor": [
+   134.0,
+   203.13
+  ],
+  "file": "archway_gate_10.webp",
+  "footprint": [
+   1,
+   1
+  ],
+  "relief": true,
+  "res": 4,
+  "size": [
+   268,
+   338
+  ],
+  "top": 27
+ },
+ "archway_gate_10_s": {
+  "anchor": [
+   134.94,
+   203.13
+  ],
+  "file": "archway_gate_10_s.webp",
+  "footprint": [
+   1,
+   1
+  ],
+  "res": 4,
+  "size": [
+   392,
+   338
+  ]
+ },
+ "archway_gate_5": {
+  "anchor": [
+   134.0,
+   203.08
+  ],
+  "file": "archway_gate_5.webp",
+  "footprint": [
+   1,
+   1
+  ],
+  "relief": true,
+  "res": 4,
+  "size": [
+   268,
+   338
+  ],
+  "top": 27
+ },
+ "archway_gate_5_s": {
+  "anchor": [
+   134.96,
+   203.08
+  ],
+  "file": "archway_gate_5_s.webp",
+  "footprint": [
+   1,
+   1
+  ],
+  "res": 4,
+  "size": [
+   392,
+   338
+  ]
+ },
  "ball_court": {
   "anchor": [
    198.18,

@@ -329,6 +329,34 @@ def gate_colonnade(p, M, rng):
         lib.sphere(x, y, z + 0.035, 0.032, M["gold"], seg=12, rings=8)
 
 
+def archway(p, M, rng):
+    """Straßensperre: Torbogen aus Ziegeln mit Ziegeldach, im Bogen ein hochgezogenes Fallgitter."""
+    ww.arch_wall(p, -0.5, 0.5, -0.32, 0.32, 0.60, 1.10, 0.150, M["brick"])
+    for s in (-1, 1):
+        u0, u1 = sorted((s * 0.5, s * 0.32))
+        ww.bar(p, u0, u1, -0.185, 0.185, 0, 0.13, M["stone_dark"], 0.008)
+        ww.bar(p, u0, u1, -0.168, 0.168, 0.57, 0.615, M["travertine"], 0.006)
+        for w in (-1, 1):      # rotes Banner an jedem Pfeiler
+            ww.bar(p, s * 0.412 - 0.052, s * 0.412 + 0.052, *sorted((w * 0.158, w * 0.170)), 0.70, 0.985, M["canvas_red"])
+            ww.bar(p, s * 0.412 - 0.052, s * 0.412 + 0.052, *sorted((w * 0.159, w * 0.173)), 0.725, 0.745, M["gold"])
+            a, b = p(s * 0.412 - 0.066, w * 0.170, 0.99), p(s * 0.412 + 0.066, w * 0.170, 0.99)
+            bd.limb(a, b, 0.009, M["bronze"], 0.009)
+    # Fallgitter, so hoch gezogen, dass Karren darunter durchpassen
+    for i in range(-3, 4):
+        u = i * 0.088
+        x, y, _ = p(u, 0, 0)
+        top = 0.60 + math.sqrt(max(0.32 ** 2 - u * u, 0.0))
+        lib.cylinder(x, y, 0.655, top + 0.01, 0.011, M["iron"], seg=8)
+        lib.cone(x, y, 0.655, 0.615, 0.014, M["iron"], seg=8)
+    for z in (0.69, 0.78, 0.87):
+        half = math.sqrt(max(0.32 ** 2 - (z - 0.60) ** 2, 0.0))
+        ww.bar(p, -half, half, -0.010, 0.010, z - 0.010, z + 0.010, M["iron"])
+    ww.bar(p, -0.5, 0.5, -0.185, 0.185, 1.10, 1.15, M["travertine"], 0.006)
+    a, b = p(-0.5, -0.17, 0), p(0.5, 0.17, 0)
+    along = abs(p(1, 0, 0)[0] - p(0, 0, 0)[0]) > 0.5
+    lib.gable_roof(min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1]), 1.15, 0.17, M["tiles"], axis="x" if along else "y", over=0.045, gable_mat=M["brick"])
+
+
 GATES = {"wall_stone": gate_wall, "hedge_row": gate_hedge, "fence": gate_fence, "balustrade": gate_baluster, "colonnade": gate_colonnade}
 
 
@@ -730,6 +758,13 @@ def render_all(out_dir, manifest, only=None):
             lib.clear()
             GATES[kind](ww.placer((1, 0) if run == 5 else (0, 1)), M, random.Random(3))
             split(out_dir, manifest, key, (1, 1))
+    for run in (5, 10):
+        key = "archway_gate_%d" % run
+        if only and not key.startswith(only):
+            continue
+        lib.clear()
+        archway(ww.placer((1, 0) if run == 5 else (0, 1)), M, random.Random(3))
+        split(out_dir, manifest, key, (1, 1))
     lib.set_resolution(5)
     for name, fn in PROPS.items():
         for turn in range(4):

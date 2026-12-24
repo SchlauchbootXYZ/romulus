@@ -18,6 +18,7 @@ var aqueducts := PackedByteArray()    ## 0, Aqueducts.DRY, Aqueducts.WET
 var barriers := PackedByteArray()     ## Mauern, Hecken, Zäune: Index in Decor.BARRIERS
 var paving := PackedByteArray()       ## Muster der Plätze: Index in Decor.PAVINGS
 var pools := PackedByteArray()        ## 1 = Zierbecken oder Kanal
+var gates := PackedInt32Array()       ## Torbögen: ausgesperrte Gruppen als Bits (Defs.PASS_GROUPS)
 var occupant := PackedInt32Array()    ## Gebäude-ID (0 = frei); Straßen belegen nicht
 var water_dist := PackedByteArray()   ## Abstand zum nächsten Wasserfeld (0 = Wasser)
 var desirability := PackedFloat32Array()
@@ -40,6 +41,7 @@ func _init(n: int = 128) -> void:
 	barriers.resize(count)
 	paving.resize(count)
 	pools.resize(count)
+	gates.resize(count)
 	occupant.resize(count)
 	water_dist.resize(count)
 	desirability.resize(count)
@@ -139,6 +141,7 @@ func to_dict() -> Dictionary:
 		"barriers": Marshalls.raw_to_base64(barriers),
 		"paving": Marshalls.raw_to_base64(paving),
 		"pools": Marshalls.raw_to_base64(pools),
+		"gates": Marshalls.raw_to_base64(gates.to_byte_array()),
 		"heights": Marshalls.raw_to_base64(heights),
 		"entry": [entry.x, entry.y], "exit": [exit.x, exit.y],
 		"sea_entry": [sea_entry.x, sea_entry.y],
@@ -158,6 +161,8 @@ static func from_dict(d: Dictionary) -> CityMap:
 		m.barriers = Marshalls.base64_to_raw(d.barriers)
 		m.paving = Marshalls.base64_to_raw(d.paving)
 		m.pools = Marshalls.base64_to_raw(d.pools)
+	if d.has("gates"):
+		m.gates = Marshalls.base64_to_raw(d.gates).to_int32_array()
 	if d.has("heights"):        # ältere Spielstände haben flaches Land
 		m.heights = Marshalls.base64_to_raw(d.heights)
 	m.entry = Vector2i(int(d.entry[0]), int(d.entry[1]))

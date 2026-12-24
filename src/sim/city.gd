@@ -54,6 +54,8 @@ var creative := false                  ## bauen ohne Kosten, Baustoffe und Räng
 var road_grid := AStarGrid2D.new()
 var water_grid := AStarGrid2D.new()
 var road_comp := PackedInt32Array()    ## Zusammenhangskomponente je Straßenfeld (0 = keine Straße)
+var _barred: Dictionary = {}           ## Gruppen-Bit -> gesperrte Torbögen (Array[Vector2i]), nur nicht leere
+var _gate_comps: Dictionary = {}       ## Gruppen-Bit -> Zusammenhang des Straßennetzes ohne diese Torbögen
 var _roads_dirty := true
 var _desir_dirty := true
 var _labor_dirty := true
@@ -106,6 +108,7 @@ func _init_common() -> void:
 				road_grid.set_point_solid(Vector2i(x, y), false)
 				_apply_path_weight(x, y)
 			water_grid.set_point_solid(Vector2i(x, y), not map.is_water(x, y))
+	gates_changed()
 	_recompute_roads()
 	aqueducts.recompute()
 	aqueducts.serve()
@@ -163,21 +166,73 @@ func comp_of(t: Vector2i) -> int:
 	return road_comp[map.idx(t.x, t.y)]
 
 
-func connected(a: Vector2i, b: Vector2i) -> bool:
+## who: Walker-Art, für die der Weg offen sein muss; "" beachtet keine Torbögen.
+func connected(a: Vector2i, b: Vector2i, who := "") -> bool:
 	var ca := comp_of(a)
-	return ca != 0 and ca == comp_of(b)
+	if ca == 0 or ca != comp_of(b):
+		return false
+	var bit := int(Defs.pass_bits.get(who, 0))
+	if a == b or not _barred.has(bit):
+		return true
+	var ends := _sides_of(b, bit)
+	return _sides_of(a, bit).any(func(c: int) -> bool: return c in ends)
 
 
-func road_path(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
+func road_path(from: Vector2i, to: Vector2i, who := "") -> Array[Vector2i]:
 	if from == to:
 		return [from]
-	if not connected(from, to):
+	if not connected(from, to, who):
 		return []
-	return road_grid.get_id_path(from, to)
+	# Wer im Torbogen steht oder dort hinein will, durchquert ihn nicht
+	var shut: Array = _barred.get(int(Defs.pass_bits.get(who, 0)), []).filter(func(t: Vector2i) -> bool: return t != from and t != to)
+	for t: Vector2i in shut:
+		road_grid.set_point_solid(t, true)
+	var path := road_grid.get_id_path(from, to)
+	for t: Vector2i in shut:
+		road_grid.set_point_solid(t, false)
+	return path
 
 
 func entry_connected(t: Vector2i) -> bool:
 	return connected(t, map.entry)
+
+
+# ---------------------------------------------------------------- Torbögen
+## Darf diese Walker-Art das Straßenfeld betreten?
+func may_enter(who: String, t: Vector2i) -> bool:
+	return _barred.is_empty() or map.gates[map.idx(t.x, t.y)] & int(Defs.pass_bits.get(who, 0)) == 0
+
+
+func gates_changed() -> void:
+	_barred.clear()
+	_gate_comps.clear()
+	for i in map.gates.size():
+		if map.gates[i] == 0:
+			continue
+		if map.roads[i] == 0 or map.barriers[i] != Decor.BARRIERS.find(Decor.ARCH):
+			map.gates[i] = 0      # der Bogen selbst ist verschwunden
+			continue
+		for k in Defs.PASS_GROUPS.size():
+			var bit := 1 << k
+			if map.gates[i] & bit:
+				if not _barred.has(bit):
+					_barred[bit] = []
+				_barred[bit].append(Vector2i(i % map.size, i / map.size))
+
+
+## Teile des Straßennetzes, zu denen ein Feld für diese Gruppe gehört. Ein gesperrter Torbogen grenzt an beide Seiten.
+func _sides_of(t: Vector2i, bit: int) -> Array:
+	if not _gate_comps.has(bit):
+		_gate_comps[bit] = _components(bit)
+	var comps: PackedInt32Array = _gate_comps[bit]
+	if map.gates[map.idx(t.x, t.y)] & bit == 0:
+		return [comps[map.idx(t.x, t.y)]]
+	var out := []
+	for d: Vector2i in Walker.DIRS:
+		var q := t + d
+		if map.has_road(q.x, q.y) and comps[map.idx(q.x, q.y)] != 0:
+			out.append(comps[map.idx(q.x, q.y)])
+	return out
 
 
 # ================================================================ Bauen
@@ -515,6 +570,7 @@ func map_restored(r: Rect2i, relief: bool) -> void:
 			_apply_path_weight(x, y)
 	_roads_dirty = true
 	_desir_dirty = true
+	gates_changed()
 	aqueducts.recompute()
 	if relief:
 		heights_changed.emit()
@@ -798,16 +854,25 @@ func earn(amount: int, category: String) -> void:
 # ================================================================ Straßennetz
 func _recompute_roads() -> void:
 	_roads_dirty = false
+	road_comp = _components()
+	_gate_comps.clear()
+	for b: Building in buildings.values():
+		_update_access(b)
+	_labor_dirty = true
+
+
+## Zusammenhängende Teile des Straßennetzes; bit: Gruppe, für die gesperrte Torbögen als Lücke zählen
+func _components(bit := 0) -> PackedInt32Array:
 	var n := map.size
-	road_comp.resize(n * n)
-	road_comp.fill(0)
+	var out := PackedInt32Array()
+	out.resize(n * n)
 	var comp := 0
 	for start in n * n:
-		if map.roads[start] == 0 or road_comp[start] != 0:
+		if map.roads[start] == 0 or out[start] != 0 or map.gates[start] & bit:
 			continue
 		comp += 1
 		var stack: Array[int] = [start]
-		road_comp[start] = comp
+		out[start] = comp
 		while not stack.is_empty():
 			var c: int = stack.pop_back()
 			var cx := c % n
@@ -818,12 +883,10 @@ func _recompute_roads() -> void:
 				if nx < 0 or ny < 0 or nx >= n or ny >= n:
 					continue
 				var ni := ny * n + nx
-				if map.roads[ni] != 0 and road_comp[ni] == 0:
-					road_comp[ni] = comp
+				if map.roads[ni] != 0 and out[ni] == 0 and not map.gates[ni] & bit:
+					out[ni] = comp
 					stack.append(ni)
-	for b: Building in buildings.values():
-		_update_access(b)
-	_labor_dirty = true
+	return out
 
 
 func _update_access(b: Building) -> void:
@@ -961,7 +1024,7 @@ func _update_houses() -> void:
 				b.services.erase(s)
 		b.tax_timer = maxi(0, b.tax_timer - dt)
 		if b.level == 0:
-			b.missing = "Wartet auf Einwanderer" if has_access(b) else "Kein Straßenanschluss"
+			b.missing = "Kein Straßenanschluss" if not has_access(b) else "Ein Torbogen sperrt die Einwanderer aus" if _shut_out(b) else "Wartet auf Einwanderer"
 			continue
 		# Verbrauch
 		if b.pop > 0:
@@ -1166,8 +1229,13 @@ func _count_population() -> void:
 				patricians += b.pop
 
 
+## Führt zwar eine Straße zur Via, aber nur durch einen für Einwanderer gesperrten Torbogen?
+func _shut_out(b: Building) -> bool:
+	return entry_connected(b.access) and not connected(map.entry, b.access, "immigrant")
+
+
 func _immigration_room(b: Building) -> int:
-	if not b.is_house() or not has_access(b) or b.burning > 0 or not entry_connected(b.access):
+	if not b.is_house() or not has_access(b) or b.burning > 0 or not connected(map.entry, b.access, "immigrant"):
 		return 0
 	if b.level == 0 and b.house_type() == "patrician" and house_meets(b, 1) != "":
 		return 0
@@ -1326,6 +1394,7 @@ func reach_of(b: Building) -> Dictionary:
 		if not has_access(b):
 			return {"kind": "", "field": field}
 		field.resize(n * n)
+		var who: String = "market_lady" if b.kind == "market" else b.def.walker
 		var open: Array[Vector2i] = [b.access]
 		field[map.idx(b.access.x, b.access.y)] = 255
 		for step_ in Defs.ROAM_DISTANCE:
@@ -1333,7 +1402,7 @@ func reach_of(b: Building) -> Dictionary:
 			for t in open:
 				for d: Vector2i in Walker.DIRS:
 					var q := t + d
-					if map.in_bounds(q.x, q.y) and map.has_road(q.x, q.y) and field[map.idx(q.x, q.y)] == 0:
+					if map.has_road(q.x, q.y) and field[map.idx(q.x, q.y)] == 0 and may_enter(who, q):
 						field[map.idx(q.x, q.y)] = 255
 						next.append(q)
 			open = next

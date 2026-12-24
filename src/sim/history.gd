@@ -7,7 +7,7 @@ extends RefCounted
 signal changed
 
 const LIMIT := 60
-const LAYERS := ["terrain", "trees", "roads", "paving", "barriers", "pools", "aqueducts", "heights"]
+const LAYERS := ["terrain", "trees", "roads", "paving", "barriers", "pools", "gates", "aqueducts", "heights"]
 
 var city: City
 var _undo: Array[Dictionary] = []
@@ -106,8 +106,8 @@ func _finish() -> Dictionary:
 		if d != 0:
 			e.goods[g] = int(e.goods.get(g, 0)) + d
 	for l: String in LAYERS:
-		var now: PackedByteArray = city.map.get(l)
-		var old: PackedByteArray = o.layers[l]
+		var now: Variant = city.map.get(l)      # Bytes, bei „gates“ ganze Zahlen
+		var old: Variant = o.layers[l]
 		if now == old:
 			continue
 		var diff := []
@@ -156,7 +156,7 @@ func _revert(e: Dictionary) -> void:
 	var area := Rect2i()
 	var relief := false
 	for l: String in e.tiles:
-		var layer: PackedByteArray = map.get(l)
+		var layer: Variant = map.get(l)
 		for d: Array in e.tiles[l]:
 			var i: int = d[0]
 			# Was inzwischen anders bebaut wurde, bleibt, wie es ist
