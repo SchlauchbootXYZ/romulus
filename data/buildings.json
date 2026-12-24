@@ -18,7 +18,7 @@
 	},
 	"aqueduct": {
 		"name": "Aquädukt", "category": "water_health", "kind": "aqueduct", "size": 1, "cost": 8, "materials": { "stone": 2 }, "rank": 1,
-		"desc": "Leitet Wasser vom Schöpfwerk zum Nymphäum. Lässt sich als Strecke ziehen und führt auf Bögen quer über Straßen und Flüsse."
+		"desc": "Leitet Wasser vom Schöpfwerk zum Nymphäum. Lässt sich als Strecke ziehen und führt auf Bögen quer über Straßen und Flüsse. Wasser fließt eben oder bergab, nie bergauf."
 	},
 	"waterwheel": {
 		"name": "Schöpfwerk", "category": "water_health", "kind": "waterworks", "size": 2, "cost": 120, "materials": { "timber": 20, "stone": 10 }, "rank": 1,

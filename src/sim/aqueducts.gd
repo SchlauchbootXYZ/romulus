@@ -1,7 +1,7 @@
 class_name Aqueducts
 extends RefCounted
 ## Wasserleitungen: Ein Schöpfwerk am Wasser speist die angeschlossenen Aquädukt-Felder, diese speisen
-## Nymphäen. Ein Nymphäum mit fließendem Wasser versorgt alle Häuser im Umkreis ohne Wasserträgerinnen.
+## Nymphäen. Das Wasser läuft dabei nur eben oder bergab. Ein Nymphäum mit fließendem Wasser versorgt alle Häuser im Umkreis ohne Wasserträgerinnen.
 
 signal changed
 
@@ -14,6 +14,7 @@ const FIRE_FACTOR := 0.5              ## Löschwasser in der Nähe: Brandgefahr 
 var city: City
 var map: CityMap
 var fed: Dictionary = {}              ## Nymphäum-ID -> true, wenn Wasser ankommt
+var reached: Dictionary = {}          ## Nymphäum-ID -> true, wenn die Leitung bis hierher fällt, auch ohne freies Schöpfwerk
 var supplied: Dictionary = {}         ## Gebäude-ID -> true im Umkreis eines laufenden Nymphäums
 
 
@@ -99,53 +100,126 @@ func mask(x: int, y: int, planned := {}) -> int:
 	return m
 
 
+## Höhe eines Feldes: Summe seiner vier Ecken in Schritten. Am Hang liegt sie zwischen den Terrassen.
+func level(t: Vector2i) -> int:
+	var w := map.size + 1
+	var i := t.y * w + t.x
+	return map.heights[i] + map.heights[i + 1] + map.heights[i + w] + map.heights[i + w + 1]
+
+
+## Wasser läuft eben weiter oder bergab, nie bergauf.
+func runs_down(from: Vector2i, to: Vector2i) -> bool:
+	return level(to) <= level(from)
+
+
+## Alles, was das Wasser von einem Schöpfwerk aus erreicht: Leitungsfelder und Bauwerke, die nächsten zuerst.
+## planned: Felder (Vector2i -> true), die schon mitgerechnet werden, obwohl sie erst geplant sind.
+func flow(wheel: Building, planned := {}) -> Dictionary:
+	var tiles := {}
+	var works := {wheel.id: true}
+	var queue: Array[Vector2i] = []       # Felder, aus denen Wasser weiterläuft
+	for x in wheel.size:
+		for y in wheel.size:
+			queue.append(Vector2i(wheel.x + x, wheel.y + y))
+	var head := 0
+	while head < queue.size():
+		var from := queue[head]
+		head += 1
+		for d: Vector2i in Walker.DIRS:
+			var t := from + d
+			if tiles.has(t) or not map.in_bounds(t.x, t.y) or not runs_down(from, t):
+				continue
+			if has(t.x, t.y) or planned.has(t):
+				tiles[t] = true
+				queue.append(t)
+				continue
+			var b := city.building_at(t.x, t.y)
+			if b and b.kind == "waterworks" and b.burning == 0 and not works.has(b.id):
+				works[b.id] = true
+				for x in b.size:
+					for y in b.size:
+						queue.append(Vector2i(b.x + x, b.y + y))
+	return {"tiles": tiles, "works": works}
+
+
+func _running_wheels() -> Array:
+	return city.buildings_of_kind("waterworks").filter(func(b: Building) -> bool: return b.type == "waterwheel" and b.burning == 0)
+
+
+## Felder, die mit den geplanten Bögen Wasser führen würden
+func preview(planned: Dictionary) -> Dictionary:
+	var wet := {}
+	for w: Building in _running_wheels():
+		wet.merge(flow(w, planned).tiles)
+	return wet
+
+
+## Steht das Feld neben Wasser, das nur bergauf hineinkäme? wet: Felder, die Wasser führen
+func is_uphill(t: Vector2i, wet: Dictionary) -> bool:
+	if wet.has(t):
+		return false
+	for d: Vector2i in Walker.DIRS:
+		var from := t + d
+		if not map.in_bounds(from.x, from.y) or runs_down(from, t):
+			continue
+		var b := city.building_at(from.x, from.y)
+		if wet.has(from) or b and b.type == "waterwheel" and b.burning == 0:
+			return true
+	return false
+
+
+## Felder, die gerade Wasser führen
+func wet_tiles() -> Dictionary:
+	var out := {}
+	for i in map.aqueducts.size():
+		if map.aqueducts[i] == WET:
+			out[Vector2i(i % map.size, i / map.size)] = true
+	return out
+
+
 ## Verfolgt das Wasser von den Schöpfwerken aus durch das Netz.
 func recompute() -> void:
 	var before := fed
 	fed = {}
+	reached = {}
 	for i in map.aqueducts.size():
 		if map.aqueducts[i] == WET:
 			map.aqueducts[i] = DRY
-	var works := city.buildings_of_kind("waterworks")
-	var seen := {}
-	for w: Building in works:
-		if w.type != "waterwheel" or seen.has(w.id) or w.burning > 0:
-			continue
-		var wheels := 0
-		var fountains := []
-		var queue: Array = [w]
-		seen[w.id] = true
-		while not queue.is_empty():
-			var node: Variant = queue.pop_front()
-			var tiles: Array = []
-			if node is Building:
-				if node.type == "waterwheel":
-					wheels += 1
-				else:
-					fountains.append(node)
-				tiles = border(node)
-			else:
-				for d: Vector2i in Walker.DIRS:
-					tiles.append(node + d)
-			for t: Vector2i in tiles:
-				if not map.in_bounds(t.x, t.y):
-					continue
-				var i := map.idx(t.x, t.y)
-				if map.aqueducts[i] == DRY:
-					map.aqueducts[i] = WET
-					queue.append(t)
-				elif map.aqueducts[i] == 0:
-					var b := city.building_at(t.x, t.y)
-					if b and b.kind == "waterworks" and b.burning == 0 and not seen.has(b.id):
-						seen[b.id] = true
-						queue.append(b)
-		for k in mini(fountains.size(), wheels * FOUNTAINS_PER_WHEEL):
-			fed[fountains[k].id] = true
+	var sources := {}                     # Nymphäum-ID -> Schöpfwerke, deren Wasser es erreicht
+	for w: Building in _running_wheels():
+		var f := flow(w)
+		for t: Vector2i in f.tiles:
+			map.aqueducts[map.idx(t.x, t.y)] = WET
+		for id in f.works:
+			if city.buildings[id].type == "nymphaeum":
+				reached[id] = true
+				sources.get_or_add(id, []).append(w.id)
+	var loads := {}                        # Schöpfwerk-ID -> Nymphäen, die es speist
+	for id in sources:
+		if _assign(id, sources, loads, {}):
+			fed[id] = true
 	for id in before:
 		if not fed.has(id) and city.buildings.has(id):
 			var b: Building = city.buildings[id]
 			city.message.emit("Das Nymphäum liegt trocken – die Wasserleitung ist unterbrochen.", "warn", Vector2i(b.x, b.y))
 	changed.emit()
+
+
+## Teilt dem Nymphäum ein Schöpfwerk zu. Ist keines frei, weicht ein anderes Nymphäum auf ein weiteres Schöpfwerk aus.
+func _assign(id: int, sources: Dictionary, loads: Dictionary, tried: Dictionary) -> bool:
+	for w: int in sources[id]:
+		if tried.has(w):
+			continue
+		tried[w] = true
+		var served: Array = loads.get_or_add(w, [])
+		if served.size() < FOUNTAINS_PER_WHEEL:
+			served.append(id)
+			return true
+		for k in served.size():
+			if _assign(served[k], sources, loads, tried):
+				served[k] = id
+				return true
+	return false
 
 
 static func border(b: Building) -> Array:
@@ -173,7 +247,7 @@ func serve() -> void:
 					b.services["water"] = Defs.SERVICE_DURATION
 
 
-## Leitungsfelder und Nymphäen, die mit b verbunden sind
+## Leitungsfelder und Bauwerke, die mit b verbunden sind, auch wenn das Wasser dorthin bergauf müsste
 func network(b: Building) -> Dictionary:
 	var tiles := {}
 	var works := {b.id: true}
