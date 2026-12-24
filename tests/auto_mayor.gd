@@ -6,8 +6,10 @@ const GAP := 7                       ## ein Häuserblock mit 6×6 Feldern und ei
 const SERVICES := ["water", "religion", "health", "education", "theater", "baths", "library", "arena"]
 const SERVICE_TYPES := {"water": "well", "health": "doctor", "education": "school", "theater": "theater", "baths": "baths",
 		"library": "library", "arena": "amphitheater"}
-const CHAINS := {"pottery": ["clay", "clay_pit", "pottery"], "oil": ["olives", "farm_olives", "oil_press"],
-		"furniture": ["timber", "lumber_camp", "carpenter"], "wine": ["grapes", "farm_vines", "winery"], "weapons": ["iron", "iron_mine", "smithy"]}
+## Ware -> Betriebe vom Rohstoff bis zum Endprodukt
+const CHAINS := {"bread": ["farm_wheat", "mill", "bakery"], "pottery": ["clay_pit", "pottery"], "oil": ["farm_olives", "oil_press"],
+		"furniture": ["lumber_camp", "carpenter"], "clothes": ["sheep_farm", "weaver", "fullery"], "wine": ["farm_vines", "winery"],
+		"weapons": ["iron_mine", "lumber_camp", "charcoal_kiln", "smelter", "smithy"]}
 const PRODUCER := {"timber": "lumber_camp", "stone": "stone_quarry", "clay": "clay_pit", "marble": "marble_quarry"}
 const LUXURY := ["residence", "victory_column", "senate", "basilica", "rotunda", "circus", "triumphal_arch", "colossus", "temple_precinct", "palace"]
 
@@ -317,6 +319,15 @@ func _yearly(type: String) -> float:
 	return out
 
 
+## Jahresbedarf aller Werkstätten an einer Ware
+func _demand(good: String) -> float:
+	var out := 0.0
+	for b: Building in city.buildings.values():
+		if b.def.inputs.has(good):
+			out += 12.0 * Defs.TICKS_PER_MONTH / float(b.def.cycle) * float(b.def.inputs[good]) * 0.9
+	return out
+
+
 func _recent(key: String, months: int) -> bool:
 	return city.month_index() - int(_last.get(key, -99)) < months
 
@@ -361,7 +372,7 @@ func _next_step() -> bool:
 	for type: String in ["well", "prefecture", "engineer"]:
 		if _count(type) == 0:
 			return build_near(type, start + Vector2i(3, 3))
-	var food := _yearly("farm_wheat") + _yearly("farm_vegetables") + _yearly("fishing_wharf") + _yearly("pig_farm")
+	var food := _yearly("farm_wheat") + _yearly("farm_vegetables") + _yearly("fishing_wharf") + _yearly("pig_farm") + _yearly("bakery") - minf(_yearly("mill"), _yearly("farm_wheat"))
 	if food < (people + room * 0.5) * Defs.FOOD_PER_PERSON_YEAR * 1.3 and not (idle < 0 and _recent("food", 3)):
 		var kinds := ["farm_wheat", "farm_vegetables", "fishing_wharf", "pig_farm"]
 		kinds.sort_custom(func(a: String, b: String) -> bool: return _count(a) < _count(b))
@@ -414,17 +425,22 @@ func _next_step() -> bool:
 	# Waren: Verbrauch der Häuser, mit Handel auch für den Export
 	for g: String in CHAINS:
 		var chain: Array = CHAINS[g]
-		var wants: float = city.population * Defs.GOOD_CONSUMPTION.get(g, 0.0)
-		if trades:
+		var last: String = chain.back()
+		var wants: float = city.population * (Defs.FOOD_PER_PERSON_YEAR * 0.35 if g == "bread" else float(Defs.GOOD_CONSUMPTION.get(g, 0.0)))
+		if trades and g != "bread":
 			wants += minf(people * 0.12, 160.0)
 		elif lacking.get(Defs.good_name(g), []).is_empty():
 			continue
-		if not city.is_unlocked(chain[2]) or not city.is_unlocked(chain[1]) or _yearly(chain[2]) >= wants or _hopeless.has(chain[1]):
+		if _yearly(last) >= wants or not chain.all(func(t: String) -> bool: return city.is_unlocked(t) and not _hopeless.has(t)):
 			continue
-		if _yearly(chain[1]) < _yearly(chain[2]) + 80.0 + (100.0 if chain[0] in Defs.MATERIALS else 0.0):
-			if build_outside(chain[1]):
-				return true
-		elif build_near(chain[2], start):
+		# das erste Glied, das seinen Abnehmer nicht mehr satt bekommt, sonst das letzte
+		var step := last
+		for type: String in chain.slice(0, -1):
+			var good: String = Defs.building(type).produces
+			if _yearly(type) < _demand(good) + 80.0 + (100.0 if good in Defs.MATERIALS else 0.0):
+				step = type
+				break
+		if build_outside(step) if Defs.building(step).kind == "farm" else build_near(step, start):
 			return true
 	if lacking.get("schönere Umgebung", []).size() > 0 and _beautify(lacking["schönere Umgebung"]):
 		return true

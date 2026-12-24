@@ -44,7 +44,7 @@ static func build(city: City, blocks := 3, rich := false) -> Rect2i:
 	if blocks >= 3:
 		outer += ["farm_vegetables", "clay_pit", "farm_olives", "oil_press"]
 	if rich:
-		outer += ["farm_vines", "winery", "pig_farm", "carpenter"]
+		outer += ["farm_vines", "winery", "pig_farm", "carpenter", "mill", "bakery", "sheep_farm", "weaver", "fullery", "charcoal_kiln", "smelter"]
 	for t in outer:
 		_place_near(city, t, area.grow(8))
 	if rich:

@@ -9,7 +9,7 @@ const STRENGTH := 0.50
 const FAR := 0.30                  ## Deckkraft an der Schattenspitze
 const TALLEST := 512.0             ## Höhe in Pixeln, die dem Farbwert 1 entspricht
 ## Gebäude ohne nennenswerte Höhe oder mit viel freier Fläche
-const FLAT := ["farm_wheat", "farm_vegetables", "farm_olives", "farm_vines", "pig_farm", "clay_pit", "lumber_camp", "ball_court", "stadium", "circus", "palaestra"]
+const FLAT := ["farm_wheat", "farm_vegetables", "farm_olives", "farm_vines", "pig_farm", "sheep_farm", "charcoal_kiln", "clay_pit", "lumber_camp", "ball_court", "stadium", "circus", "palaestra"]
 
 var city: City
 var _mat: ShaderMaterial

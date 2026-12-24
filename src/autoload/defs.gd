@@ -76,13 +76,20 @@ const SERVICE_NAMES := {
 }
 ## Dienste, die Häuser als Bedürfnis haben können (alles außer Steuer/Feuer/Reparatur)
 const HOUSE_SERVICES := ["water", "religion", "health", "baths", "education", "library", "theater", "arena"]
-const HOUSE_GOODS := ["pottery", "oil", "furniture", "wine"]
+const HOUSE_GOODS := ["pottery", "oil", "furniture", "clothes", "wine"]
 ## Jahresverbrauch je Einwohner
-const GOOD_CONSUMPTION := {"pottery": 0.12, "oil": 0.12, "furniture": 0.08, "wine": 0.12}
+const GOOD_CONSUMPTION := {"pottery": 0.12, "oil": 0.12, "furniture": 0.08, "clothes": 0.08, "wine": 0.12}
+## Bedürfnisse, die ältere Spielstände noch nicht kennen, und die Schonfrist für ihre Häuser in Monaten
+const LATER_NEEDS := ["bread", "clothes"]
+const ADAPT_MONTHS := 36
+## Produktionsketten für die Übersicht: Betriebe in ihrer Reihenfolge, Zulieferer stehen vor dem Abnehmer
+const CHAINS := [["farm_wheat", "mill", "bakery"], ["sheep_farm", "weaver", "fullery"], ["lumber_camp", "charcoal_kiln", "iron_mine", "smelter", "smithy"],
+		["clay_pit", "pottery"], ["farm_olives", "oil_press"], ["farm_vines", "winery"], ["lumber_camp", "carpenter"]]
 ## Baustoffe, die Gebäude neben Denaren kosten (buildings.json, „materials“)
 const MATERIALS := ["timber", "stone", "clay", "marble"]
 const SALVAGE := 0.5                  # Anteil der Baustoffe, der bei Abriss und Wiederaufbau erhalten bleibt
 const RAW_SHARE := 0.75               # so weit füllen Rohstoffe und Nahrung ein Lagerhaus, der Rest bleibt fertigen Waren vorbehalten
+const PARTS_SHARE := 0.3              # höchstens so viel belegt eine einzelne Vorware (Wolle, Tuch, Mehl …) in einem Lagerhaus
 const UPKEEP_RATE := 0.013            # Instandhaltung je Monat im Verhältnis zu den Baukosten
 const FOOD_PER_PERSON_YEAR := 0.6
 
@@ -122,6 +129,9 @@ func _init() -> void:
 	for id: String in buildings:
 		var b: Dictionary = buildings[id]
 		b["id"] = id
+		# Rohstoffe je Fertigung; in den Daten genügt der Name, wenn es nur einer ist
+		var needs: Variant = b.get("consumes", {})
+		b["inputs"] = needs if needs is Dictionary else {needs: b.batch}
 		if not b.has("workers"):
 			b["workers"] = 0
 		if not b.has("rank"):

@@ -1,9 +1,10 @@
 class_name AdvisorWindow
 extends PanelContainer
-## Berater: Übersicht, Arbeit, Finanzen, Bevölkerung, Versorgung, Götter, Handel.
+## Berater: Übersicht, Arbeit, Finanzen, Bevölkerung, Versorgung, Produktion, Götter, Handel.
 
-const TABS := ["overview", "labor", "finance", "population", "supply", "gods", "trade"]
-const TAB_NAMES := ["Übersicht", "Arbeit", "Finanzen", "Bevölkerung", "Versorgung", "Götter", "Handel"]
+const TABS := ["overview", "labor", "finance", "population", "supply", "production", "gods", "trade"]
+const TAB_NAMES := ["Übersicht", "Arbeit", "Finanzen", "Bevölkerung", "Versorgung", "Produktion", "Götter", "Handel"]
+const TAB_ICONS := {"production": "industry"}
 
 var hud: Hud
 var city: City
@@ -32,7 +33,7 @@ func setup(h: Hud) -> void:
 		page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		scroll.add_child(page)
 		_tabs.add_child(scroll)
-		_tabs.set_tab_icon(i, UITheme.icon(TABS[i]))
+		_tabs.set_tab_icon(i, UITheme.icon(TAB_ICONS.get(TABS[i], TABS[i])))
 		_pages[TABS[i]] = page
 	_tabs.tab_changed.connect(func(_i): _refresh())
 
@@ -333,8 +334,7 @@ func _page_supply(page: VBoxContainer) -> void:
 				stock[g] = int(stock.get(g, 0)) + int(b.stock[g])
 		if b.kind in ["farm", "workshop"] and b.is_active():
 			var g: String = b.def.produces
-			var f := b.fertility_factor if b.def.get("requires", "") == "fertile" else 1.0
-			prod[g] = float(prod.get(g, 0.0)) + 2880.0 / float(b.def.cycle) * float(b.def.batch) * b.efficiency() * f
+			prod[g] = float(prod.get(g, 0.0)) + b.yearly_output()
 	var food_need := city.population * Defs.FOOD_PER_PERSON_YEAR
 	var food_prod := 0.0
 	for f in Defs.food_goods:
@@ -352,6 +352,15 @@ func _page_supply(page: VBoxContainer) -> void:
 		_cell(g, str(s))
 		_cell(g, str(p))
 		_cell(g, {"none": "–", "import": "Import", "export": "Export"}[city.trade.mode(good)])
+
+
+# ---------------------------------------------------------------- Produktion
+func _page_production(page: VBoxContainer) -> void:
+	page.add_child(UITheme.label("Produktionsketten", "Heading", 20))
+	_text(page, "Vom Rohstoff bis zur fertigen Ware. Die Zahlen nennen die Erzeugung im Jahr bei heutiger Belegschaft. Rot markiert ist, was fehlt oder nicht nachkommt.", "Small")
+	for chain: Array in Defs.CHAINS:
+		page.add_child(HSeparator.new())
+		page.add_child(ChainView.overview(city, chain))
 
 
 # ---------------------------------------------------------------- Götter
