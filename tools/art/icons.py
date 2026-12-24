@@ -121,7 +121,62 @@ def _weapons(M):
     lib.cylinder(0.175, 0, 0.06, 0.09, 0.05, M["bronze"], seg=10)
 
 
+def _flour(M):
+    c = lib.mat("floursack", (0.70, 0.56, 0.36), bump=0.6, scale=30)
+    lib.blob(0, 0, 0.18, 0.22, c, rz=0.20, disp=0.12)
+    lib.cylinder(0, 0, 0.30, 0.42, 0.13, c, seg=18, r_top=0.17)
+    lib.blob(0, 0, 0.42, 0.155, lib.mat("flour", (0.97, 0.95, 0.90), noise=0.04), rz=0.09, disp=0.12)
+    lib.cylinder(0, 0, 0.29, 0.32, 0.145, M["canvas_red"], seg=18)
+
+
+def _bread(M):
+    import crafts
+    crafts.loaf(0, 0, 0, 0.24, M)
+    crafts.loaf(0.26, 0.20, 0, 0.17, M)
+
+
+def _wool(M):
+    import crafts
+    w = crafts.wool(M)
+    for i, (x, y, z, r) in enumerate([(0, 0, 0.14, 0.17), (-0.15, 0.08, 0.10, 0.12), (0.15, 0.06, 0.11, 0.13), (0.02, 0.17, 0.09, 0.12), (0.0, 0.02, 0.27, 0.11)]):
+        lib.blob(x, y, z, r, w, rz=r * 0.85, disp=0.5, subdiv=4, tex_scale=0.10, seed=i)
+
+
+def _cloth(M):
+    import crafts
+    from buildings import limb
+    for (x, z, c) in [(-0.12, 0.10, "canvas"), (0.12, 0.10, "cloth_blue"), (0.0, 0.29, "canvas_red")]:
+        limb((x, -0.24, z), (x, 0.24, z), 0.105, crafts.dye(c), 0.105)
+        limb((x, 0.24, z), (x, 0.262, z), 0.030, M["wood"], 0.030)
+
+
+def _clothes(M):
+    import crafts
+    w, p = crafts.dye("canvas"), crafts.dye("cloth_purple")
+    def flat(pts, m, y0, y1):       # Tunika, dem Betrachter zugewandt
+        n = len(pts)
+        lib.mesh("tunic", [(x, y0, z) for (x, z) in pts] + [(x, y1, z) for (x, z) in pts],
+                 [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], m, bevel=0.01)
+    flat([(-0.17, 0.0), (0.17, 0.0), (0.13, 0.36), (0.27, 0.32), (0.29, 0.45), (0.10, 0.56), (-0.10, 0.56), (-0.29, 0.45), (-0.27, 0.32), (-0.13, 0.36)], w, -0.04, 0.04)
+    for x in (-0.085, 0.045):
+        lib.box(x, 0.040, 0.0, x + 0.04, 0.052, 0.55, p, bevel=0)
+    lib.box(-0.14, 0.03, 0.27, 0.14, 0.058, 0.31, M["leather"], bevel=0.004)
+
+
+def _charcoal(M):
+    for i, (x, y, z, r) in enumerate([(-0.12, 0, 0.09, 0.13), (0.13, -0.03, 0.09, 0.12), (0.02, 0.14, 0.08, 0.11), (0.0, 0.02, 0.21, 0.12)]):
+        lib.blob(x, y, z, r, lib.mat("coal_icon", (0.13, 0.125, 0.13), rough=0.55, noise=0.5, scale=30, bump=0.8), disp=0.8, subdiv=2, seed=i)
+    lib.sphere(0.05, 0.13, 0.17, 0.028, M["fire"])
+
+
+def _ingots(M):
+    m = lib.mat("ingot", (0.52, 0.54, 0.58), rough=0.35, metallic=0.7, noise=0.15, scale=20)
+    for (x, z) in [(-0.14, 0), (0.14, 0), (0.0, 0.13)]:
+        lib.box(x - 0.11, -0.24, z, x + 0.11, 0.24, z + 0.11, m, bevel=0.025)
+
+
 ICONS = {
+    "flour": _flour, "bread": _bread, "wool": _wool, "cloth": _cloth, "clothes": _clothes, "charcoal": _charcoal, "ingots": _ingots,
     "wheat": _wheat, "vegetables": _vegetables, "fish": _fish, "meat": _meat, "olives": _olives, "grapes": _grapes,
     "clay": _clay, "timber": _timber, "iron": _iron, "stone": _stone, "marble": _marble, "pottery": _pottery, "oil": _oil,
     "furniture": _furniture, "wine": _wine, "weapons": _weapons,

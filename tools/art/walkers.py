@@ -516,6 +516,18 @@ def pig(M, R, phase, stride=1.0):
     return quadruped(M, R, phase, M["pig"], h=0.115, L=0.12, w=0.056, neck=0.05, neck_up=0.0, head_l=0.042, pig=True, stride=stride)
 
 
+def sheep(M, R, phase, stride=1.0):
+    """Schaf: Vierbeiner mit dunklem Kopf unter dichtem Vlies."""
+    z = quadruped(M, R, phase, M["sheep_face"], h=0.135, L=0.105, w=0.046, neck=0.05, neck_up=0.035, head_l=0.036, ears=0.020, stride=stride, tail=0.05)
+    rng = random.Random(4)
+    R.ball(0, 0, z + 0.016, 0.118, M["fleece"], rr=0.070, rz=0.070)
+    for i in range(64):         # Locken
+        a, b = i * 2.4, math.acos(1 - 2 * (i + 0.5) / 64)
+        R.ball(math.cos(b) * 0.112, math.sin(b) * math.cos(a) * 0.064, z + 0.016 + math.sin(b) * math.sin(a) * 0.064, 0.021 * rng.uniform(0.8, 1.2), M["fleece"], seg=7, rings=5)
+    R.ball(0.128, 0, z + 0.072, 0.022, M["fleece"], seg=8, rings=6)
+    return z
+
+
 def wheel(R, f, r, rad, spin, M):
     """Speichenrad in der f-z-Ebene."""
     n = 28
@@ -621,6 +633,37 @@ def load(M, R, good, z=0.0, f0=-0.14, f1=0.14, w=0.10):
             R.slab(f - 0.055, -0.055, z + 0.075, f + 0.055, 0.055, z + 0.087, wl)
             R.slab(f - 0.055, -0.055, z + 0.087, f - 0.043, 0.055, z + 0.170, wd)
             R.slab(f - 0.040, -0.040, z + 0.087, f + 0.045, 0.040, z + 0.100, M["canvas_red"])
+    elif good == "flour":  # helle Säcke, einer offen
+        for f, r, i in grid(3, 2):
+            R.ball(f, r, z + 0.040, 0.048, M["cloth_white"], rr=0.047, rz=0.046)
+            R.ball(f, r, z + 0.088, 0.013 if i != 3 else 0.026, M["cloth_white" if i != 3 else "flour"], rz=0.014, seg=10, rings=6)
+        R.ball(cf, 0, z + 0.110, 0.050, M["cloth_white"], rr=0.046, rz=0.036)
+    elif good == "bread":
+        for f, r, i in grid(2, 2):
+            basket(f, r, 0.058, "bread", 0.05)
+            for k in range(5):
+                a = k * 1.257
+                q = 0.030 if k else 0.0
+                R.ball(f + math.cos(a) * q, r + math.sin(a) * q, z + (0.066 if k else 0.090), 0.030, M["bread"], rz=0.019, seg=12, rings=8)
+    elif good == "wool":
+        heap(M["fleece"], 0.046, 14, 0.090)
+    elif good in ("cloth", "clothes"):
+        dyes = ["cloth_white", "canvas_red", "cloth_blue", "cloth_yellow", "cloth_purple", "cloth_green"]
+        for f, r, i in grid(3, 2):
+            if good == "cloth":   # Ballen aus ungefärbtem und einfarbigem Tuch
+                for lay in range(2):
+                    R.tube([(f - 0.040, r * 0.92, z + 0.032 + lay * 0.056), (f + 0.040, r * 0.92, z + 0.032 + lay * 0.056)], 0.030, M[["cloth_white", "ochre", "grey"][(i + lay) % 3]], seg=14)
+            else:                 # gefaltete, bunte Gewänder
+                for lay in range(4):
+                    R.slab(f - 0.042, r - 0.042, z + lay * 0.024, f + 0.042, r + 0.042, z + lay * 0.024 + 0.021, M[dyes[(i + lay * 2) % 6]])
+    elif good == "charcoal":
+        heap(M["charcoal"], 0.030, 24, 0.080)
+    elif good == "ingots":
+        for lay in range(3):
+            for k in range(5 - lay):
+                r = (k - (4 - lay) / 2) * 0.040
+                for f in ((f0 + 0.015, cf - 0.008), (cf + 0.008, f1 - 0.015)):
+                    R.slab(f[0], r - 0.016, z + lay * 0.030, f[1], r + 0.016, z + 0.026 + lay * 0.030, M["iron"])
     elif good == "weapons":
         R.slab(f0 + 0.01, -w * 0.9, z, f1 - 0.01, w * 0.1, z + 0.06, M["wood"])
         for k in range(5):
@@ -893,7 +936,8 @@ def walker_catalog():
     return cat
 
 
-GOODS = ["wheat", "vegetables", "fish", "meat", "olives", "grapes", "clay", "timber", "iron", "stone", "marble", "pottery", "oil", "furniture", "wine", "weapons"]
+GOODS = ["wheat", "vegetables", "fish", "meat", "olives", "grapes", "clay", "timber", "iron", "stone", "marble", "pottery", "oil", "furniture", "wine", "weapons",
+         "flour", "bread", "wool", "cloth", "clothes", "charcoal", "ingots"]
 
 
 # ================================================================ Arbeiter an Ort und Stelle
@@ -1099,8 +1143,53 @@ def pig_walk(M, phase, facing):
     pig(M, Rig(facing=facing), phase)
 
 
+def sheep_walk(M, phase, facing):
+    sheep(M, Rig(facing=facing), phase)
+
+
+def donkey_mill(M, phase, facing):
+    """Esel im Geschirr vor dem Balken der Getreidemühle."""
+    R = Rig(facing=facing)
+    donkey(M, R, phase, 0.7)
+    for s in (-1, 1):
+        R.tube([(0.11, s * 0.066, 0.30), (-0.05, s * 0.074, 0.27), (-0.19, s * 0.070, 0.25)], 0.006, M["leather"], seg=6)
+    R.tube([(0.115, -0.070, 0.24), (0.125, -0.056, 0.33), (0.125, 0.056, 0.33), (0.115, 0.070, 0.24)], 0.011, M["leather"], seg=7)
+    R.tube([(-0.20, -0.09, 0.25), (-0.20, 0.17, 0.26)], 0.010, M["wood"], seg=8)
+
+
+def baker(M, phase, facing):
+    """Bäcker schiebt mit der langen Schaufel ein Brot in den Ofen."""
+    R = Rig(facing=facing)
+    u = 0.5 - 0.5 * math.cos(phase * TAU)
+    f = 0.02 + 0.13 * u
+    person(M, 0, "cloth_white", rig=R, hands=((f + 0.03, -0.045, 0.33), (f + 0.13, 0.045, 0.34)), feet=STAND, lean=0.05 + 0.20 * u, sleeves=False, sash="ochre", hair="short")
+    R.tube([(f - 0.10, 0, 0.325), (f + 0.30, 0, 0.345)], 0.0075, M["wood_light"], seg=7)
+    R.slab(f + 0.29, -0.045, 0.340, f + 0.40, 0.045, 0.349, M["wood_light"])
+    if phase < 0.55:
+        R.ball(f + 0.345, 0, 0.368, 0.036, M["bread"], rz=0.022, seg=12, rings=8)
+
+
+def weaver(M, phase, facing):
+    """Weberin am hohen Webstuhl: Das Schiffchen wandert von Hand zu Hand."""
+    R = Rig(facing=facing)
+    a = math.sin(phase * TAU)
+    hr, hl = (0.145, -0.075 + 0.055 * a, 0.42 + 0.02 * a), (0.145, 0.075 + 0.055 * a, 0.42 - 0.02 * a)
+    person(M, 0, "cloth_blue", rig=R, long=True, hands=(hr, hl), feet=STAND, lean=0.06 + 0.03 * a, hair="bun", sash="cloth_yellow")
+    h = hr if a > 0 else hl
+    R.tube([(h[0] + 0.02, h[1] - 0.035, h[2]), (h[0] + 0.02, h[1], h[2]), (h[0] + 0.02, h[1] + 0.035, h[2])], [0.003, 0.012, 0.003], M["canvas_red"], seg=7)
+
+
+def fuller(M, phase, facing):
+    """Walker stampft im Becken, die Hände auf den Mäuerchen."""
+    R = Rig(facing=facing)
+    t = phase * TAU
+    l, r = max(0, math.sin(t)) * 0.065, max(0, -math.sin(t)) * 0.065
+    person(M, 0, "ochre", rig=R, feet=((0.02, -0.04, r), (0.02, 0.04, l)), hands=((0.04, -0.15, 0.30 + r), (0.04, 0.15, 0.30 + l)), squat=0.01, sleeves=False, skin="skin_dark", legs="skin_dark")
+
+
 def worker_catalog():
     return {
+        "donkey_mill": (donkey_mill, 0.55), "baker": (baker, 0.55), "weaver": (weaver, 0.4), "fuller": (fuller, 0.4), "sheep": (sheep_walk, 0.35),
         "hoe": (chop("hoe"), 0.5), "pickaxe": (chop("pickaxe"), 0.5), "mason": (chop("mason"), 0.5), "axe": (chop("axe"), 0.5), "reaper": (reaper, 0.45),
         "picker_olive": (picker("olive_fruit"), 0.45), "picker_grape": (picker("grape"), 0.45), "smith": (smith, 0.5), "potter": (potter, 0.45),
         "sawyer": (sawyer, 0.5), "treader": (treader, 0.4), "miller": (miller, 0.4), "porter_sack": (porter("wheat"), 0.4), "porter_wine": (porter("wine"), 0.4),
@@ -1124,6 +1213,8 @@ def clothing():
             "hair": m("hair2", (0.17, 0.10, 0.06), rough=0.6, noise=0.4, scale=90), "hair_red": m("hair_red", (0.42, 0.20, 0.09), rough=0.6, noise=0.4, scale=90),
             "hair_grey": m("hair_grey", (0.66, 0.63, 0.58), rough=0.7, noise=0.3, scale=90), "foliage_core": m("laurel", (0.32, 0.45, 0.18), noise=0.3, scale=40),
             "donkey": m("donkey", (0.47, 0.39, 0.32), noise=0.22, scale=22), "camel": m("camel2", (0.74, 0.56, 0.35), noise=0.2, scale=22),
+            "fleece": m("fleece2", (0.90, 0.86, 0.77), rough=1.0, noise=0.2, scale=40, bump=0.6), "sheep_face": m("sheep_face", (0.36, 0.29, 0.23), noise=0.2, scale=22),
+            "flour": m("flour", (0.96, 0.93, 0.86), noise=0.05),
             "pig": m("pig2", (0.86, 0.60, 0.52), noise=0.2, scale=18), "muzzle": m("muzzle", (0.74, 0.68, 0.60), noise=0.1),
             "hull": m("hull", (0.42, 0.26, 0.15), noise=0.4, scale=26), "sail": c((0.94, 0.87, 0.72), "sail"), "ice": m("fishbed", (0.60, 0.66, 0.62), noise=0.3, scale=40),
             "fishskin": m("fishskin", (0.62, 0.70, 0.74), rough=0.25, noise=0.3, scale=60), "meat": m("meat", (0.70, 0.24, 0.20), rough=0.4, noise=0.35, scale=26),

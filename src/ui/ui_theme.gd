@@ -154,6 +154,9 @@ static func _build(dark: bool) -> Theme:
 	tab_sel.border_color = RED
 	tab_sel.corner_radius_bottom_left = 0
 	tab_sel.corner_radius_bottom_right = 0
+	# schmal genug, dass alle acht Reiter der Berater nebeneinander passen
+	tab_sel.content_margin_left = 9.0
+	tab_sel.content_margin_right = 9.0
 	tab_sel.content_margin_top = 8.0
 	tab_sel.content_margin_bottom = 8.0
 	var tab_un := tab_sel.duplicate() as StyleBoxFlat

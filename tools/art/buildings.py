@@ -1094,10 +1094,12 @@ def catalog():
         "amphitheater": (amphitheater, 4), "forum": (forum, 2), "prefecture": (prefecture, 1),
         "engineer": (engineer, 1), "statue": (statue, 1), "statue_large": (statue_large, 2),
     }
+    import crafts
     import harbour
     import industry
     import landmarks
     items.update(industry.CATALOG)
+    items.update(crafts.CATALOG)
     items.update(landmarks.CATALOG)
     items.update(harbour.CATALOG)
     items.update({"rose_garden": (rose_garden, 2), "park": (park, 3), "sacred_grove": (sacred_grove, 4)})
