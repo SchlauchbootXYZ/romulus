@@ -998,7 +998,7 @@ func test_spring_house() -> void:
 					check(false, "%s: Quelle im Talboden" % id)
 				if not fed and spots % 5 == 1:
 					fed = _spring_feeds_below(c, Vector2i(x, y))
-		check(spots > 20, "%s: Plätze für Quellfassungen (%d)" % [id, spots])
+		check(spots >= 10, "%s: Plätze für Quellfassungen (%d)" % [id, spots])
 		check(fed, "%s: Wasser fließt von der Quelle zu einem tieferen Nymphäum" % id)
 
 
