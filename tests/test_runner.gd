@@ -939,6 +939,60 @@ func test_aqueduct() -> void:
 	check(c.map.has_road(x.x, x.y) and not c.aqueducts.has(x.x, x.y), "Abriss nimmt zuerst den Bogen, die Straße bleibt")
 
 
+## Leitung in gerader Linie nach Osten; das Gelände wird darunter nach Bedarf geformt.
+func test_aqueduct_downhill() -> void:
+	const RUN := 8
+	var c := City.create("tiber")
+	c.creative = true
+	var m := c.map
+	var at := Vector2i(-1, -1)
+	for y in range(5, m.size - 5):
+		for x in range(5, m.size - RUN - 8):
+			if at.x < 0 and c.can_place("waterwheel", x, y, true).ok and c.can_place("nymphaeum", x + 2 + RUN, y, true).ok \
+					and range(RUN).all(func(k): return c.aqueducts.can_place(x + 2 + k, y)):
+				at = Vector2i(x, y)
+	check(at.x >= 0, "Platz am Ufer gefunden")
+	if at.x < 0:
+		return
+	var wheel := c.place("waterwheel", at.x, at.y, true)
+	var f := c.place("nymphaeum", at.x + 2 + RUN, at.y, true)
+	for k in RUN:
+		c.aqueducts.place(at.x + 2 + k, at.y)
+	# Höhe allein nach Spalte: shape bekommt den Abstand zum Schöpfwerk
+	var form := func(shape: Callable) -> void:
+		for i in m.heights.size():
+			m.heights[i] = 20 + int(shape.call(i % (m.size + 1) - at.x - 2))
+		c.aqueducts.recompute()
+	var wet := func(k: int) -> bool: return m.aqueducts[m.idx(at.x + 2 + k, at.y)] == Aqueducts.WET
+	form.call(func(_d): return 0)
+	check(c.aqueducts.fed.has(f.id), "Auf ebenem Grund fließt das Wasser")
+	form.call(func(d): return -clampi(d - 2, 0, 3))
+	check(c.aqueducts.fed.has(f.id), "Bergab fließt das Wasser")
+	form.call(func(d): return clampi(d - 2, 0, 3))
+	check(wet.call(1) and not wet.call(2) and not wet.call(RUN - 1) and not c.aqueducts.fed.has(f.id), "Bergauf bleibt es am Fuß des Hangs stehen")
+	check(c.aqueducts.is_uphill(at + Vector2i(4, 0), c.aqueducts.wet_tiles()) and not c.aqueducts.is_uphill(at + Vector2i(5, 0), c.aqueducts.wet_tiles()), "Die Steigung wird benannt")
+	check(not c.aqueducts.reached.has(f.id) and c.aqueducts.network(f).works.has(wheel.id), "Verbunden, aber vom Wasser nicht erreicht")
+	check(c.buildings_in_reach(wheel, c.reach_of(wheel).field).is_empty(), "Das Schöpfwerk zeigt nur, was sein Wasser erreicht")
+	form.call(func(d): return 1 if d == 4 else 0)
+	check(wet.call(2) and not wet.call(5) and not c.aqueducts.fed.has(f.id), "Auch hinter einer Kuppe bleibt die Leitung trocken")
+	# Die Vorschau rechnet geplante Bögen mit
+	form.call(func(_d): return 0)
+	c.aqueducts.remove(at.x + 5, at.y)
+	check(not c.aqueducts.fed.has(f.id), "Lücke unterbricht die Leitung")
+	check(c.aqueducts.preview({at + Vector2i(5, 0): true}).has(at + Vector2i(1 + RUN, 0)), "Vorschau zeigt Wasser hinter der geschlossenen Lücke")
+
+
+func test_aqueduct_shares() -> void:
+	var a := City.create("tiber").aqueducts
+	# Schöpfwerk 1 erreicht alle vier Nymphäen, Schöpfwerk 2 nur die ersten drei
+	var sources := {11: [1, 2], 12: [1, 2], 13: [1, 2], 14: [1]}
+	var loads := {}
+	check(sources.keys().all(func(id): return a._assign(id, sources, loads, {})), "Nymphäen weichen auf das zweite Schöpfwerk aus")
+	sources = {11: [1], 12: [1], 13: [1], 14: [1]}
+	loads = {}
+	check(sources.keys().filter(func(id): return a._assign(id, sources, loads, {})).size() == Aqueducts.FOUNTAINS_PER_WHEEL, "Ein Schöpfwerk speist höchstens drei")
+
+
 func test_reach() -> void:
 	var c := City.create("tiber")
 	c.treasury = 50000

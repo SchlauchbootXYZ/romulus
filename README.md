@@ -37,7 +37,8 @@ das Mare Nostrum. Isometrische 2D-Ansicht, freies Spiel ohne Kampagne, für Linu
 - **Werkzeuge**: Rückgängig und Wiederholen, ganze Viertel kopieren, Fotomodus mit freier Tageszeit und Wetter,
   Kreativmodus ohne Kosten und Rangsperren.
 - **Wer ist das?** Ein Klick auf eine Figur zeigt Rolle, Namen und womit sie gerade beschäftigt ist.
-- **Aquädukte**: Ein Schöpfwerk am Ufer hebt Wasser in die Bogenleitung. Sie überquert Straßen und speist Nymphäen,
+- **Aquädukte**: Ein Schöpfwerk am Ufer hebt Wasser in die Bogenleitung. Wasser fließt darin
+  nur eben oder bergab. Sie überquert Straßen und speist Nymphäen,
   die ganze Viertel versorgen und Brände seltener machen.
 - **Ziele** führen auf Wunsch durch den Aufbau, von den ersten Häusern bis zum Triumphbogen. Rom belohnt jedes mit Geld.
 - **Häuser wachsen sichtbar** vom Zelt bis zur großen Insula. Für Patrizier gibt es eigene Villen.
@@ -139,8 +140,8 @@ das Mare Nostrum. Isometrische 2D-Ansicht, freies Spiel ohne Kampagne, für Linu
 
 **[Aktuellen Build für Linux, Windows oder macOS herunterladen](DOWNLOAD.md)**
 
-Die CI baut die Pakete bei jedem Push auf `main` neu und tauscht sie dort aus. Für Versionsmarken `v*`
-legt sie außerdem ein eigenes Release an.
+Die CI baut das Linux-Paket bei jedem Push auf `main` neu und tauscht es dort aus. Windows und macOS baut sie
+nur einmalig bei einem neuen Release, also für jede Versionsmarke `v*`.
 
 **Linux** (x86_64):
 

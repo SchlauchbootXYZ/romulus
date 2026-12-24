@@ -181,7 +181,10 @@ wartet, zählt immer mehr, auch wenn er abseits wohnt. Häuser, zu denen schon j
 - Ein **Schöpfwerk** (2×2, am Wasser) speist die Bogenleitung, ein **Nymphäum** (2×2) am anderen Ende verteilt das Wasser.
 - Die Leitung verbindet sich mit benachbarten Bögen und Bauwerken. Eine Straße darf sie nur gerade überqueren,
   Fels und Gebäude nicht. Fehlt ein Bogen, fällt alles dahinter trocken; die Karte zeigt trockene Rinnen ohne Wasser.
-- Ein Schöpfwerk versorgt bis zu 3 Nymphäen.
+- Wasser läuft von Feld zu Feld nur eben oder bergab (`Aqueducts.runs_down`, Höhe = Summe der vier Feldecken). Hinter einer
+  Steigung bleibt die Leitung trocken, auch wenn sie danach wieder fällt. Bauen lässt sie sich dort trotzdem: Ob sie bergauf
+  führt, hängt davon ab, wo das Schöpfwerk steht. Die Bauvorschau zeigt, wie weit das Wasser kommt, und warnt an der Steigung.
+- Ein Schöpfwerk versorgt bis zu 3 Nymphäen, die sein Wasser erreicht.
 - Ein Nymphäum versorgt alle Häuser im Umkreis von 10 Feldern ohne Walker und halbiert dort die Brandgefahr.
 - Abriss nimmt über einer Straße zuerst den Bogen, die Straße bleibt.
 
