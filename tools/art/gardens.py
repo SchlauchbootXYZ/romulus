@@ -325,10 +325,10 @@ def flowerbed(rng, M):
         r = rng.uniform(0.026, 0.040)
         lib.blob(x, y, 0.014, r, M["travertine"], rz=r * 0.8, disp=0.25, subdiv=2, seed=i)
     cx, cy = sum(p[0] for p in rim) / len(rim), sum(p[1] for p in rim) / len(rim)
-    for (k, col) in ((0.80, pal[0]), (0.52, pal[1]), (0.22, pal[2])):
+    for (k, col) in ((0.80, [pal[0], pal[2]]), (0.52, [pal[1], pal[0], pal[2]]), (0.22, [pal[2], pal[1]])):      # die Farben laufen ineinander
         for (x, y) in rim:
             u, v = cx + (x - cx) * k, cy + (y - cy) * k
-            lib.flowers(u - 0.05, v - 0.05, u + 0.05, v + 0.05, 9, 0.075 + 0.05 * (1 - k), rng, [col], 0.024)
+            lib.flowers(u - 0.05, v - 0.05, u + 0.05, v + 0.05, 9, 0.075 + 0.05 * (1 - k), rng, col, 0.021)
 
 
 def hedge_tile(rng, M):
