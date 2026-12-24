@@ -15,6 +15,7 @@ das Mare Nostrum. Isometrische 2D-Ansicht, freies Spiel ohne Kampagne, für Linu
 - **Menschen in den Gebäuden**: Das Publikum jubelt im Theater, in den Thermen wird gebadet, Schüler sitzen vor
   der Schule, Gläubige bringen Opfer, und in den Betrieben wird gearbeitet.
 - **Spiele und Sport**: Ballspielplatz, Palaestra, Stadion mit Läufern und der Circus mit Wagenrennen.
+- **Lesbarer Boden**: Fahles, schütteres Gras heißt karg, sattes Grün mit Blumen heißt fruchtbar – so findest du gutes Ackerland mit bloßem Auge.
 - **Schnell gebaut**: Ein Rechtsklick auf freies Gelände öffnet ein Baumenü, ein Doppelklick versetzt ein Gebäude.
 - **Natürliche Landschaft**: Wälder mit Unterholz, Felsklippen, Bäche mit Kiesufer, Brandung und Meerestiefe,
   steinerne Bogenbrücken, Bergmassive, Blumenstreifen und Trampelpfade. Bäume wiegen sich im Wind.

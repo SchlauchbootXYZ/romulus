@@ -40,6 +40,9 @@ Gras (bebaubar), fruchtbarer Boden (Wert 0–255 je Feld, für Farmen), Wald (B�
 Fels / Erzfels / Marmorfels (unpassierbar, Abbau angrenzend), Sand, trockene Erde, flaches und tiefes
 Wasser. Bäume können gegen Gebühr gerodet werden.
 
+Die Fruchtbarkeit ist dem Boden anzusehen: Unter 37 % (Mittel über die Grundfläche, dort lässt sich kein Hof bauen) wächst
+nur fahles, schütteres Gras mit blanker Erde, ab etwa 60 % sattes, dunkles Grün mit dichten Schöpfen und mehr Blumen.
+
 ## Wege und Plätze
 
 | Belag | Kosten je Feld | Wirkung |
@@ -328,6 +331,9 @@ kein Handel, Import oder Export (mit Mindestvorrat).
 * Bäume: 24 Bilder je Landschaft, die letzten sechs mit verzweigtem Geäst (`nature.grown`), dazu Unterholz; Größe und Grünton wechseln je Feld, benachbarte Felder bilden Haine.
   `nature.gdshader` wiegt Bäume und Schilf und färbt das Laub der Laubbäume (`NatureAtlas.LEAFY`) im Herbst.
 * Bodenbewuchs (`ground_cover.gd`): Grasschöpfe an den Rändern von Wegen und Gebäuden, Blumenstreifen aus einem Rauschfeld.
+* Fruchtbarkeit färbt den Boden (`terrain.gdshader`: `fert`, `poor`), lenkt Schöpfe und Blumen (`GroundCover._lush`) und
+  tönt die Übersichtskarte. Wasser, Sand und Fels haben den Wert 0; für die Darstellung ergänzt `TerrainLayer.soil_field`
+  sie von den Nachbarn, damit Ufer nicht karg aussehen. Wer die Grenze in `City.can_place` ändert, passt die Schwellen an.
 * Trampelpfade (`TerrainLayer.trail_field`): Abkürzungen über Wegecken und Pfade zwischen Häusern, Wegen und Wasser. Sie
   werden im Hintergrund aus der Karte berechnet, sind immer gleich und stehen nicht im Spielstand.
 * Schatten (`cast_shadows.gd`) wandern mit der Sonne: Bäume klappen als Umriss auf den Boden, Gebäude werfen den Schatten

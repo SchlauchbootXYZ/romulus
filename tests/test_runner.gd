@@ -1220,7 +1220,38 @@ func test_ground_cover() -> void:
 			wrong += int(f > 0 and (c.map.is_water(x, y) or c.map.has_road(x, y)))
 	check(blooming > 100 and blooming < c.map.size * c.map.size / 2, "Blumen wachsen in Streifen (%d Felder)" % blooming)
 	check(wrong == 0, "keine Blumen auf Wasser und Wegen")
+	c.map.fertility.fill(40)
+	var barren := _count_flowers(cover)
+	c.map.fertility.fill(220)
+	check(_count_flowers(cover) > barren * 2, "auf fruchtbarem Boden blüht mehr")
 	cover.free()
+
+
+func _count_flowers(cover: GroundCover) -> int:
+	var sum := 0
+	for y in cover.city.map.size:
+		for x in cover.city.map.size:
+			sum += cover.flowers_on(x, y)
+	return sum
+
+
+func test_soil_field() -> void:
+	var m := City.create("tiber").map
+	var soil := TerrainLayer.soil_field(m)
+	var changed := 0
+	var bare_shore := 0
+	for y in m.size:
+		for x in m.size:
+			var i := m.idx(x, y)
+			if m.is_water(x, y) or m.is_rock(x, y) or m.terrain[i] == CityMap.Terrain.SAND:
+				for d: Vector2i in Walker.DIRS:
+					var q := Vector2i(x, y) + d
+					if m.in_bounds(q.x, q.y) and m.fertility[m.idx(q.x, q.y)] > 0 and soil[i] == 0:
+						bare_shore += 1
+			elif soil[i] != m.fertility[i]:
+				changed += 1
+	check(changed == 0, "Darstellung zeigt die echte Fruchtbarkeit")
+	check(bare_shore == 0, "Ufer sehen nicht karg aus")
 
 
 func test_nature_atlas() -> void:

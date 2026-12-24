@@ -27,6 +27,7 @@ const TRAIL_SCALE := 4
 var _trail_tex: ImageTexture
 var _trails_dirty := false
 var _trail_task := -1
+var _soil := PackedByteArray()     ## Fruchtbarkeit für die Darstellung, siehe soil_field
 var _lots := PackedByteArray()     ## 4 = bebaut, 5 = Grünanlage (für den Boden unter und um Gebäude)
 
 
@@ -61,6 +62,7 @@ func setup(m: CityMap) -> void:
 	material_ref.set_shader_parameter("water_tex", load("res://assets/textures/water.png"))
 	material_ref.set_shader_parameter("flow_map", ImageTexture.create_from_image(flow_image(m)))
 	material_ref.set_shader_parameter("map_size", float(n))
+	_soil = soil_field(m)
 	update_heights()
 	material_ref.set_shader_parameter("rise", Defs.RISE)
 	rebuild_masks()
@@ -127,6 +129,34 @@ func _mark_near(r: Rect2i) -> void:
 			_near_image.set_pixel(x, y, Color.WHITE if near else Color.BLACK)
 
 
+## Fruchtbarkeit, über Wasser, Sand und Fels hinweg von den Nachbarn ergänzt. Dort ist sie 0, und weichgezeichnet
+## sähen gerade die besten Böden am Ufer karg aus.
+static func soil_field(m: CityMap) -> PackedByteArray:
+	const REACH := 3
+	var n := m.size
+	var out := m.fertility.duplicate()
+	var open := {}                     # Felder, die noch keinen Wert haben
+	for i in n * n:
+		if m.terrain[i] == CityMap.Terrain.SAND or m.is_rock(i % n, i / n) or m.is_water(i % n, i / n):
+			open[i] = true
+	for step in REACH:
+		var found := {}
+		for i: int in open:
+			var sum := 0
+			var count := 0
+			for d: Vector2i in AROUND:
+				var q := Vector2i(i % n, i / n) + d
+				if m.in_bounds(q.x, q.y) and not open.has(q.y * n + q.x):
+					sum += out[q.y * n + q.x]
+					count += 1
+			if count > 0:
+				found[i] = sum / count
+		for i: int in found:
+			out[i] = found[i]
+			open.erase(i)
+	return out
+
+
 ## Baut die weich interpolierten Gewichtsfelder für die Geländeübergänge neu auf.
 func rebuild_masks() -> void:
 	var T := CityMap.Terrain
@@ -145,7 +175,7 @@ func rebuild_masks() -> void:
 		a[i * 4 + 3] = 255 if forest else 0
 		b[i * 4] = 255 if rock else 0
 		b[i * 4 + 1] = 255 if t == T.DRY else 0
-		b[i * 4 + 2] = city_map.fertility[i]
+		b[i * 4 + 2] = _soil[i]
 		b[i * 4 + 3] = 128 + (127 if t == T.MARBLE else 0) - (128 if t == T.ORE else 0)
 	a = _blur(a, n)
 	b = _blur(b, n)
