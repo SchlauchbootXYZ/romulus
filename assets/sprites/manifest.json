@@ -3609,6 +3609,74 @@
    422
   ]
  },
+ "copse": {
+  "anchor": [
+   198.19,
+   103.17
+  ],
+  "file": "copse.webp",
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 3,
+  "size": [
+   488,
+   302
+  ],
+  "top": 24
+ },
+ "copse_r1": {
+  "anchor": [
+   198.99,
+   151.83
+  ],
+  "file": "copse_r1.webp",
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 3,
+  "size": [
+   420,
+   350
+  ],
+  "top": 24
+ },
+ "copse_r2": {
+  "anchor": [
+   198.6,
+   117.43
+  ],
+  "file": "copse_r2.webp",
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 3,
+  "size": [
+   408,
+   316
+  ],
+  "top": 24
+ },
+ "copse_r3": {
+  "anchor": [
+   198.11,
+   107.74
+  ],
+  "file": "copse_r3.webp",
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 3,
+  "size": [
+   428,
+   306
+  ],
+  "top": 18
+ },
  "crag_marble_2_0": {
   "anchor": [
    262.48,
@@ -4549,6 +4617,134 @@
    88
   ]
  },
+ "deco_birdbath": {
+  "anchor": [
+   50.0,
+   92.21
+  ],
+  "file": "deco_birdbath.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   100,
+   120
+  ]
+ },
+ "deco_birdbath_r1": {
+  "anchor": [
+   50.0,
+   85.85
+  ],
+  "file": "deco_birdbath_r1.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   100,
+   114
+  ]
+ },
+ "deco_birdbath_r1_s": {
+  "anchor": [
+   49.98,
+   85.37
+  ],
+  "file": "deco_birdbath_r1_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   142,
+   114
+  ]
+ },
+ "deco_birdbath_r2": {
+  "anchor": [
+   50.0,
+   94.21
+  ],
+  "file": "deco_birdbath_r2.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   100,
+   122
+  ]
+ },
+ "deco_birdbath_r2_s": {
+  "anchor": [
+   49.2,
+   94.73
+  ],
+  "file": "deco_birdbath_r2_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   138,
+   124
+  ]
+ },
+ "deco_birdbath_r3": {
+  "anchor": [
+   50.0,
+   83.92
+  ],
+  "file": "deco_birdbath_r3.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   100,
+   112
+  ]
+ },
+ "deco_birdbath_r3_s": {
+  "anchor": [
+   49.2,
+   83.44
+  ],
+  "file": "deco_birdbath_r3_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   138,
+   112
+  ]
+ },
+ "deco_birdbath_s": {
+  "anchor": [
+   49.2,
+   92.73
+  ],
+  "file": "deco_birdbath_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   138,
+   122
+  ]
+ },
  "deco_brazier": {
   "anchor": [
    47.0,
@@ -4679,6 +4875,134 @@
   "size": [
    140,
    138
+  ]
+ },
+ "deco_cart": {
+  "anchor": [
+   47.41,
+   79.39
+  ],
+  "file": "deco_cart.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   116,
+   106
+  ]
+ },
+ "deco_cart_r1": {
+  "anchor": [
+   47.14,
+   76.93
+  ],
+  "file": "deco_cart_r1.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   116,
+   100
+  ]
+ },
+ "deco_cart_r1_s": {
+  "anchor": [
+   47.8,
+   77.67
+  ],
+  "file": "deco_cart_r1_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   136,
+   106
+  ]
+ },
+ "deco_cart_r2": {
+  "anchor": [
+   68.61,
+   74.56
+  ],
+  "file": "deco_cart_r2.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   116,
+   98
+  ]
+ },
+ "deco_cart_r2_s": {
+  "anchor": [
+   69.4,
+   74.31
+  ],
+  "file": "deco_cart_r2_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   148,
+   102
+  ]
+ },
+ "deco_cart_r3": {
+  "anchor": [
+   68.89,
+   78.51
+  ],
+  "file": "deco_cart_r3.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   116,
+   106
+  ]
+ },
+ "deco_cart_r3_s": {
+  "anchor": [
+   69.4,
+   77.97
+  ],
+  "file": "deco_cart_r3_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   152,
+   116
+  ]
+ },
+ "deco_cart_s": {
+  "anchor": [
+   48.08,
+   79.77
+  ],
+  "file": "deco_cart_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   136,
+   118
   ]
  },
  "deco_herm": {
@@ -5077,6 +5401,134 @@
    156
   ]
  },
+ "deco_lararium": {
+  "anchor": [
+   40.56,
+   134.99
+  ],
+  "file": "deco_lararium.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   80,
+   158
+  ]
+ },
+ "deco_lararium_r1": {
+  "anchor": [
+   39.46,
+   135.0
+  ],
+  "file": "deco_lararium_r1.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   80,
+   158
+  ]
+ },
+ "deco_lararium_r1_s": {
+  "anchor": [
+   39.0,
+   134.67
+  ],
+  "file": "deco_lararium_r1_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   158,
+   160
+  ]
+ },
+ "deco_lararium_r2": {
+  "anchor": [
+   39.48,
+   135.21
+  ],
+  "file": "deco_lararium_r2.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   80,
+   158
+  ]
+ },
+ "deco_lararium_r2_s": {
+  "anchor": [
+   39.0,
+   135.07
+  ],
+  "file": "deco_lararium_r2_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   158,
+   160
+  ]
+ },
+ "deco_lararium_r3": {
+  "anchor": [
+   40.49,
+   135.22
+  ],
+  "file": "deco_lararium_r3.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   80,
+   158
+  ]
+ },
+ "deco_lararium_r3_s": {
+  "anchor": [
+   39.89,
+   135.07
+  ],
+  "file": "deco_lararium_r3_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   158,
+   160
+  ]
+ },
+ "deco_lararium_s": {
+  "anchor": [
+   39.96,
+   134.67
+  ],
+  "file": "deco_lararium_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   158,
+   160
+  ]
+ },
  "deco_lily": {
   "anchor": [
    65.61,
@@ -5341,6 +5793,134 @@
    106
   ]
  },
+ "deco_milestone": {
+  "anchor": [
+   31.0,
+   95.71
+  ],
+  "file": "deco_milestone.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   62,
+   114
+  ]
+ },
+ "deco_milestone_r1": {
+  "anchor": [
+   31.0,
+   95.73
+  ],
+  "file": "deco_milestone_r1.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   62,
+   114
+  ]
+ },
+ "deco_milestone_r1_s": {
+  "anchor": [
+   30.61,
+   95.61
+  ],
+  "file": "deco_milestone_r1_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   110,
+   114
+  ]
+ },
+ "deco_milestone_r2": {
+  "anchor": [
+   31.0,
+   95.75
+  ],
+  "file": "deco_milestone_r2.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   62,
+   114
+  ]
+ },
+ "deco_milestone_r2_s": {
+  "anchor": [
+   30.58,
+   95.63
+  ],
+  "file": "deco_milestone_r2_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   110,
+   114
+  ]
+ },
+ "deco_milestone_r3": {
+  "anchor": [
+   31.0,
+   95.7
+  ],
+  "file": "deco_milestone_r3.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   62,
+   114
+  ]
+ },
+ "deco_milestone_r3_s": {
+  "anchor": [
+   30.68,
+   95.58
+  ],
+  "file": "deco_milestone_r3_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   110,
+   114
+  ]
+ },
+ "deco_milestone_s": {
+  "anchor": [
+   30.66,
+   95.59
+  ],
+  "file": "deco_milestone_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   110,
+   114
+  ]
+ },
  "deco_nymph": {
   "anchor": [
    42.0,
@@ -5471,6 +6051,518 @@
   "size": [
    184,
    190
+  ]
+ },
+ "deco_obelisk": {
+  "anchor": [
+   42.0,
+   234.2
+  ],
+  "file": "deco_obelisk.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   84,
+   258
+  ]
+ },
+ "deco_obelisk_r1": {
+  "anchor": [
+   42.0,
+   234.17
+  ],
+  "file": "deco_obelisk_r1.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   84,
+   258
+  ]
+ },
+ "deco_obelisk_r1_s": {
+  "anchor": [
+   41.92,
+   234.1
+  ],
+  "file": "deco_obelisk_r1_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   218,
+   258
+  ]
+ },
+ "deco_obelisk_r2": {
+  "anchor": [
+   42.0,
+   234.14
+  ],
+  "file": "deco_obelisk_r2.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   84,
+   258
+  ]
+ },
+ "deco_obelisk_r2_s": {
+  "anchor": [
+   41.98,
+   234.07
+  ],
+  "file": "deco_obelisk_r2_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   218,
+   258
+  ]
+ },
+ "deco_obelisk_r3": {
+  "anchor": [
+   42.0,
+   234.18
+  ],
+  "file": "deco_obelisk_r3.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   84,
+   258
+  ]
+ },
+ "deco_obelisk_r3_s": {
+  "anchor": [
+   41.9,
+   234.11
+  ],
+  "file": "deco_obelisk_r3_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   218,
+   258
+  ]
+ },
+ "deco_obelisk_s": {
+  "anchor": [
+   41.85,
+   234.13
+  ],
+  "file": "deco_obelisk_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   218,
+   258
+  ]
+ },
+ "deco_oleander": {
+  "anchor": [
+   59.26,
+   94.48
+  ],
+  "file": "deco_oleander.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   114,
+   124
+  ]
+ },
+ "deco_oleander_r1": {
+  "anchor": [
+   53.6,
+   88.2
+  ],
+  "file": "deco_oleander_r1.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   108,
+   124
+  ]
+ },
+ "deco_oleander_r1_s": {
+  "anchor": [
+   52.93,
+   88.2
+  ],
+  "file": "deco_oleander_r1_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   152,
+   124
+  ]
+ },
+ "deco_oleander_r2": {
+  "anchor": [
+   54.74,
+   94.76
+  ],
+  "file": "deco_oleander_r2.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   114,
+   124
+  ]
+ },
+ "deco_oleander_r2_s": {
+  "anchor": [
+   55.16,
+   94.84
+  ],
+  "file": "deco_oleander_r2_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   154,
+   126
+  ]
+ },
+ "deco_oleander_r3": {
+  "anchor": [
+   54.4,
+   91.63
+  ],
+  "file": "deco_oleander_r3.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   108,
+   124
+  ]
+ },
+ "deco_oleander_r3_s": {
+  "anchor": [
+   54.5,
+   91.63
+  ],
+  "file": "deco_oleander_r3_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   154,
+   124
+  ]
+ },
+ "deco_oleander_s": {
+  "anchor": [
+   59.75,
+   94.55
+  ],
+  "file": "deco_oleander_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   156,
+   126
+  ]
+ },
+ "deco_rocks": {
+  "anchor": [
+   56.88,
+   59.14
+  ],
+  "file": "deco_rocks.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   108,
+   98
+  ]
+ },
+ "deco_rocks_r1": {
+  "anchor": [
+   46.56,
+   61.92
+  ],
+  "file": "deco_rocks_r1.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   106,
+   100
+  ]
+ },
+ "deco_rocks_r1_s": {
+  "anchor": [
+   46.19,
+   61.92
+  ],
+  "file": "deco_rocks_r1_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   120,
+   100
+  ]
+ },
+ "deco_rocks_r2": {
+  "anchor": [
+   51.12,
+   57.83
+  ],
+  "file": "deco_rocks_r2.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   108,
+   90
+  ]
+ },
+ "deco_rocks_r2_s": {
+  "anchor": [
+   51.28,
+   57.83
+  ],
+  "file": "deco_rocks_r2_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   120,
+   90
+  ]
+ },
+ "deco_rocks_r3": {
+  "anchor": [
+   59.44,
+   55.24
+  ],
+  "file": "deco_rocks_r3.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   106,
+   90
+  ]
+ },
+ "deco_rocks_r3_s": {
+  "anchor": [
+   58.89,
+   55.24
+  ],
+  "file": "deco_rocks_r3_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   128,
+   90
+  ]
+ },
+ "deco_rocks_s": {
+  "anchor": [
+   57.32,
+   59.14
+  ],
+  "file": "deco_rocks_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   132,
+   98
+  ]
+ },
+ "deco_rosearch": {
+  "anchor": [
+   60.09,
+   150.56
+  ],
+  "file": "deco_rosearch.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   120,
+   186
+  ]
+ },
+ "deco_rosearch_r1": {
+  "anchor": [
+   59.23,
+   150.41
+  ],
+  "file": "deco_rosearch_r1.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   118,
+   186
+  ]
+ },
+ "deco_rosearch_r1_s": {
+  "anchor": [
+   59.65,
+   150.41
+  ],
+  "file": "deco_rosearch_r1_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   198,
+   186
+  ]
+ },
+ "deco_rosearch_r2": {
+  "anchor": [
+   59.91,
+   151.07
+  ],
+  "file": "deco_rosearch_r2.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   120,
+   186
+  ]
+ },
+ "deco_rosearch_r2_s": {
+  "anchor": [
+   59.44,
+   151.07
+  ],
+  "file": "deco_rosearch_r2_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   196,
+   186
+  ]
+ },
+ "deco_rosearch_r3": {
+  "anchor": [
+   58.77,
+   151.83
+  ],
+  "file": "deco_rosearch_r3.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   118,
+   188
+  ]
+ },
+ "deco_rosearch_r3_s": {
+  "anchor": [
+   58.84,
+   151.83
+  ],
+  "file": "deco_rosearch_r3_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   194,
+   188
+  ]
+ },
+ "deco_rosearch_s": {
+  "anchor": [
+   59.44,
+   150.56
+  ],
+  "file": "deco_rosearch_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   196,
+   186
   ]
  },
  "deco_stall": {
@@ -5867,6 +6959,518 @@
   "size": [
    168,
    178
+  ]
+ },
+ "deco_tree_blossom": {
+  "anchor": [
+   94.72,
+   195.89
+  ],
+  "file": "deco_tree_blossom.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   192,
+   222
+  ]
+ },
+ "deco_tree_blossom_r1": {
+  "anchor": [
+   95.03,
+   198.77
+  ],
+  "file": "deco_tree_blossom_r1.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   184,
+   224
+  ]
+ },
+ "deco_tree_blossom_r1_s": {
+  "anchor": [
+   95.3,
+   198.81
+  ],
+  "file": "deco_tree_blossom_r1_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   274,
+   252
+  ]
+ },
+ "deco_tree_blossom_r2": {
+  "anchor": [
+   97.28,
+   202.99
+  ],
+  "file": "deco_tree_blossom_r2.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   192,
+   228
+  ]
+ },
+ "deco_tree_blossom_r2_s": {
+  "anchor": [
+   96.82,
+   202.83
+  ],
+  "file": "deco_tree_blossom_r2_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   294,
+   256
+  ]
+ },
+ "deco_tree_blossom_r3": {
+  "anchor": [
+   88.97,
+   200.11
+  ],
+  "file": "deco_tree_blossom_r3.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   184,
+   226
+  ]
+ },
+ "deco_tree_blossom_r3_s": {
+  "anchor": [
+   89.59,
+   199.83
+  ],
+  "file": "deco_tree_blossom_r3_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   270,
+   254
+  ]
+ },
+ "deco_tree_blossom_s": {
+  "anchor": [
+   94.07,
+   195.83
+  ],
+  "file": "deco_tree_blossom_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   292,
+   246
+  ]
+ },
+ "deco_tree_cypress": {
+  "anchor": [
+   46.39,
+   285.58
+  ],
+  "file": "deco_tree_cypress.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   90,
+   310
+  ]
+ },
+ "deco_tree_cypress_r1": {
+  "anchor": [
+   46.09,
+   285.91
+  ],
+  "file": "deco_tree_cypress_r1.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   90,
+   310
+  ]
+ },
+ "deco_tree_cypress_r1_s": {
+  "anchor": [
+   45.66,
+   286.51
+  ],
+  "file": "deco_tree_cypress_r1_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   254,
+   316
+  ]
+ },
+ "deco_tree_cypress_r2": {
+  "anchor": [
+   43.61,
+   284.48
+  ],
+  "file": "deco_tree_cypress_r2.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   90,
+   308
+  ]
+ },
+ "deco_tree_cypress_r2_s": {
+  "anchor": [
+   43.45,
+   284.71
+  ],
+  "file": "deco_tree_cypress_r2_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   252,
+   314
+  ]
+ },
+ "deco_tree_cypress_r3": {
+  "anchor": [
+   43.91,
+   284.46
+  ],
+  "file": "deco_tree_cypress_r3.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   90,
+   308
+  ]
+ },
+ "deco_tree_cypress_r3_s": {
+  "anchor": [
+   43.85,
+   284.32
+  ],
+  "file": "deco_tree_cypress_r3_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   256,
+   312
+  ]
+ },
+ "deco_tree_cypress_s": {
+  "anchor": [
+   46.06,
+   286.11
+  ],
+  "file": "deco_tree_cypress_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   258,
+   314
+  ]
+ },
+ "deco_tree_pine": {
+  "anchor": [
+   118.7,
+   244.74
+  ],
+  "file": "deco_tree_pine.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   228,
+   268
+  ]
+ },
+ "deco_tree_pine_r1": {
+  "anchor": [
+   96.89,
+   248.83
+  ],
+  "file": "deco_tree_pine_r1.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   226,
+   272
+  ]
+ },
+ "deco_tree_pine_r1_s": {
+  "anchor": [
+   96.79,
+   248.52
+  ],
+  "file": "deco_tree_pine_r1_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   360,
+   314
+  ]
+ },
+ "deco_tree_pine_r2": {
+  "anchor": [
+   109.3,
+   259.16
+  ],
+  "file": "deco_tree_pine_r2.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   228,
+   282
+  ]
+ },
+ "deco_tree_pine_r2_s": {
+  "anchor": [
+   108.91,
+   259.18
+  ],
+  "file": "deco_tree_pine_r2_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   364,
+   314
+  ]
+ },
+ "deco_tree_pine_r3": {
+  "anchor": [
+   129.11,
+   255.07
+  ],
+  "file": "deco_tree_pine_r3.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   226,
+   278
+  ]
+ },
+ "deco_tree_pine_r3_s": {
+  "anchor": [
+   129.72,
+   255.24
+  ],
+  "file": "deco_tree_pine_r3_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   364,
+   316
+  ]
+ },
+ "deco_tree_pine_s": {
+  "anchor": [
+   118.1,
+   244.8
+  ],
+  "file": "deco_tree_pine_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   360,
+   316
+  ]
+ },
+ "deco_tree_plane": {
+  "anchor": [
+   85.33,
+   248.43
+  ],
+  "file": "deco_tree_plane.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   176,
+   272
+  ]
+ },
+ "deco_tree_plane_r1": {
+  "anchor": [
+   92.19,
+   238.82
+  ],
+  "file": "deco_tree_plane_r1.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   180,
+   262
+  ]
+ },
+ "deco_tree_plane_r1_s": {
+  "anchor": [
+   92.04,
+   238.95
+  ],
+  "file": "deco_tree_plane_r1_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   310,
+   288
+  ]
+ },
+ "deco_tree_plane_r2": {
+  "anchor": [
+   90.67,
+   236.94
+  ],
+  "file": "deco_tree_plane_r2.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   176,
+   260
+  ]
+ },
+ "deco_tree_plane_r2_s": {
+  "anchor": [
+   91.14,
+   237.52
+  ],
+  "file": "deco_tree_plane_r2_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   312,
+   290
+  ]
+ },
+ "deco_tree_plane_r3": {
+  "anchor": [
+   87.81,
+   237.03
+  ],
+  "file": "deco_tree_plane_r3.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   180,
+   260
+  ]
+ },
+ "deco_tree_plane_r3_s": {
+  "anchor": [
+   87.22,
+   236.98
+  ],
+  "file": "deco_tree_plane_r3_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   310,
+   288
+  ]
+ },
+ "deco_tree_plane_s": {
+  "anchor": [
+   85.3,
+   248.03
+  ],
+  "file": "deco_tree_plane_s.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 5,
+  "size": [
+   300,
+   298
   ]
  },
  "deco_trophy": {
@@ -9256,38 +10860,36 @@
  "flowerbed_0": {
   "anchor": [
    102.0,
-   7.77
+   6.0
   ],
   "file": "flowerbed_0.webp",
   "footprint": [
    1,
    1
   ],
-  "relief": true,
   "res": 3,
   "size": [
    204,
-   110
+   108
   ],
-  "top": 12
+  "top": 21
  },
  "flowerbed_1": {
   "anchor": [
    102.0,
-   9.45
+   6.0
   ],
   "file": "flowerbed_1.webp",
   "footprint": [
    1,
    1
   ],
-  "relief": true,
   "res": 3,
   "size": [
    204,
-   112
+   108
   ],
-  "top": 12
+  "top": 18
  },
  "forum": {
   "anchor": [
@@ -9813,41 +11415,107 @@
    205
   ]
  },
+ "grotto": {
+  "anchor": [
+   198.14,
+   133.96
+  ],
+  "file": "grotto.webp",
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 3,
+  "size": [
+   458,
+   332
+  ],
+  "top": 21
+ },
+ "grotto_r1": {
+  "anchor": [
+   198.87,
+   125.02
+  ],
+  "file": "grotto_r1.webp",
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 3,
+  "size": [
+   398,
+   324
+  ],
+  "top": 15
+ },
+ "grotto_r2": {
+  "anchor": [
+   198.87,
+   53.36
+  ],
+  "file": "grotto_r2.webp",
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 3,
+  "size": [
+   398,
+   252
+  ],
+  "top": 33
+ },
+ "grotto_r3": {
+  "anchor": [
+   198.59,
+   61.54
+  ],
+  "file": "grotto_r3.webp",
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 3,
+  "size": [
+   466,
+   260
+  ],
+  "top": 63
+ },
  "hedge_0": {
   "anchor": [
-   102.37,
-   33.02
+   102.49,
+   27.91
   ],
   "file": "hedge_0.webp",
   "footprint": [
    1,
    1
   ],
-  "relief": true,
   "res": 3,
   "size": [
-   212,
-   136
+   208,
+   130
   ],
-  "top": 15
+  "top": 24
  },
  "hedge_1": {
   "anchor": [
-   102.63,
-   33.22
+   102.18,
+   29.05
   ],
   "file": "hedge_1.webp",
   "footprint": [
    1,
    1
   ],
-  "relief": true,
   "res": 3,
   "size": [
-   212,
-   136
+   210,
+   132
   ],
-  "top": 15
+  "top": 27
  },
  "hedge_row_0": {
   "anchor": [
@@ -10460,6 +12128,74 @@
    334,
    282
   ]
+ },
+ "horti": {
+  "anchor": [
+   486.09,
+   151.18
+  ],
+  "file": "horti.webp",
+  "footprint": [
+   5,
+   5
+  ],
+  "res": 3,
+  "size": [
+   1082,
+   638
+  ],
+  "top": 24
+ },
+ "horti_r1": {
+  "anchor": [
+   505.95,
+   145.17
+  ],
+  "file": "horti_r1.webp",
+  "footprint": [
+   5,
+   5
+  ],
+  "res": 3,
+  "size": [
+   1032,
+   632
+  ],
+  "top": 27
+ },
+ "horti_r2": {
+  "anchor": [
+   504.4,
+   79.01
+  ],
+  "file": "horti_r2.webp",
+  "footprint": [
+   5,
+   5
+  ],
+  "res": 3,
+  "size": [
+   1030,
+   578
+  ],
+  "top": 18
+ },
+ "horti_r3": {
+  "anchor": [
+   486.8,
+   80.58
+  ],
+  "file": "horti_r3.webp",
+  "footprint": [
+   5,
+   5
+  ],
+  "res": 3,
+  "size": [
+   1088,
+   578
+  ],
+  "top": 18
  },
  "house_pleb_0_0": {
   "anchor": [
@@ -26137,6 +27873,40 @@
    153
   ]
  },
+ "meadow_0": {
+  "anchor": [
+   102.39,
+   15.65
+  ],
+  "file": "meadow_0.webp",
+  "footprint": [
+   1,
+   1
+  ],
+  "res": 3,
+  "size": [
+   210,
+   118
+  ],
+  "top": 15
+ },
+ "meadow_1": {
+  "anchor": [
+   102.3,
+   13.88
+  ],
+  "file": "meadow_1.webp",
+  "footprint": [
+   1,
+   1
+  ],
+  "res": 3,
+  "size": [
+   210,
+   116
+  ],
+  "top": 12
+ },
  "naval_harbour_nx": {
   "anchor": [
    390.79,
@@ -26544,6 +28314,74 @@
    256,
    162
   ]
+ },
+ "orchard": {
+  "anchor": [
+   294.87,
+   59.79
+  ],
+  "file": "orchard.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   590,
+   354
+  ],
+  "top": 15
+ },
+ "orchard_r1": {
+  "anchor": [
+   294.87,
+   55.87
+  ],
+  "file": "orchard_r1.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   590,
+   350
+  ],
+  "top": 18
+ },
+ "orchard_r2": {
+  "anchor": [
+   294.87,
+   61.8
+  ],
+  "file": "orchard_r2.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   590,
+   356
+  ],
+  "top": 18
+ },
+ "orchard_r3": {
+  "anchor": [
+   294.17,
+   47.14
+  ],
+  "file": "orchard_r3.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   598,
+   342
+  ],
+  "top": 21
  },
  "palace": {
   "anchor": [
@@ -27561,6 +29399,74 @@
   ],
   "top": 24
  },
+ "pond_garden": {
+  "anchor": [
+   294.34,
+   145.42
+  ],
+  "file": "pond_garden.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   624,
+   440
+  ],
+  "top": 24
+ },
+ "pond_garden_r1": {
+  "anchor": [
+   304.89,
+   67.96
+  ],
+  "file": "pond_garden_r1.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   600,
+   362
+  ],
+  "top": 15
+ },
+ "pond_garden_r2": {
+  "anchor": [
+   294.87,
+   66.57
+  ],
+  "file": "pond_garden_r2.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   590,
+   368
+  ],
+  "top": 18
+ },
+ "pond_garden_r3": {
+  "anchor": [
+   294.54,
+   37.8
+  ],
+  "file": "pond_garden_r3.webp",
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 3,
+  "size": [
+   694,
+   332
+  ],
+  "top": 21
+ },
  "pottery": {
   "anchor": [
    198.48,
@@ -28003,6 +29909,38 @@
    40
   ]
  },
+ "prop_beds_0": {
+  "anchor": [
+   40.24,
+   38.03
+  ],
+  "file": "prop_beds_0.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 3,
+  "size": [
+   94,
+   62
+  ]
+ },
+ "prop_beds_1": {
+  "anchor": [
+   40.58,
+   37.88
+  ],
+  "file": "prop_beds_1.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 3,
+  "size": [
+   94,
+   62
+  ]
+ },
  "prop_blade_0": {
   "anchor": [
    9.05,
@@ -28360,6 +30298,22 @@
    52
   ]
  },
+ "prop_coop_0": {
+  "anchor": [
+   22.82,
+   31.59
+  ],
+  "file": "prop_coop_0.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 3,
+  "size": [
+   58,
+   44
+  ]
+ },
  "prop_crates_0": {
   "anchor": [
    18.16,
@@ -28411,6 +30365,38 @@
    56
   ]
  },
+ "prop_fig_0": {
+  "anchor": [
+   42.93,
+   78.11
+  ],
+  "file": "prop_fig_0.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 3,
+  "size": [
+   116,
+   98
+  ]
+ },
+ "prop_fig_1": {
+  "anchor": [
+   36.69,
+   79.93
+  ],
+  "file": "prop_fig_1.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 3,
+  "size": [
+   110,
+   102
+  ]
+ },
  "prop_lantern_0": {
   "anchor": [
    9.41,
@@ -28426,6 +30412,22 @@
   "size": [
    68,
    74
+  ]
+ },
+ "prop_laundry_0": {
+  "anchor": [
+   25.99,
+   56.79
+  ],
+  "file": "prop_laundry_0.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 3,
+  "size": [
+   82,
+   72
   ]
  },
  "prop_reed_0": {
@@ -28477,6 +30479,22 @@
   "size": [
    92,
    66
+  ]
+ },
+ "prop_seat_0": {
+  "anchor": [
+   31.71,
+   35.27
+  ],
+  "file": "prop_seat_0.webp",
+  "footprint": [
+   0,
+   0
+  ],
+  "res": 3,
+  "size": [
+   74,
+   54
   ]
  },
  "prop_shore_0": {
