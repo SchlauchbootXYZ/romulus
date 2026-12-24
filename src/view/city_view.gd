@@ -513,24 +513,31 @@ func _update_preview() -> void:
 			hint_ok = city.can_pay(cost) and not (blocked and cost == 0)
 		"aqueduct":
 			var tiles := _road_path(drag_start if dragging else hover, hover)
+			var planned_all := {}
+			for t: Vector2i in tiles:
+				planned_all[t] = true
 			var planned := {}
 			for t: Vector2i in tiles:
-				planned[t] = true
+				if city.aqueducts.has(t.x, t.y) or city.aqueducts.can_place(t.x, t.y, planned_all):
+					planned[t] = true
+			var wet := city.aqueducts.preview(planned)
 			var price := int(Defs.building(tool).cost)
 			var cost := 0
 			var count := 0
 			for t: Vector2i in tiles:
 				if city.aqueducts.has(t.x, t.y):
 					continue
-				var ok := city.aqueducts.can_place(t.x, t.y, planned)
+				var ok := planned.has(t)
 				if ok:
 					cost += price
 					count += 1
-				_plan.append({"type": tool, "x": t.x, "y": t.y, "ok": ok and city.can_pay(cost) and _enough(tool, count), "mask": city.aqueducts.mask(t.x, t.y, planned)})
+				_plan.append({"type": tool, "x": t.x, "y": t.y, "ok": ok and city.can_pay(cost) and _enough(tool, count), "mask": city.aqueducts.mask(t.x, t.y, planned_all), "wet": wet.has(t)})
 			hint = "%s – %s" % [Defs.building(tool).name, _price(tool, count)]
 			hint_ok = cost > 0 and city.can_pay(cost) and _enough(tool, count)
 			if _plan.any(func(e): return not e.ok and city.map.has_road(e.x, e.y)):
 				hint += " · nur quer über gerade Straßen"
+			elif tiles.any(func(t): return city.aqueducts.is_uphill(t, wet)):
+				hint += " · hier geht es bergauf, Wasser fließt nur bergab"
 		"copy":
 			var r := _rect(drag_start if dragging else hover, hover)
 			for t: Vector2i in _rect_tiles(r.position, r.end - Vector2i.ONE):
@@ -934,7 +941,7 @@ func _ghost_key(e: Dictionary) -> String:
 	var suffix := Building.turn_suffix(rot)
 	match type:
 		"aqueduct":
-			return ObjectLayer.aqueduct_key(e.mask, false)
+			return ObjectLayer.aqueduct_key(e.mask, e.wet)
 		"house":
 			return "house_pleb_4_%d%s" % [_ghost_form(e, 9), suffix]   # zeigt, wohin sich das Haus wendet
 		"villa":
