@@ -45,11 +45,14 @@ uniform float season_sat = 1.0;
 uniform float water_time_scale = 1.0;
 uniform vec4 border_color : source_color = vec4(0.07, 0.055, 0.045, 1.0);
 
-uniform sampler2D height_map : filter_linear, repeat_disable;   // Höhe je Feldecke in Schritten
-uniform float rise = 8.0;                                       // Pixel je Schritt
+uniform sampler2D height_map : filter_linear, repeat_disable;   // Höhe je Feldecke in Einheiten
+uniform sampler2D soft_map : filter_linear, repeat_disable;     // dieselbe Höhe, geglättet für das Licht; ohne Faktor 1/255
+uniform float rise = 2.75;                                      // Pixel je Einheit
+const float UNIT = 4.0;                                         // Einheiten je Schritt, wie Relief.UNIT
 
 varying vec2 world_pos;        // Lage auf dem flachen Raster, ohne Geländehöhe
 varying vec2 incline;           // Anstieg in Blickrichtung x und y, Pixel je Feld
+varying float hollow;          // > 0 in Mulden und am Hangfuß, < 0 auf Kuppen, in Schritten
 
 const float L_GRASS = 0.0;
 const float L_MEADOW = 1.0;
@@ -95,12 +98,12 @@ vec2 to_tile(vec2 w) {
 	return v;
 }
 
-float height_at(vec2 w) {
+float height_at(sampler2D heights, float scale, vec2 w) {
 	vec2 t = to_tile(w);
 	vec2 c = clamp(t, vec2(0.0), vec2(map_size));
 	float out_d = length(t - c);
 	if (out_d < 0.01) {
-		return textureLod(height_map, (c + 0.5) / (map_size + 1.0), 0.0).r * 255.0 * rise;
+		return textureLod(heights, (c + 0.5) / (map_size + 1.0), 0.0).r * scale;
 	}
 	// Jenseits der Karte wird das Randprofil mit dem Abstand immer weicher und läuft flach aus.
 	// Starr verlängert würfe es harte Licht- und Schattenkeile bis in den Dunst.
@@ -108,10 +111,10 @@ float height_at(vec2 w) {
 	for (int j = -2; j <= 2; j++) {
 		for (int i = -2; i <= 2; i++) {
 			vec2 q = clamp(c + vec2(float(i), float(j)) * out_d * 0.45, vec2(0.0), vec2(map_size));
-			sum += textureLod(height_map, (q + 0.5) / (map_size + 1.0), 0.0).r;
+			sum += textureLod(heights, (q + 0.5) / (map_size + 1.0), 0.0).r;
 		}
 	}
-	return sum / 25.0 * 255.0 * rise * smoothstep(20.0, 0.0, out_d);
+	return sum / 25.0 * scale * smoothstep(20.0, 0.0, out_d);
 }
 
 void vertex() {
@@ -122,8 +125,13 @@ void vertex() {
 	// Mittel über zwei Felder, damit Hangkanten weich ausleuchten
 	const vec2 X = vec2(32.0, 16.0);
 	const vec2 Y = vec2(-32.0, 16.0);
-	incline = vec2(height_at(VERTEX + X) - height_at(VERTEX - X), height_at(VERTEX + Y) - height_at(VERTEX - Y)) * 0.5;
-	VERTEX.y -= height_at(VERTEX);
+	float east = height_at(soft_map, rise, VERTEX + X);
+	float west = height_at(soft_map, rise, VERTEX - X);
+	float south = height_at(soft_map, rise, VERTEX + Y);
+	float north = height_at(soft_map, rise, VERTEX - Y);
+	incline = vec2(east - west, south - north) * 0.5;
+	hollow = ((east + west + south + north) * 0.25 - height_at(soft_map, rise, VERTEX)) / (rise * UNIT);
+	VERTEX.y -= height_at(height_map, 255.0 * rise, VERTEX);
 }
 
 vec4 fetch(ivec2 c) {
@@ -260,7 +268,7 @@ float steps_at(vec2 p) {
 	vec2 f = q - floor(q);
 	float a = mix(texelFetch(height_map, c, 0).r, texelFetch(height_map, c + ivec2(1, 0), 0).r, f.x);
 	float b = mix(texelFetch(height_map, c + ivec2(0, 1), 0).r, texelFetch(height_map, c + ivec2(1, 1), 0).r, f.x);
-	return mix(a, b, f.y) * 255.0;
+	return mix(a, b, f.y) * 255.0 / UNIT;
 }
 
 float line_aa(float d, float w) {
@@ -411,7 +419,10 @@ vec3 stairs(vec2 p, vec2 lean, float border, float weather) {
 
 // Stützmauer am Rand einer Terrasse: Quaderlagen auf dem Hang, oben eine helle Abdeckung
 vec3 retaining(vec2 p, float weather, vec3 grass) {
-	float s = steps_at(p);
+	ivec2 c = ivec2(floor(p));
+	float top = max(max(texelFetch(height_map, c, 0).r, texelFetch(height_map, c + ivec2(1, 0), 0).r),
+			max(texelFetch(height_map, c + ivec2(0, 1), 0).r, texelFetch(height_map, c + ivec2(1, 1), 0).r)) * 255.0 / UNIT;
+	float s = steps_at(p) - top - 0.0005;    // die Oberkante des Feldes ist die Terrassenkante
 	vec2 g = vec2(steps_at(p + vec2(0.05, 0.0)) - steps_at(p - vec2(0.05, 0.0)), steps_at(p + vec2(0.0, 0.05)) - steps_at(p - vec2(0.0, 0.05)));
 	vec2 side = abs(g.x) > abs(g.y) ? vec2(0.0, 1.0) : vec2(1.0, 0.0);
 	float up = fract(s);                 // 0 = Fuß des Hangs, 1 = Terrassenkante
@@ -567,9 +578,9 @@ void fragment() {
 #ifdef RELIT
 	if (shape_pass > 0.5) {
 		// Nur die Form: Neigung des Hangs, Höhe und ob hier Wasser steht
-		vec2 up = incline / 39.2 * 1.25;
+		vec2 up = incline / 39.2 * 2.2;
 		vec3 n = normalize(vec3(-(up.x - up.y) * 0.7071, -(up.x + up.y) * 0.7071, 1.0));
-		COLOR = pack_shape(vec2(n.x, n.z * 0.866 - n.y * 0.5), height_at(world_pos), ma.r + (n1 * 0.13 + n2 * 0.07) * smoothstep(0.1, 0.4, ma.r) > 0.52 ? K_WATER : K_GROUND);
+		COLOR = pack_shape(vec2(n.x, n.z * 0.866 - n.y * 0.5), height_at(height_map, 255.0 * rise, world_pos), ma.r + (n1 * 0.13 + n2 * 0.07) * smoothstep(0.1, 0.4, ma.r) > 0.52 ? K_WATER : K_GROUND);
 	} else {
 #endif
 
@@ -626,7 +637,7 @@ void fragment() {
 	}
 
 	// Hänge trocknen aus: helles, dürres Gras an den steilen Stellen
-	float steep = length(incline) / rise;
+	float steep = length(incline) / (rise * UNIT);
 	float worn = (steep * 0.50 + n1 * 0.75 + n3 * 0.45 - ma.a * 0.3) * (1.0 - mb.r) * smoothstep(0.1, 0.5, steep);
 	if (worn * 0.8 > FAINT) {
 		vec4 t = soil_at(mb.g > 0.5 ? L_SAND : L_DRY, uv, dx, dy, vary);
@@ -986,9 +997,12 @@ void fragment() {
 	// Licht von links: Hänge, die nach links abfallen, leuchten, die andere Seite liegt im Schatten
 	// weich begrenzt, damit an steilen Stellen keine Kante entsteht
 #ifndef RELIT
-	float tilt = dot(incline / rise, vec2(0.19, -0.15));
+	float tilt = dot(incline / (rise * UNIT), vec2(0.42, -0.33));
 	col *= 1.0 + (tilt > 0.0 ? 0.24 : 0.40) * tanh(tilt / (tilt > 0.0 ? 0.24 : 0.40));
 #endif
+
+	// Kuppen liegen im offenen Licht, Mulden und Hangfüße dunkler
+	col *= 1.0 - clamp(hollow * 1.4, -0.12, 0.16);
 
 	// Kartenrand
 	float edge_d = min(min(p.x, p.y), min(map_size - p.x, map_size - p.y));

@@ -22,7 +22,8 @@ var gates := PackedInt32Array()       ## Torbögen: ausgesperrte Gruppen als Bit
 var occupant := PackedInt32Array()    ## Gebäude-ID (0 = frei); Straßen belegen nicht
 var water_dist := PackedByteArray()   ## Abstand zum nächsten Wasserfeld (0 = Wasser)
 var desirability := PackedFloat32Array()
-var heights := PackedByteArray()      ## Höhe je Feldecke in Schritten, (size+1)², siehe Relief
+var heights := PackedByteArray()      ## Höhe je Feldecke in Einheiten, (size+1)², siehe Relief
+var angular := false                 ## aus einem Spielstand mit den früheren geraden Rampen, siehe Relief.refine
 
 var entry := Vector2i.ZERO            ## Landeingang (Via)
 var exit := Vector2i.ZERO
@@ -142,7 +143,7 @@ func to_dict() -> Dictionary:
 		"paving": Marshalls.raw_to_base64(paving),
 		"pools": Marshalls.raw_to_base64(pools),
 		"gates": Marshalls.raw_to_base64(gates.to_byte_array()),
-		"heights": Marshalls.raw_to_base64(heights),
+		"heights": Marshalls.raw_to_base64(heights), "height_unit": Relief.UNIT,
 		"entry": [entry.x, entry.y], "exit": [exit.x, exit.y],
 		"sea_entry": [sea_entry.x, sea_entry.y],
 		"tree_style": tree_style,
@@ -165,6 +166,10 @@ static func from_dict(d: Dictionary) -> CityMap:
 		m.gates = Marshalls.base64_to_raw(d.gates).to_int32_array()
 	if d.has("heights"):        # ältere Spielstände haben flaches Land
 		m.heights = Marshalls.base64_to_raw(d.heights)
+		m.angular = not d.has("height_unit")
+		if m.angular:             # früher ganze Schritte
+			for i in m.heights.size():
+				m.heights[i] = mini(m.heights[i] * Relief.UNIT, 250)
 	m.entry = Vector2i(int(d.entry[0]), int(d.entry[1]))
 	m.exit = Vector2i(int(d.exit[0]), int(d.exit[1]))
 	m.sea_entry = Vector2i(int(d.sea_entry[0]), int(d.sea_entry[1]))

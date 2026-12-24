@@ -233,27 +233,75 @@ func level_at(x: int, y: int) -> int:
 
 ## Neue Höhen (Ecke -> Höhe) für eine Terrasse. Ringsum darf der Hang höchstens einen Schritt je Feld steigen,
 ## sonst verdeckt er, was dahinter liegt; wo er steiler würde, wird er bis ins gewachsene Gelände angeglichen.
+## Am Rand liegt das Gelände ganze Schritte höher oder tiefer, damit die Stützmauern überall gleich hoch sind.
+## Müsste sich dafür Bebautes bewegen, bleibt es dort beim gewachsenen Hang.
 func grading(r: Rect2i, level: int) -> Dictionary:
-	var out := {}
+	var out := _grade(r, level, Relief.UNIT)
+	return out if _movable(out) else _grade(r, level, 1)
+
+
+func _grade(r: Rect2i, level: int, snap: int) -> Dictionary:
+	const MOST := Relief.UNIT
 	var w := map.size + 1
-	var reach := 0
-	for d in range(1, STEEPEST + 1):     # so weit hinaus, wie der Hang vom Terrassenboden abweicht
-		var moved := false
+	var reach := 1
+	for d in range(2, STEEPEST + 1):     # so weit hinaus, wie der Hang vom Terrassenboden abweicht
+		var moved := d == 2
 		for q: Vector2i in _ring(r, d):
-			if q.x >= 0 and q.y >= 0 and q.x < w and q.y < w and absi(map.heights[q.y * w + q.x] - level) > 1:
+			if q.x >= 0 and q.y >= 0 and q.x < w and q.y < w and absi(map.heights[q.y * w + q.x] - level) > MOST * (d - 2):
 				moved = true
 				break
 		if not moved:
 			break
 		reach = d
-	for y in range(maxi(r.position.y - reach, 0), mini(r.end.y + reach, map.size) + 1):
-		for x in range(maxi(r.position.x - reach, 0), mini(r.end.x + reach, map.size) + 1):
-			var d := maxi(maxi(r.position.x - x, x - r.end.x), 0) + maxi(maxi(r.position.y - y, y - r.end.y), 0)
-			var h := map.heights[y * w + x]
-			var to := clampi(h, level - d, level + d)
-			if to != h:
-				out[Vector2i(x, y)] = to
+	var from := (r.position - Vector2i(reach, reach)).max(Vector2i.ZERO)
+	var span := (r.end + Vector2i(reach, reach)).min(Vector2i(w - 1, w - 1)) - from + Vector2i.ONE
+	# Grenzen, zwischen denen jede Ecke liegen muss; sie gehen von der Terrasse und den Ecken direkt daneben aus
+	var low := PackedInt32Array()
+	var high := PackedInt32Array()
+	low.resize(span.x * span.y)
+	high.resize(span.x * span.y)
+	for k in span.x * span.y:
+		var q := from + Vector2i(k % span.x, k / span.x)
+		var dx := maxi(maxi(r.position.x - q.x, q.x - r.end.x), 0)
+		var dy := maxi(maxi(r.position.y - q.y, q.y - r.end.y), 0)
+		low[k] = -1000
+		high[k] = 1000
+		if maxi(dx, dy) <= 1:
+			var off := map.heights[q.y * w + q.x] - level
+			if snap > 1:
+				off = signi(off) * ((absi(off) * 2 + snap - 1) / (2 * snap)) * snap
+			low[k] = level + clampi(off, -MOST * (dx + dy), MOST * (dx + dy))
+			high[k] = low[k]
+	for turn in 2:
+		for step in span.x * span.y:
+			var k := step if turn == 0 else span.x * span.y - 1 - step
+			var s := 1 if turn == 0 else -1
+			var x := k % span.x - s
+			var y := k / span.x - s
+			if x >= 0 and x < span.x:
+				low[k] = maxi(low[k], low[k - s] - MOST)
+				high[k] = mini(high[k], high[k - s] + MOST)
+			if y >= 0 and y < span.y:
+				low[k] = maxi(low[k], low[k - s * span.x] - MOST)
+				high[k] = mini(high[k], high[k - s * span.x] + MOST)
+	var out := {}
+	for k in span.x * span.y:
+		var q := from + Vector2i(k % span.x, k / span.x)
+		var h := map.heights[q.y * w + q.x]
+		var to := clampi(clampi(h, low[k], high[k]), 0, 255)
+		if to != h:
+			out[q] = to
 	return out
+
+
+## Berührt keine der Ecken Bebautes, Fels oder Wasser?
+func _movable(corners: Dictionary) -> bool:
+	for q: Vector2i in corners:
+		for o: Vector2i in [Vector2i(0, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1)]:
+			var t := q + o
+			if map.in_bounds(t.x, t.y) and (_built(map.idx(t.x, t.y)) or map.is_rock(t.x, t.y) or map.is_water(t.x, t.y)):
+				return false
+	return true
 
 
 ## Lässt sich das Rechteck ebnen? Bebautes, Fels und Wasser dürfen dabei nicht bewegt werden.
@@ -264,12 +312,7 @@ func can_level(r: Rect2i, level: int) -> bool:
 		for x in range(r.position.x, r.end.x):
 			if map.is_rock(x, y) or map.is_water(x, y):
 				return false
-	for q: Vector2i in grading(r, level):
-		for o: Vector2i in [Vector2i(0, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1)]:
-			var t := q + o
-			if map.in_bounds(t.x, t.y) and (_built(map.idx(t.x, t.y)) or map.is_rock(t.x, t.y) or map.is_water(t.x, t.y)):
-				return false
-	return true
+	return _movable(grading(r, level))
 
 
 func _built(i: int) -> bool:
@@ -294,7 +337,7 @@ func level_cost(r: Rect2i, level: int) -> int:
 	var moved := grading(r, level)
 	for q: Vector2i in moved:
 		n += absi(map.heights[q.y * w + q.x] - int(moved[q]))
-	return n * int(Defs.building("terrace").cost)
+	return ceili(n * int(Defs.building("terrace").cost) / float(Relief.UNIT))
 
 
 ## Ebnet das Rechteck. Hänge, die dadurch am Rand entstehen, werden als Stützmauer gemauert.
@@ -315,9 +358,32 @@ func make_level(r: Rect2i, level: int) -> bool:
 			if map.roads[i] == 0:
 				map.paving[i] = 0 if map.is_flat(x, y) or map.occupant[i] != 0 else RETAINING
 				map.trees[i] = 0
+	_drop_stubs(r.grow(1))
 	city.heights_changed.emit()
 	city.tiles_changed.emit(area.intersection(Rect2i(0, 0, map.size, map.size)))
 	return true
+
+
+## Wo nur eine einzelne Ecke aus dem Boden ragt, steht kein Mauerrest, außer als Ende einer längeren Mauer.
+func _drop_stubs(r: Rect2i) -> void:
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			if map.paving[map.idx(x, y)] != RETAINING:
+				continue
+			var ends := false
+			for d: Vector2i in Walker.DIRS:
+				var q := Vector2i(x, y) + d
+				ends = ends or map.in_bounds(q.x, q.y) and map.paving[map.idx(q.x, q.y)] == RETAINING and (_is_edge(x, y) or _is_edge(q.x, q.y))
+			if not ends:
+				map.paving[map.idx(x, y)] = 0
+
+
+## Liegen mindestens zwei Ecken eines Feldes auf anderer Höhe als die übrigen?
+func _is_edge(x: int, y: int) -> bool:
+	var w := map.size + 1
+	var i := y * w + x
+	var h := [map.heights[i], map.heights[i + 1], map.heights[i + w], map.heights[i + w + 1]]
+	return h.count(h[0]) < 3 and h.count(h[1]) < 3
 
 
 # ================================================================ Frei gestellte Deko

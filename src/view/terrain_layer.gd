@@ -79,6 +79,11 @@ func setup(m: CityMap) -> void:
 func update_heights() -> void:
 	var n := city_map.size
 	material_ref.set_shader_parameter("height_map", ImageTexture.create_from_image(Image.create_from_data(n + 1, n + 1, false, Image.FORMAT_R8, city_map.heights)))
+	# geglättet für das Licht: Die feinen Stufen und Knicke der Höhen wären sonst als Kanten zu sehen
+	var soft := Relief.softened(city_map.heights, n + 1)
+	var img := Image.create_from_data(n + 1, n + 1, false, Image.FORMAT_RF, soft.to_byte_array())
+	img.convert(Image.FORMAT_RH)
+	material_ref.set_shader_parameter("soft_map", ImageTexture.create_from_image(img))
 
 
 ## Netz über Karte und Rand in Blickfeldern, flach; die Höhe kommt im Shader dazu
