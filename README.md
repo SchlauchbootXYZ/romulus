@@ -19,7 +19,7 @@ das Mare Nostrum. Isometrische 2D-Ansicht, freies Spiel ohne Kampagne, für Linu
 - **Schnell gebaut**: Ein Rechtsklick auf freies Gelände öffnet ein Baumenü, ein Doppelklick versetzt ein Gebäude.
 - **Natürliche Landschaft**: Wälder mit Unterholz, Felsklippen, Bäche mit Kiesufer, Brandung und Meerestiefe,
   steinerne Bogenbrücken, Bergmassive, Blumenstreifen und Trampelpfade. Bäume wiegen sich im Wind.
-- **Hügel und Täler**: Das Land hat echte Höhenstufen. Gebäude brauchen ebenen Grund, Straßen ziehen sich die Hänge hinauf.
+- **Hügel und Täler**: Sanft geschwungene Hänge verbinden Talböden und Hochflächen. Gebäude brauchen ebenen Grund, Straßen ziehen sich die Hänge hinauf.
 - **Torbögen als Straßensperren**: Lege für jeden Bogen fest, wer hindurch darf, von der Wasserträgerin bis zur Karawane.
 - **Licht und Wetter**: Schatten wandern mit der Sonne, Regenschauer machen die Straßen nass, morgens steht Nebel über den Wiesen.
 - **Tag und Nacht, vier Jahreszeiten**: Abends leuchten Fenster und Straßenlaternen, im Herbst färbt sich das Laub.

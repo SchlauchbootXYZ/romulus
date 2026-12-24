@@ -1212,7 +1212,7 @@ func test_terrace() -> void:
 			for hy in m.size:
 				for hx in m.size:
 					steep = maxi(steep, maxi(absi(m.heights[hy * w + hx] - m.heights[hy * w + hx + 1]), absi(m.heights[hy * w + hx] - m.heights[(hy + 1) * w + hx])))
-			check(steep <= 1, "Hänge steigen höchstens einen Schritt je Feld")
+			check(steep <= Relief.UNIT, "Hänge steigen höchstens einen Schritt je Feld")
 			check(c.decor.level_cost(r, level) == 0, "Eine fertige Terrasse kostet nichts mehr")
 			c.history.undo()
 			check(m.heights == old and c.treasury == 5000, "Terrasse lässt sich zurücknehmen")
@@ -1581,14 +1581,17 @@ func test_relief() -> void:
 		var wet := 0
 		var flat := 0
 		var highest := 0
+		var kinks := 0
 		for y in w:
 			for x in w:
 				var h := m.heights[y * w + x]
 				highest = maxi(highest, h)
 				if x > 0:
-					steep += int(absi(h - m.heights[y * w + x - 1]) > 1)
+					steep += int(absi(h - m.heights[y * w + x - 1]) > Relief.UNIT)
+				if x > 0 and x < w - 1:
+					kinks += int(absi(m.heights[y * w + x - 1] + m.heights[y * w + x + 1] - 2 * h) > 3 and not m.is_rock(mini(x, m.size - 1), mini(y, m.size - 1)))
 				if y > 0:
-					steep += int(absi(h - m.heights[(y - 1) * w + x]) > 1)
+					steep += int(absi(h - m.heights[(y - 1) * w + x]) > Relief.UNIT)
 		for y in m.size:
 			for x in m.size:
 				wet += int(m.is_water(x, y) and (m.heights[y * w + x] != 0 or not m.is_flat(x, y)))
@@ -1596,7 +1599,8 @@ func test_relief() -> void:
 		check(steep == 0, "%s: kein Hang ist steiler als ein Schritt je Feld" % id)
 		check(wet == 0, "%s: Wasser liegt unten und eben" % id)
 		check(flat > m.size * m.size / 4, "%s: genug ebenes Bauland (%d)" % [id, flat])
-		check(highest >= Relief.STEPS * 3, "%s: das Land hat Höhen (%d)" % [id, highest])
+		check(kinks < 12, "%s: Hänge laufen weich aus (%d Knicke)" % [id, kinks])
+		check(highest >= Relief.STEPS * Relief.UNIT * 3, "%s: das Land hat Höhen (%d)" % [id, highest])
 
 
 func test_building_on_slopes() -> void:
@@ -1616,6 +1620,66 @@ func test_building_on_slopes() -> void:
 	var old := m.to_dict()
 	old.erase("heights")
 	check(CityMap.from_dict(old).is_flat(hang.x, hang.y), "ältere Spielstände bleiben flach")
+
+
+## Terrassen quer über die Karte: Nirgends entsteht ein zu steiler Hang, Bebautes und Wasser bleiben liegen.
+func test_many_terraces() -> void:
+	var c := City.create("campania")
+	c.creative = true
+	var m := c.map
+	var w := m.size + 1
+	var before := m.heights.duplicate()
+	var made := 0
+	for y in range(3, m.size - 8, 7):
+		for x in range(3, m.size - 8, 6):
+			var level := c.decor.level_at(x, y)
+			var r := Rect2i(x, y, 3 + y % 3, 2 + x % 4)
+			if c.decor.can_level(r, level) and c.decor.make_level(r, level):
+				made += 1
+	check(made > 20, "viele Terrassen entstehen (%d)" % made)
+	var steep := 0
+	var moved := 0
+	for y in m.size:
+		for x in m.size:
+			var i := y * w + x
+			steep += int(absi(m.heights[i] - m.heights[i + 1]) > Relief.UNIT or absi(m.heights[i] - m.heights[i + w]) > Relief.UNIT)
+			if m.is_water(x, y) or m.is_rock(x, y) or m.has_road(x, y):
+				for k: int in [0, 1, w, w + 1]:
+					moved += int(m.heights[i + k] != before[i + k])
+	check(steep == 0, "kein Hang steiler als ein Schritt je Feld (%d)" % steep)
+	check(moved == 0, "Wasser, Fels und Straßen bleiben liegen (%d)" % moved)
+
+
+func test_old_slopes_get_soft() -> void:
+	var c := City.create("tiber")
+	var m := c.map
+	var w := m.size + 1
+	# gerade Rampe in ganzen Schritten, wie sie frühere Spielstände enthalten
+	var ramp := func(x: int) -> int: return clampi(x - 40, 0, 3)
+	for y in w:
+		for x in w:
+			m.heights[y * w + x] = ramp.call(x)
+	m.terrain.fill(CityMap.Terrain.GRASS)
+	m.trees.fill(0)
+	m.roads.fill(0)
+	m.roads[m.idx(41, 60)] = CityMap.ROAD
+	c.creative = true
+	check(c.place("well", 43, 30) != null, "Brunnen steht am Hangfuß")
+	var old := c.to_dict()
+	old.map.erase("height_unit")
+	var back := City.from_dict(JSON.parse_string(JSON.stringify(old)))
+	var h := back.map.heights
+	check(h[80 * w + 20] == 0 and h[80 * w + 60] == 12, "ebenes Land bleibt liegen")
+	check(h[80 * w + 40] > 0 and h[80 * w + 43] < 12, "die Rampe läuft weich aus")
+	check(back.map.is_flat(43, 30) and h[30 * w + 43] == 12, "Gebäude behalten ihren Platz")
+	check(h[60 * w + 41] == 4 and h[60 * w + 42] == 8, "Straßen behalten ihre Höhe")
+	var steep := 0
+	for y in w:
+		for x in range(1, w):
+			steep += int(absi(h[y * w + x] - h[y * w + x - 1]) > Relief.UNIT)
+	check(steep == 0, "kein Hang wird steiler")
+	var again := City.from_dict(JSON.parse_string(JSON.stringify(back.to_dict())))
+	check(again.map.heights == h, "neue Spielstände bleiben beim Laden unverändert")
 
 
 func test_picking_on_hills() -> void:
