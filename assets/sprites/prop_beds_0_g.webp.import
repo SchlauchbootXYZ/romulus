@@ -15,7 +15,7 @@ dest_files=["res://.godot/imported/prop_beds_0_g.webp-4ce4ceb8e4ef99439bba8b3b4d
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.92

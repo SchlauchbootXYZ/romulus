@@ -15,7 +15,7 @@ dest_files=["res://.godot/imported/prop_coop_0_g.webp-30b3fe7c726c765a2d186bd6c2
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.92
