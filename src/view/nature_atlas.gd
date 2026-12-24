@@ -17,7 +17,7 @@ const LEAFY := {"mixed": [1, 2, 5, 7, 8, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21,
 
 static var _packed: Dictionary = {}    ## Bildauswahl und Auflösung -> NatureAtlas; nur die zuletzt gezeigte bleibt im Speicher
 
-var texture: ImageTexture
+var texture: Texture2D             ## in der Grafikstufe Ultra mit den Formbildern als zweiter Lage
 var bands := PackedFloat32Array()      ## untere Grenze der Bänder ROCK, SOLID und WIND, 0..1
 var _regions: Dictionary = {}          ## Bildname -> Rect2 in Bildpunkten
 var _parts: Dictionary = {}            ## Bildname -> AtlasTexture
@@ -29,7 +29,7 @@ static func for_map(m: CityMap) -> NatureAtlas:
 	for t: Array in [[CityMap.Terrain.ORE, "ore"], [CityMap.Terrain.MARBLE, "marble"]]:
 		if m.terrain.has(t[0]):
 			wanted.append_array(["rock_" + t[1], "crag_" + t[1]])
-	var id := "%s|%d" % [wanted, int(Settings.quality == Settings.Quality.LOW)]
+	var id := "%s|%d" % [wanted, 1 if Settings.quality == Settings.Quality.LOW else 2 if Settings.quality == Settings.Quality.ULTRA else 0]
 	if not _packed.has(id):
 		_packed.clear()
 		_packed[id] = NatureAtlas.new(wanted)
@@ -75,9 +75,31 @@ func _init(wanted: Array[String]) -> void:
 	else:
 		img.generate_mipmaps()
 		texture = ImageTexture.create_from_image(img)
+	if Settings.quality == Settings.Quality.ULTRA:
+		var c := CanvasTexture.new()
+		c.diffuse_texture = texture
+		c.normal_texture = _shapes(Vector2i(WIDTH, y))
+		texture = c
 	bands.resize(3)
 	for i in 3:
 		bands[i] = (bands[i] - CELL * 0.5) / y
+
+
+## Die Formbilder in halber Größe an denselben Stellen. Was keines hat, behält den Wert, an dem der Shader das erkennt.
+func _shapes(size: Vector2i) -> ImageTexture:
+	var img := Image.create(size.x / 2, size.y / 2, false, Image.FORMAT_RGB8)
+	img.fill(Color8(128, 128, 255))
+	for key: String in _regions:
+		if not Sprites.entry(key).get("relief", false):
+			continue
+		var part := (load(Sprites.relief_path(key)) as Texture2D).get_image()
+		if part.is_compressed():
+			part.decompress()
+		part.clear_mipmaps()
+		part.convert(Image.FORMAT_RGB8)
+		img.blit_rect(part, Rect2i(Vector2i.ZERO, part.get_size()), Vector2i(_regions[key].position) / 2)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 
 static func _padded(n: int) -> int:

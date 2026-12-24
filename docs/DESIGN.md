@@ -316,7 +316,18 @@ kein Handel, Import oder Export (mit Mindestvorrat).
   Höhe, sodass Halme zwischen den Steinen stehen, und bricht die Wiederholung auf. Dazu kommen animiertes Wasser,
   Feldwege mit Karrenspuren und Plätze mit Randband.
 * Licht: warme Sonne von links, blaues Himmelslicht, AgX-Farbumsetzung für alle Bilder (`lib.init`). `grade.gdshader` stimmt
-  die Stadtansicht zuletzt leicht ab; die Oberfläche bleibt davon unberührt.
+  die Stadtansicht zuletzt ab (kräftigere Farben, Kontrast, Leuchten um helle Stellen); die Oberfläche bleibt davon unberührt.
+* Echtzeitlicht (Grafikstufe Ultra, `src/view/relight.gd`): Zu jedem stehenden Bild gibt es ein Formbild (`<Bild>_g.webp`,
+  `tools/art/relief.py`) mit Richtung und Höhe jeder Fläche. Boden und Objekte zeichnen sich damit ein zweites Mal auf eine
+  Formleinwand. Sie steht auf dem Kopf, daran erkennen die Shader den Durchgang. Daraus entstehen in halber Auflösung
+  Sonnenschatten und dunkle Ecken (`shade.gdshader`), dann das Licht je Bildpunkt (`light.gdshader`) samt Laternen und Bränden
+  (`lamp_light.gdshader`). Das eingemalte Licht der Bilder bleibt der Bezugspunkt: Berechnet wird nur die Änderung dagegen.
+  Ziel ist, dass ein klarer Mittag so hell aussieht wie das gerenderte Bild.
+* Was keine Form hat (Rauch, Funken, Vögel, Bauvorschau, Publikum), liegt auf der Sichtbarkeitsebene `Relight.HIDDEN_LAYER`.
+  Figuren haben kein Formbild und stehen wie ein Schild auf ihrem Fußpunkt. `--stage=shape|shade|light` zeigt die Leinwände.
+* Wer ein Gebäudebild neu rendert, rendert mit `relief.py` auch sein Formbild; `test_relight_images` prüft, ob alle da sind.
+* Spiegelungen: In Ultra verfolgt `grade.gdshader` für jeden Wasserpunkt den gespiegelten Blick über die Formleinwand.
+* Brände zeichnet `flame.gdshader` in allen Stufen als züngelnde Flammen, dazu kommen Funken und Rauch als Teilchen.
 * Höhenstufen (`src/sim/relief.gd`): je Feldecke eine Höhe in `CityMap.heights`. Ebene Terrassen liegen drei Schritte
   übereinander, dazwischen zieht sich ein drei Felder breiter Hang. Gebäude brauchen vier gleich hohe Ecken; Straßen,
   Aquädukte und einzelne Bäume gehen auch am Hang. Ufer liegen unten, in der Kartenmitte bleibt ein ebener Talboden.
@@ -368,13 +379,14 @@ kein Handel, Import oder Export (mit Mindestvorrat).
   Übersichtskarte und der jährliche Spielstand. Schattenhöhen stehen fertig im Manifest (`tools/art/heights.py`).
 * **Grafikstufen** (`Settings.quality`, sofort umschaltbar). Halbierte Bilder gelten für alles, was danach geladen wird:
 
-  | | Niedrig | Mittel | Hoch |
-  |---|---|---|---|
-  | Auflösung des Bodens | 50 % | 75 % | 100 % |
-  | Wandernde Schatten | aus, mitgemalte kräftiger | einfacher weicher Rand | weicher Rand |
-  | Wolkenschatten, Farbstimmung, Bodenbewuchs | aus | an | an |
-  | Passanten | 35 % | 70 % | 100 % |
-  | Gebäude- und Figurenbilder | halbe Kantenlänge | voll | voll |
+  | | Niedrig | Mittel | Hoch | Ultra |
+  |---|---|---|---|---|
+  | Auflösung des Bodens | 50 % | 75 % | 100 % | 100 % |
+  | Wandernde Schatten | aus, mitgemalte kräftiger | einfacher weicher Rand | weicher Rand | auf allen Flächen, auch auf Nachbarhäusern |
+  | Wolkenschatten, Farbstimmung, Bodenbewuchs | aus | an | an | an |
+  | Passanten | 35 % | 70 % | 100 % | 100 % |
+  | Gebäude- und Figurenbilder | halbe Kantenlänge | voll | voll | voll, dazu Formbilder |
+  | Wandernde Sonne auf Wänden und Dächern, Laternenlicht, Spiegelungen | aus | aus | aus | an |
 
 * **Dateigröße**: Sprites werden mit `compress/mode=1` (WebP, Qualität 0,92) eingelesen, der Alphakanal bleibt verlustfrei.
 * **Messen**: `tools/bench.sh` nennt je Zoomstufe Bildzeit, Zeichenaufrufe und Grafikspeicher einer großen Stadt.

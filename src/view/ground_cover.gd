@@ -61,6 +61,14 @@ func set_season(tint: Vector3, blooming: bool) -> void:
 		n.visible = blooming
 
 
+## In der Grafikstufe Ultra nimmt der Bewuchs das Licht des Bodens an (flat_lit.gdshader); zu flach für eine eigene Form
+func set_lit(mat: ShaderMaterial) -> void:
+	visibility_layer = Relight.HIDDEN_LAYER if mat else 1
+	for group: Dictionary in [_grass, _flowers]:
+		for n: Node2D in group.values():
+			n.material = mat
+
+
 var enabled := true                ## aus in der Grafikstufe Niedrig
 
 

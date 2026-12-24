@@ -69,7 +69,8 @@ func _pair(key: String, at: Vector2, sort: float) -> Array:
 			continue
 		var sc := Sprites.scale_of(k)
 		var sp := Sprite2D.new()
-		sp.texture = Sprites.texture(k)
+		sp.texture = Sprites.lit(k)
+		sp.material = layer.figure_material()
 		sp.centered = false
 		sp.scale = Vector2(sc, sc)
 		sp.position = Vector2(at.x, at.y + sort)

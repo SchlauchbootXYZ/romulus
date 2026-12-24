@@ -5,7 +5,7 @@ das Mare Nostrum. Isometrische 2D-Ansicht, freies Spiel ohne Kampagne, für Linu
 
 ![Startbildschirm](docs/screenshots/hauptmenue.jpg)
 
-![Eine gewachsene Stadt im Tal des Tiberis](docs/screenshots/stadt.jpg)
+![Eine gewachsene Stadt in der Bucht von Neapolis](docs/screenshots/stadt.jpg)
 
 ## Das Spiel
 
@@ -54,7 +54,9 @@ das Mare Nostrum. Isometrische 2D-Ansicht, freies Spiel ohne Kampagne, für Linu
   und Festen.
 - **Risiken**: Brände mit Funkenflug und baufällige Gebäude, die einstürzen. Eine Ruine lässt sich anklicken und
   mit einem Knopfdruck wieder aufbauen.
-- **Grafikstufen** Niedrig, Mittel und Hoch für schwächere und stärkere Rechner, dazu eine Bildratenanzeige.
+- **Echtzeitlicht**: Die Sonne wandert über Wände und Dächer, Schatten fallen auf die Nachbarhäuser, Laternen beleuchten
+  die Straße, und Hafen und Schiffe spiegeln sich im Wasser.
+- **Grafikstufen** Niedrig, Mittel, Hoch und Ultra für schwächere und stärkere Rechner, dazu eine Bildratenanzeige.
 - **Drehbare Ansicht**: Die ganze Stadt lässt sich in vier Richtungen betrachten.
 - **Reichweite auf einen Blick**: Ein Klick auf ein Gebäude färbt sein Einzugsgebiet auf der Karte ein.
 - **Zoombare Weltkarte** des Mittelmeers mit 13 Handelsstädten von Gades bis Antiochia. Karawanen kommen
@@ -214,7 +216,7 @@ die Vorlagen für eine Plattform (`Linux`, `Windows` oder `macOS`) statt des ges
 | `src/ui` | Menüs, HUD, Infofenster, Berater, Weltkarte |
 | `src/autoload` | Spieldaten, Einstellungen, Sprites, Audio, Spielzustand |
 | `data` | Spielwerte als JSON (Gebäude, Waren, Häuser, Ränge, Götter, Handel, Karten) |
-| `tools/art` | Blender- und Python-Pipeline für Gebäude, Figuren, Natur, Boden (`ground.py`), Oberfläche (`ui.py`), Titelbild (`keyart.py`, eigene 3D-Landschaft in 4K), Startbild (`splash.py`), Tempel im Hauptmenü (`temple.py`), Symbole und Weltkarte |
+| `tools/art` | Blender- und Python-Pipeline für Gebäude, Figuren, Natur, Boden (`ground.py`), Oberfläche (`ui.py`), Titelbild (`keyart.py`, eigene 3D-Landschaft in 4K), Startbild (`splash.py`), Formbilder für das Echtzeitlicht (`relief.py`), Tempel im Hauptmenü (`temple.py`), Symbole und Weltkarte |
 | `tools/audio` | Synthese der Musik und Klangeffekte |
 | `tests` | Simulationstests (Wachstum, Speichern/Laden, Feuer, Handel, Götter …) |
 | `docs/DESIGN.md` | Design-Dokument mit allen Regeln und Werten |

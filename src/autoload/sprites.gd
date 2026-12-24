@@ -7,6 +7,7 @@ const MANIFEST := "res://assets/sprites/manifest.json"
 
 var entries: Dictionary = {}
 var _cache: Dictionary = {}
+var _lit: Dictionary = {}
 var _thumbs: Dictionary = {}
 var _coming: Dictionary = {}          ## Pfade, die im Hintergrund laden
 
@@ -42,6 +43,23 @@ func texture(key: String) -> Texture2D:
 	return tex
 
 
+## Bild für die Objektebene: in der Grafikstufe Ultra mit dem Formbild als zweiter Lage, sonst wie texture()
+func lit(key: String) -> Texture2D:
+	if Settings.quality != Settings.Quality.ULTRA or not entries.get(key, {}).get("relief", false):
+		return texture(key)
+	if not _lit.has(key):
+		var c := CanvasTexture.new()
+		c.diffuse_texture = texture(key)
+		var path := relief_path(key)
+		c.normal_texture = ResourceLoader.load_threaded_get(path) if _coming.erase(path) else load(path)
+		_lit[key] = c
+	return _lit[key]
+
+
+static func relief_path(key: String) -> String:
+	return "res://assets/sprites/%s_g.webp" % key
+
+
 ## Bild in halber Kantenlänge, das nach außen seine alte Größe behält: ein Viertel des Grafikspeichers. Die Bilder
 ## liegen drei- bis vierfach vor, sichtbar wird der Unterschied erst beim nahen Heranzoomen.
 static func halved(img: Image) -> Texture2D:
@@ -62,9 +80,12 @@ static func halved(img: Image) -> Texture2D:
 func prefetch(key: String) -> void:
 	if _cache.has(key) or not entries.has(key):
 		return
-	var path: String = "res://assets/sprites/" + entries[key].file
-	if not _coming.has(path) and ResourceLoader.load_threaded_request(path) == OK:
-		_coming[path] = true
+	var paths := ["res://assets/sprites/" + entries[key].file]
+	if Settings.quality == Settings.Quality.ULTRA and entries[key].get("relief", false):
+		paths.append(relief_path(key))
+	for path: String in paths:
+		if not _coming.has(path) and ResourceLoader.load_threaded_request(path) == OK:
+			_coming[path] = true
 
 
 ## Bilddaten in RGBA, ohne das Bild im Grafikspeicher zu behalten

@@ -700,6 +700,8 @@ def split(out_dir, manifest, key, footprint, **kw):
     """Bild ohne Schatten und Schatten allein; der Schatten liegt im Spiel flach unter allen Objekten."""
     anchor, sz = lib.render(out_dir + key + ".webp", footprint, shadow=False, **kw)
     manifest.add(key, key + ".webp", anchor, sz, list(footprint))
+    if lib.RELIEF:
+        return
     for ob in bpy.data.collections[lib.ASSET_COLLECTION].objects:
         ob.visible_camera = False
     anchor, sz = lib.render(out_dir + key + "_s.webp", footprint, catcher_pad=0.9, shade=0.5, **kw)

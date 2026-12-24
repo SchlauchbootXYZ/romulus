@@ -1286,19 +1286,42 @@ func test_quality() -> void:
 	var view := CityView.new()
 	add_child(view)
 	view.setup(c)
-	for q: Settings.Quality in [Settings.Quality.LOW, Settings.Quality.HIGH, Settings.Quality.MEDIUM]:
+	for q: Settings.Quality in [Settings.Quality.LOW, Settings.Quality.ULTRA, Settings.Quality.HIGH, Settings.Quality.MEDIUM, Settings.Quality.ULTRA]:
 		Settings.quality = q
 		view.apply_quality()
 		view.terrain._process(0.0)
 		view.objects.casts.set_sun(12.0, 1.0)
-		check(view.objects.casts.visible == (q > Settings.Quality.LOW), "Wandernde Schatten nur ab Mittel")
-		check((view.terrain._canvas == null) == (q == Settings.Quality.HIGH), "Nur bei Hoch entsteht der Boden in voller Auflösung")
-		check(view.terrain.material_ref.shader.code.contains("#define THRIFT %d\n" % (Settings.Quality.HIGH - q)), "Der Boden kennt die Stufe")
+		var ultra := q == Settings.Quality.ULTRA
+		check(view.objects.casts.visible == (q in [Settings.Quality.MEDIUM, Settings.Quality.HIGH]), "Gemalte Schlagschatten nur bei Mittel und Hoch")
+		check((view.terrain._canvas == null) == (q >= Settings.Quality.HIGH), "Ab Hoch entsteht der Boden in voller Auflösung")
+		var code := view.terrain.material_ref.shader.code
+		check(code.contains("#define RELIT\n") if ultra else code.contains("#define THRIFT %d\n" % (Settings.Quality.HIGH - q)), "Der Boden kennt die Stufe")
+		check((view.relight != null) == ultra, "Echtzeitlicht nur bei Ultra")
+		check((view.objects.nature.texture is CanvasTexture) == ultra, "Formbilder der Landschaft nur bei Ultra")
+		var b: Building = c.buildings.values()[0]
+		var strip: Sprite2D = view.objects._buildings[b.id][0]
+		check((strip.texture is CanvasTexture) == (ultra and Sprites.entry(b.sprite_key(0)).get("relief", false)), "Gebäude wechseln ihr Bild mit der Stufe")
 	check(Passersby.target(1000, 0.0) < 1000 / Passersby.PER_CITIZENS, "Unter Hoch sind weniger Passanten unterwegs")
 	view.free()
 	Settings.quality = before
 	var img := Image.create(64, 32, false, Image.FORMAT_RGBA8)
 	check(Sprites.halved(img).get_size() == Vector2(64, 32), "Halbierte Bilder behalten nach außen ihre Größe")
+
+
+## Zu jedem stehenden Bild gehört ein Formbild in halber Größe, sonst wirft es bei Ultra falsche Schatten.
+func test_relight_images() -> void:
+	var missing := []
+	var wrong := []
+	for key: String in Sprites.entries:
+		var e: Dictionary = Sprites.entries[key]
+		if e.has("frame") or key.begins_with("icon_") or key.begins_with("pile_") or key.right(2) in ["_n", "_m", "_s"] or key.begins_with("walker_") or key.begins_with("worker_"):
+			continue
+		if not e.get("relief", false):
+			missing.append(key)
+		elif (load(Sprites.relief_path(key)) as Texture2D).get_size() != Vector2(ceilf(e.size[0] / 2.0), ceilf(e.size[1] / 2.0)):
+			wrong.append(key)
+	check(missing.is_empty(), "Alle stehenden Bilder haben ein Formbild %s" % [missing.slice(0, 5)])
+	check(wrong.is_empty(), "Formbilder sind genau halb so groß %s" % [wrong.slice(0, 5)])
 
 
 func test_background_save() -> void:

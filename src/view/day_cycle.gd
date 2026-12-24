@@ -64,17 +64,20 @@ func _apply() -> void:
 	var clear := 0.0 if view.overlay != "" else 1.0      # Karten mit Overlay zeigen kein Wetter
 	var rain := weather.rain * clear
 	_tint.color = (Color.WHITE if day else light_at(hour)) * Color.WHITE.lerp(Color(0.74, 0.79, 0.86), rain)
+	if view.relight:
+		view.relight.set_sky(sun_hour(), _tint.color, rain)
+	view.set_mood(0.0 if day else darkness(hour))
 	view.rain.visible = rain > 0.01
 	view.rain.material.set_shader_parameter("rain", rain)
 	view.terrain.set_wet(weather.wet * clear, rain)
 	view.sky.set_weather(weather.mist * clear, rain)
 	Audio.set_rain(rain)
 	# ohne Tageslauf steht die Sonne am frühen Nachmittag still
-	var sun := 13.5 if day else hour
+	var sun := sun_hour()
 	view.objects.casts.set_sun(sun, 1.0 - 0.85 * rain)
 	# ohne wandernde Schatten (Grafikstufe Niedrig) bleiben die mitgemalten kräftig
 	var cast := CastShadows.visibility(sun) if Settings.quality > Settings.Quality.LOW else 0.0
-	view.objects.set_surface(lerpf(1.0, 0.45, cast * (1.0 - 0.85 * rain)), weather.wet * clear)
+	view.objects.set_surface(0.30 if view.relight else lerpf(1.0, 0.45, cast * (1.0 - 0.85 * rain)), weather.wet * clear)
 	view.objects.set_glow(0.0 if day else glow_at(hour))
 	view.sky.set_night(0.0 if day else darkness(hour))
 	var at := fposmod(float(view.city.tick) / Defs.TICKS_PER_MONTH, 12.0)
@@ -84,6 +87,17 @@ func _apply() -> void:
 		view.terrain.set_season(s[0], s[1])
 		view.objects.set_season(s[2], s[3])
 		view.objects.cover.set_season(s[0], at > 1.8 and at < 10.2)
+
+
+## Nach einem Wechsel der Grafikstufe: alles neu setzen, auch die Jahreszeit
+func refresh() -> void:
+	_season_at = -1.0
+	_apply()
+
+
+## Stand der Sonne; ohne Tageslauf der frühe Nachmittag
+func sun_hour() -> float:
+	return 13.5 if not Settings.day_night and not held or view.overlay != "" else hour
 
 
 func tint() -> Color:

@@ -28,6 +28,7 @@ var _fires: Dictionary = {}        ## id -> Node2D
 var _work: Dictionary = {}         ## id -> {sig, nodes, actors} (Arbeiter, Stapel, Rauch)
 var _work_timer := 0.0
 var _fire_tex: Texture2D
+var _flame_canvas: Texture2D          ## leere Fläche, auf die flame.gdshader zeichnet
 var _smoke_tex: Texture2D
 var _smoke_tex_light: Texture2D
 
@@ -39,6 +40,8 @@ var _crag_tiles: Dictionary = {}   ## Feldindex -> true, wenn ein Bergstock dara
 var nature: NatureAtlas            ## Bäume, Felsen und Kleinkram auf einem Bild
 var _nature: ShaderMaterial        ## ihr gemeinsamer Werkstoff, siehe nature.gdshader
 var _paints: Dictionary = {}        ## umgefärbte Abkömmlinge von _solid
+var relight: Relight                ## Echtzeitlicht, nur in der Grafikstufe Ultra
+var _figures: ShaderMaterial       ## Figuren und alles, dessen mitgemalter Schatten bleiben soll; nur in Ultra
 var _solid: ShaderMaterial         ## Gebäude und Kleinkram, siehe solid.gdshader
 var _glow: ShaderMaterial
 var cover: GroundCover             ## Grasschöpfe und Blumen am Boden
@@ -62,16 +65,16 @@ func setup(c: City) -> void:
 	city = c
 	y_sort_enabled = true
 	_fire_tex = _make_soft_dot(Color(1.0, 0.75, 0.3))
+	_flame_canvas = ImageTexture.create_from_image(Image.create(16, 16, false, Image.FORMAT_L8))
 	_smoke_tex = _make_soft_dot(Color(0.35, 0.33, 0.32))
 	_smoke_tex_light = _make_soft_dot(Color.WHITE)
 	nature = NatureAtlas.for_map(city.map)
 	_nature = ShaderMaterial.new()
-	_nature.shader = load("res://src/view/nature.gdshader")
-	_nature.set_shader_parameter("bands", Vector3(nature.bands[0], nature.bands[1], nature.bands[2]))
-	if casts:
-		casts.nature = nature.texture
+	_nature.shader = Settings.shader("res://src/view/nature.gdshader")
+	_use_nature()
 	_solid = ShaderMaterial.new()
-	_solid.shader = load("res://src/view/solid.gdshader")
+	_solid.shader = Settings.shader("res://src/view/solid.gdshader")
+	_figures = _solid.duplicate()
 	_glow = ShaderMaterial.new()
 	_glow.shader = load("res://src/view/glow.gdshader")
 	_glow.set_shader_parameter("glow", 0.0)
@@ -91,6 +94,40 @@ func setup(c: City) -> void:
 	city.building_removed.connect(_on_removed)
 	city.building_updated.connect(_on_updated)
 	city.tiles_changed.connect(_on_tiles_changed)
+
+
+func _use_nature() -> void:
+	_nature.set_shader_parameter("bands", Vector3(nature.bands[0], nature.bands[1], nature.bands[2]))
+	if casts:
+		casts.nature = nature.texture
+
+
+## Wechsel in die Grafikstufe Ultra oder zurück: andere Bilder und Werkstoffe für alles, was steht und läuft
+func set_relight(r: Relight) -> void:
+	relight = r
+	for m: ShaderMaterial in [_solid, _figures] + _paints.values():
+		m.shader = Settings.shader("res://src/view/solid.gdshader")
+	_nature.shader = Settings.shader("res://src/view/nature.gdshader")
+	nature = NatureAtlas.for_map(city.map)
+	cover.nature = nature
+	_use_nature()
+	for group: Dictionary in [_walkers, _strollers, _boats]:
+		for sp: Node in group.values():
+			sp.queue_free()
+		group.clear()
+	rebuild()
+	serve_light()
+
+
+func serve_light() -> void:
+	if relight:
+		relight.serve([_solid, _figures, _nature] + _paints.values())
+		relight.set_glow(_glow_now)
+
+
+## Rauch, Funken und Lichtscheine haben keine Form und bleiben der Formleinwand fern.
+static func _shapeless(n: CanvasItem) -> void:
+	n.visibility_layer = Relight.HIDDEN_LAYER
 
 
 ## Baut alles für eine neue Blickrichtung neu auf (Defs.view_turn ist schon gesetzt).
@@ -147,7 +184,8 @@ func refresh_aqueducts() -> void:
 		for k: String in [key, key.trim_suffix("_w") + "_s"]:
 			var sp := Sprite2D.new()
 			var sc := Sprites.scale_of(k)
-			sp.texture = Sprites.texture(k)
+			sp.texture = Sprites.lit(k)
+			sp.material = figure_material()
 			sp.centered = false
 			sp.scale = Vector2(sc, sc)
 			sp.position = Vector2(top.x, top.y + AQUEDUCT_SORT)
@@ -203,6 +241,7 @@ func _dust(r: Rect2i) -> void:
 	p.z_index = 2
 	p.position = Defs.tile_to_screen(Vector2(r.position) + Vector2(r.size) * 0.5) + Vector2(0, r.size.x * 6.0)
 	p.finished.connect(p.queue_free)
+	_shapeless(p)
 	add_child(p)
 	p.emitting = true
 
@@ -244,7 +283,7 @@ func _remove_building(id: int) -> void:
 
 func _add_building(b: Building) -> void:
 	var key := b.sprite_key(Defs.view_turn)
-	var tex := Sprites.texture(key)
+	var tex := Sprites.lit(key)
 	if tex == null:
 		push_warning("Sprite fehlt: " + key)
 		return
@@ -280,7 +319,13 @@ func paint_material(key: String, roof: int, plaster: int) -> ShaderMaterial:
 		m.set_shader_parameter("roof", Defs.ROOF_COLORS[roof % Defs.ROOF_COLORS.size()][1])
 		m.set_shader_parameter("wall", Defs.PLASTER_COLORS[plaster % Defs.PLASTER_COLORS.size()][1])
 		_paints[id] = m
+		serve_light()
 	return _paints[id]
+
+
+## Werkstoff für Figuren und Kleinbauten: nur in der Grafikstufe Ultra nötig, sonst genügt das bloße Bild
+func figure_material() -> ShaderMaterial:
+	return _figures if relight else null
 
 
 ## Aufbauten, hinter denen Figuren vorbeiziehen (Spina und vordere Bauten des Circus)
@@ -295,7 +340,8 @@ func _add_layers(b: Building, key: String, tint: Color) -> void:
 		var sp := Sprite2D.new()
 		var sc := Sprites.scale_of(k)
 		var sort_y := _open_sort(b, 0.0) + (0.0 if layer == "_spina" else 1.0)
-		sp.texture = Sprites.texture(k)
+		sp.texture = Sprites.lit(k)
+		sp.material = figure_material()
 		sp.centered = false
 		sp.scale = Vector2(sc, sc)
 		sp.position = Vector2(top.x, sort_y)
@@ -430,8 +476,12 @@ func _add_fire(b: Building) -> void:
 	for t: Vector2 in spots:
 		var p := Defs.tile_to_screen(t) - root.position + Vector2(0, -12)
 		root.add_child(_flames(p, b.size))
+	_shapeless(root)
 	add_child(root)
 	_fires[b.id] = root
+	if relight:
+		var lamp := relight.add_lamp(Defs.tile_to_screen(b.center()), 44.0, 150.0 + 40.0 * b.size, Color(1.0, 0.45, 0.14), true)
+		root.tree_exiting.connect(lamp.queue_free)
 
 
 func _flames(at: Vector2, s: int) -> Node2D:
@@ -441,35 +491,46 @@ func _flames(at: Vector2, s: int) -> Node2D:
 	smoke.texture = _smoke_tex
 	smoke.amount = 14
 	smoke.lifetime = 2.6
+	smoke.preprocess = 2.6
 	smoke.direction = Vector2(0.2, -1)
 	smoke.spread = 12.0
 	smoke.gravity = Vector2(6, -10)
 	smoke.initial_velocity_min = 20.0
 	smoke.initial_velocity_max = 34.0
-	smoke.scale_amount_min = 0.5
-	smoke.scale_amount_max = 1.2 + s * 0.2
-	smoke.color_ramp = _ramp([Color(0.3, 0.28, 0.27, 0.0), Color(0.3, 0.28, 0.27, 0.55), Color(0.4, 0.38, 0.37, 0.0)])
-	smoke.position = Vector2(0, -18)
+	smoke.scale_amount_min = 0.25
+	smoke.scale_amount_max = 0.55 + s * 0.1
+	smoke.color_ramp = _ramp([Color(0.24, 0.21, 0.20, 0.0), Color(0.36, 0.33, 0.31, 0.42), Color(0.5, 0.48, 0.47, 0.0)])
+	smoke.position = Vector2(0, -34)
 	g.add_child(smoke)
-	var fire := CPUParticles2D.new()
-	fire.texture = _fire_tex
-	fire.amount = 26
-	fire.lifetime = 0.7
-	fire.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
-	fire.emission_sphere_radius = 8.0
-	fire.direction = Vector2(0, -1)
-	fire.spread = 18.0
-	fire.gravity = Vector2(0, -60)
-	fire.initial_velocity_min = 16.0
-	fire.initial_velocity_max = 40.0
-	fire.scale_amount_min = 0.25
-	fire.scale_amount_max = 0.6
-	fire.color_ramp = _ramp([Color(1.0, 0.95, 0.6, 0.9), Color(1.0, 0.55, 0.15, 0.8), Color(0.6, 0.12, 0.05, 0.0)])
+	var fire := Sprite2D.new()
+	fire.texture = _flame_canvas
+	fire.material = ShaderMaterial.new()
+	fire.material.shader = preload("res://src/view/flame.gdshader")
+	fire.material.set_shader_parameter("seed", fposmod(at.x * 0.137 + at.y * 0.071, 1.0))
+	fire.scale = Vector2(46.0 + s * 4.0, 58.0 + s * 6.0) / _flame_canvas.get_size()
+	fire.position.y = 10.0 - (58.0 + s * 6.0) * 0.5
+	g.add_child(fire)
+	# Funken
+	var sparks := CPUParticles2D.new()
+	sparks.texture = _fire_tex
+	sparks.amount = 9
+	sparks.lifetime = 1.3
+	sparks.preprocess = 1.3
+	sparks.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
+	sparks.emission_sphere_radius = 10.0
+	sparks.direction = Vector2(0, -1)
+	sparks.spread = 24.0
+	sparks.gravity = Vector2(5, -26)
+	sparks.initial_velocity_min = 22.0
+	sparks.initial_velocity_max = 48.0
+	sparks.scale_amount_min = 0.03
+	sparks.scale_amount_max = 0.06
+	sparks.color_ramp = _ramp([Color(1.0, 0.9, 0.6, 1.0), Color(1.0, 0.55, 0.15, 0.9), Color(0.8, 0.2, 0.05, 0.0)])
 	var mat := CanvasItemMaterial.new()
 	mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED   # leuchtet auch nachts
-	fire.material = mat
-	g.add_child(fire)
+	sparks.material = mat
+	g.add_child(sparks)
 	return g
 
 
@@ -538,6 +599,9 @@ func _build_work(b: Building, sig: int) -> Dictionary:
 			for sp: Sprite2D in crowd:
 				sp.modulate = tint
 				sp.set_meta("x0", sp.region_rect.position.x)
+				sp.material = figure_material()
+				if relight:
+					_shapeless(sp)      # die Ränge darunter geben die Form vor
 				add_child(sp)
 				nodes.append(sp)
 		var n := 0
@@ -580,6 +644,7 @@ func _sheet_sprite(key: String) -> Sprite2D:
 		return null
 	var sp := Sprite2D.new()
 	sp.texture = tex
+	sp.material = figure_material()
 	sp.centered = false
 	sp.scale = Vector2.ONE * _figure_scale(key)
 	sp.offset = -Sprites.anchor(key)
@@ -607,6 +672,8 @@ func _put_on(b: Building, node: Node2D, p: Vector2, z: float, depth := NAN) -> v
 		var key_offset: float = node.get_meta("oy", node.offset.y)
 		node.set_meta("oy", key_offset)
 		node.offset.y = key_offset + (at.y - sort_y) / node.scale.y
+		if relight:
+			node.set_instance_shader_parameter("foot_at", at.y + z * Defs.TILE_Z - sort_y)
 	else:
 		# Teilchen: Knoten bleibt an der Sortierposition, die Quelle rückt nach oben
 		for c in node.get_children():
@@ -693,6 +760,7 @@ func _smoke(amount: float, c: Color) -> Node2D:
 	s.scale_amount_curve = curve
 	s.color_ramp = _ramp([Color(c, 0.0), Color(c, 0.42 * amount), Color(c, 0.22 * amount), Color(c, 0.0)])
 	root.add_child(s)
+	_shapeless(root)
 	return root
 
 
@@ -718,6 +786,7 @@ func _sparks() -> Node2D:
 	mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED   # leuchtet auch nachts
 	s.material = mat
 	root.add_child(s)
+	_shapeless(root)
 	return root
 
 
@@ -825,6 +894,10 @@ func set_surface(painted: float, wet: float) -> void:
 	for m: ShaderMaterial in [_solid, _nature] + _paints.values():
 		m.set_shader_parameter("painted", painted)
 		m.set_shader_parameter("wet", wet)
+	_figures.set_shader_parameter("painted", minf(painted * 1.5, 1.0))
+	_figures.set_shader_parameter("wet", wet)
+	if relight:
+		shadows.modulate.a = painted
 
 
 ## Für die wandernden Schatten: [Ausschnitt auf dem Bild der Landschaft, Fußpunkt, Fußpunkt im Ausschnitt, Maßstab] eines Baums oder []
@@ -848,6 +921,8 @@ func set_glow(k: float) -> void:
 	_glow_now = k
 	_glow.set_shader_parameter("glow", k)
 	_lamp_glow.set_shader_parameter("glow", k)
+	if relight:
+		relight.set_glow(k)
 
 
 func _add_lights(b: Building, key: String) -> void:
@@ -859,7 +934,22 @@ func _add_lights(b: Building, key: String) -> void:
 		sp.material = _glow
 		sp.modulate.a = 0.02 + 0.96 * _rand(b.x, b.y, 40)
 		sp.visible = _glow_now > 0.0
+		_shapeless(sp)
 		add_child(sp)
+	if relight:
+		# dieselben drei Laternen, die das Nachtbild beleuchten (render_turned in lib.py)
+		var turned := b.shown_turn(Defs.view_turn)
+		var small := b.size < 3      # an kleinen Häusern hängt nur ein schwaches Licht neben der Tür
+		for p: Vector2 in [Vector2(0.28, 1.04)] if small else [Vector2(0.28, 1.04), Vector2(0.72, 1.04), Vector2(1.04, 0.5)]:
+			var q := p - Vector2(0.5, 0.5)
+			for i in turned:
+				q = Vector2(q.y, -q.x)
+			var foot := Defs.iso(Defs.view_corner(Vector2(b.x, b.y), b.size) + (q + Vector2(0.5, 0.5)) * b.size)
+			var lamp := relight.add_lamp(foot, 18.0, 58.0 if small else 84.0, Color(0.42, 0.22, 0.08) * (0.7 if small else 1.0))
+			lamp.visible = _glow_now > 0.0
+			strips.append(lamp)
+		_lights[b.id] = strips
+		return
 	# Schein auf Straße und Wiese ringsum: das Nachtbild selbst endet mit dem Grundstück
 	var g := Sprite2D.new()
 	_spill(key, g)
@@ -944,7 +1034,14 @@ func add_lamp_glow(post: Node2D, at: Vector2, strength: float) -> void:
 	var sc := post.scale.x
 	if _lamp_tex == null:
 		_lamp_tex = _make_soft_dot(Color.WHITE)
-	for part: Array in [[Vector2(0.0, 0.0), Vector2(150.0, 78.0) * strength, Color(0.66, 0.36, 0.13)], [at, Vector2(34.0, 34.0) * strength, Color(1.0, 0.70, 0.34)]]:
+	var parts := [[Vector2(0.0, 0.0), Vector2(150.0, 78.0) * strength, Color(0.66, 0.36, 0.13)], [at, Vector2(34.0, 34.0) * strength, Color(1.0, 0.70, 0.34)]]
+	if relight:
+		parts.remove_at(0)      # den Schein am Boden rechnet das Echtzeitlicht
+		var lamp := relight.add_lamp(post.position, -at.y + 6.0, 124.0 * strength, Color(0.56, 0.32, 0.13))
+		lamp.visible = _glow_now > 0.0
+		lamp.add_to_group("lamps")
+		post.tree_exiting.connect(lamp.queue_free)
+	for part: Array in parts:
 		var g := Sprite2D.new()
 		g.texture = _lamp_tex
 		g.material = _lamp_glow
@@ -953,6 +1050,7 @@ func add_lamp_glow(post: Node2D, at: Vector2, strength: float) -> void:
 		g.modulate = part[2]
 		g.visible = _glow_now > 0.0
 		g.add_to_group("lamps")
+		_shapeless(g)
 		post.add_child(g)
 
 
@@ -1143,7 +1241,8 @@ func _refresh_bridge(x: int, y: int) -> void:
 		return
 	var sp := Sprite2D.new()
 	var sc := Sprites.scale_of(key)
-	sp.texture = Sprites.texture(key)
+	sp.texture = Sprites.lit(key)
+	sp.material = figure_material()
 	sp.centered = false
 	sp.scale = Vector2(sc, sc)
 	sp.position = Defs.site(Vector2(x, y), 1.0)
