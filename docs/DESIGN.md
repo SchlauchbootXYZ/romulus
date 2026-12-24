@@ -153,16 +153,16 @@ Ufergebäuden, meiden Land, Bauten und Brücken und liegen nachts größtenteils
 | 3 | Lehmhaus | 18 | 1 Nahrungssorte | – |
 | 4 | Casa | 26 | Religion | 0 |
 | 5 | Steinhaus | 34 | Keramik, Medicus | 6 |
-| 6 | Insula | 46 | 2 Nahrungssorten, Olivenöl, Theater, Schule | 14 |
-| 7 | Große Insula | 60 | Möbel, Thermen | 24 |
+| 6 | Insula | 46 | 2 Nahrungssorten, Brot, Olivenöl, Theater, Schule | 14 |
+| 7 | Große Insula | 60 | Möbel, Gewänder, Thermen | 24 |
 
 **Villa (3×3)** – Patrizier, arbeiten nicht, zahlen hohe Steuern. Bauplätze ziehen nur Bewohner an,
 wenn die Attraktivität ≥ 18 ist.
 
 | Stufe | Name | Bewohner | Benötigt | Attraktivität ≥ |
 |---|---|---|---|---|
-| 1 | Domus | 10 | Wasser, 2 Nahrungssorten, Religion, Medicus, Keramik, Öl, Möbel | 18 |
-| 2 | Atriumhaus | 16 | + Wein, Theater, Thermen, Schule | 32 |
+| 1 | Domus | 10 | Wasser, 2 Nahrungssorten, Brot, Religion, Medicus, Keramik, Öl, Möbel | 18 |
+| 2 | Atriumhaus | 16 | + Gewänder, Wein, Theater, Thermen, Schule | 32 |
 | 3 | Villa urbana | 24 | + 3 Nahrungssorten, Amphitheater, Bibliothek | 46 |
 
 Fehlt eine Voraussetzung länger als einen halben Monat, fällt das Haus eine Stufe zurück; überzählige
@@ -216,12 +216,31 @@ Waren in Einheiten, Karren tragen 10 Einheiten.
 * **Rohstoffe**: Holz (Holzfäller am Wald), Ton (Tongrube nahe Wasser), Oliven, Trauben (Farmen),
   Stein (Steinbruch am Fels), Eisenerz (Mine an Erzfels), Marmor (Marmorbruch an Marmorfels).
 * **Werkstätten (2×2)**: Töpferei (Ton → Keramik), Ölpresse (Oliven → Öl), Kelterei (Trauben → Wein),
-  Schreinerei (Holz → Möbel), Schmiede (Eisen → Waffen, nur Handel).
+  Schreinerei (Holz → Möbel), dazu die Betriebe der mehrstufigen Ketten.
 * **Logistik**: Erzeuger liefern per Karren an Werkstätten, sonst an Kornspeicher (Nahrung) bzw.
   Lagerhaus. Werkstätten holen fehlende Rohstoffe aus Lagerhäusern. Märkte kaufen in Speichern ein, und zwar dort, wo sie
   das meiste von dem bekommen, was ihnen fehlt; kurze Wege zählen mit.
 * Rohstoffe und Nahrung füllen ein Lagerhaus nur zu drei Vierteln (`Defs.RAW_SHARE`). Der Rest bleibt fertigen Waren
-  vorbehalten, damit ein Berg Ton nicht die Töpfereien lahmlegt.
+  vorbehalten, damit ein Berg Ton nicht die Töpfereien lahmlegt. Eine einzelne Vorware (alle Rohstoffe außer Baustoffen, also etwa Wolle, Tuch oder Mehl)
+  belegt höchstens 30 % eines Lagerhauses (`Defs.PARTS_SHARE`).
+
+### Produktionsketten
+
+| Kette | Betriebe | Rang |
+|---|---|---|
+| Brot | Weizenfarm → Weizen → Mühle → Mehl → Bäckerei → Brot | Vicus |
+| Kleidung | Schafweide → Wolle → Weberei → Tuch → Walkerei → Gewänder | Oppidum |
+| Eisen | Holzfäller → Holz → Köhlerei → Holzkohle; Erzmine → Eisenerz; beides → Schmelzhütte → Eisenbarren → Schmiede → Waffen | Municipium |
+
+* `consumes` in `data/buildings.json` ist eine Ware (Menge = `batch`) oder ein Verzeichnis Ware → Menge. `Defs` macht daraus `inputs`.
+  Ein Betrieb beginnt erst, wenn alle Rohstoffe da sind, und holt zuerst den knappsten. Karren liefern je Rohstoff höchstens drei
+  Fertigungen im Voraus, damit der eine den anderen nicht blockiert.
+* Die Bäckerei macht aus 10 Mehl 15 Brote. Der Umweg über Mühle und Bäckerei ernährt so die Hälfte mehr Menschen als der rohe Weizen, der
+  weiter als Brei gegessen wird. Beides zählt als eigene Nahrungssorte. Eine Weizenfarm lastet etwa eine Mühle aus, eine Mühle etwa eine Bäckerei.
+* Brot verlangen Insula, Große Insula und alle bewohnten Villen, Gewänder die Große Insula, das Atriumhaus und die Villa urbana.
+* Spielstände aus der Zeit davor bekommen eine Schonfrist von 36 Monaten (`Defs.ADAPT_MONTHS`, `City.adapting`): Bewohnte Häuser behalten ihre
+  Stufe, der Aufstieg verlangt das Neue schon. Erz in alten Schmieden wird beim Laden zu Barren.
+* Infofenster und Berater „Produktion“ zeigen die Ketten aus `Defs.CHAINS` (`src/ui/chain_view.gd`).
 
 ## Baustoffe
 
@@ -304,9 +323,9 @@ Mercur: bessere Preise), niedrige Gunst Zorn (z. B. Vulcanus: Brände, Neptun: v
 | Rang | Bevölkerung | Neu verfügbar |
 |---|---|---|
 | Castrum | 0 | Grundversorgung, Weizen/Gemüse, Holz, Ton, Töpferei, Tempel des Ceres und Jupiter |
-| Vicus | 150 | Aquädukt, Schöpfwerk, Nymphäum, Oliven, Ölpresse, Schule, Statue, weitere Tempel |
-| Oppidum | 500 | Wein, Kelterei, Schreinerei, Theater, Thermen, Schweinezucht, Hafen, Villa |
-| Municipium | 1200 | Bibliothek, Erz, Schmiede, Marmor, große Statue |
+| Vicus | 150 | Mühle, Bäckerei, Aquädukt, Schöpfwerk, Nymphäum, Oliven, Ölpresse, Schule, Statue, weitere Tempel |
+| Oppidum | 500 | Schafweide, Weberei, Walkerei, Wein, Kelterei, Schreinerei, Theater, Thermen, Schweinezucht, Hafen, Villa |
+| Municipium | 1200 | Bibliothek, Erz, Köhlerei, Schmelzhütte, Schmiede, Marmor, große Statue |
 | Colonia | 2500 | Amphitheater, Senat |
 | Urbs | 5000 | Triumphbogen |
 | Metropolis | 10000 | Ehre und Ruhm |

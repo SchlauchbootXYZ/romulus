@@ -50,9 +50,12 @@ das Mare Nostrum. Isometrische 2D-Ansicht, freies Spiel ohne Kampagne, für Linu
   und eine schöne Umgebung. Jede Stufe gibt es in vielen Bauformen, und alle Gebäude lassen sich drehen.
 - **Sichtbare Arbeit**: Felder reifen und werden geerntet, Handwerker arbeiten vor ihren Werkstätten,
   Waren stapeln sich und fahren auf Karren durch die Stadt.
+- **Mehrstufige Produktionsketten**: Weizen wird in der Mühle zu Mehl und in der Bäckerei zu Brot. Aus Wolle entstehen Tuch und
+  Gewänder, und die Schmelzhütte braucht Erz und Holzkohle zugleich, bevor die Schmiede Waffen schmieden kann. Der Berater
+  „Produktion“ zeigt jede Kette mit Mengen und Engpässen.
 - **Wirtschaftskreisläufe**: Farmen, Fischer, Holzfäller, Tongruben, Steinbrüche, Marmorbrüche und Eisenminen,
   Werkstätten für Keramik, Olivenöl, Wein, Möbel und Waffen. Lager und Kornspeicher, Märkte mit Einkäufern.
-  145 Gebäude und Anlagen, 16 Waren.
+  152 Gebäude und Anlagen, 23 Waren.
 - **Baustoffe**: Gebaut wird mit Holz, Stein, Ton und Marmor. Ein Vorrat reicht für den Anfang, danach liefern eigene
   Betriebe oder der Handel. Ein Abriss bringt die Hälfte zurück.
 - **Knappe Kasse**: Löhne und Instandhaltung wachsen mit der Stadt, und ab dem Municipium verlangt Rom einen Teil der Steuern.
@@ -114,6 +117,10 @@ das Mare Nostrum. Isometrische 2D-Ansicht, freies Spiel ohne Kampagne, für Linu
 | ![Bergmassiv im Frühsommer](docs/screenshots/berge.jpg) | ![Dieselben Berge im Herbst](docs/screenshots/herbst.jpg) |
 
 ![Betriebe bei der Arbeit](docs/screenshots/betriebe.jpg)
+
+| | |
+|---|---|
+| ![Mühle, Bäckerei, Walkerei und Köhlerei](docs/screenshots/handwerk.jpg) | ![Berater für die Produktionsketten](docs/screenshots/produktion.jpg) |
 
 ![Der Tiber strömt nach Süden](docs/screenshots/fluss.jpg)
 

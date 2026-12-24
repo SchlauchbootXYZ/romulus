@@ -71,6 +71,11 @@ const PEOPLE := {
 	"worker_porter_wine": ["Träger", "Trägt schwere Amphoren."],
 	"worker_vendor": ["Händler", "Preist an seinem Stand die Ware an."],
 	"worker_customer": ["Kundin", "Feilscht um den besten Preis.", true],
+	"worker_donkey_mill": ["Mühlesel", "Zieht geduldig seine Runden um den Mahlstein."],
+	"worker_baker": ["Bäcker", "Schiebt frische Laibe in den Ofen."],
+	"worker_weaver": ["Weberin", "Führt das Schiffchen durch die Kettfäden.", true],
+	"worker_fuller": ["Walker", "Stampft das Tuch in der Lauge weich."],
+	"worker_sheep": ["Schaf", "Rupft Gras und wartet auf die nächste Schur."],
 	"worker_pig": ["Schwein", "Grunzt zufrieden vor sich hin."],
 	"worker_talker_0": ["Senator", "Bespricht die Lage der Republik."],
 	"worker_talker_1": ["Magistrat", "Hört sich die Sorgen der Bürger an."],
@@ -106,7 +111,7 @@ const PEOPLE := {
 	"worker_chariot_green": ["Wagenlenker der Grünen", "Jagt sein Viergespann über die Bahn."],
 	"worker_chariot_blue": ["Wagenlenker der Blauen", "Jagt sein Viergespann über die Bahn."],
 }
-const NAMELESS := ["walker_dog", "worker_pig", "walker_ship", "walker_ship_corbita", "walker_ship_liburna", "walker_boat_row", "walker_boat_fisher", "walker_boat_sail", "walker_boat_barge", "worker_wrestlers", "worker_duel_0", "worker_duel_1"]
+const NAMELESS := ["walker_dog", "worker_pig", "worker_sheep", "worker_donkey_mill", "walker_ship", "walker_ship_corbita", "walker_ship_liburna", "walker_boat_row", "walker_boat_fisher", "walker_boat_sail", "walker_boat_barge", "worker_wrestlers", "worker_duel_0", "worker_duel_1"]
 
 
 ## Beschreibung zu einer Figur: {role, name, text}; leer, wenn das Bild keine Person zeigt.
@@ -138,7 +143,7 @@ static func _doing(base: String, w: Walker, b: Building, city: City, text: Strin
 			if int(w.cargo[g]) > 0:
 				goods.append("%d %s" % [int(w.cargo[g]), Defs.good_name(g)])
 		var load_text := ", ".join(goods)
-		if w.partner != "":
+		if w.role in ["caravan", "ship"] and w.partner != "":
 			out = "Treibt Handel für %s." % city.trade.partner(w.partner).name
 		elif w.role == "fire":
 			out = "Eilt zu einem Brand!"

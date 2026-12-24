@@ -49,6 +49,7 @@ var walker_ai: WalkerAI
 var aqueducts: Aqueducts
 var decor: Decor
 var history: History
+var adapting: int = 0                  ## Monate, in denen Häuser aus alten Spielständen neue Ansprüche noch nicht stellen
 var creative := false                  ## bauen ohne Kosten, Baustoffe und Ränge
 
 var road_grid := AStarGrid2D.new()
@@ -990,9 +991,7 @@ func _produce(b: Building) -> void:
 		walker_ai.dispatch_cart(b)
 		return
 	if b.kind == "workshop":
-		var input: String = b.def.consumes
-		var have := int(b.stock.get(input, 0))
-		if have < int(b.def.batch):
+		if b.lacking_input() != "":
 			walker_ai.request_input(b)
 			if b.progress <= 0.0:
 				return
@@ -1001,8 +1000,8 @@ func _produce(b: Building) -> void:
 	if b.progress >= 100.0:
 		b.progress = 0.0
 		if b.kind == "workshop":
-			var input: String = b.def.consumes
-			b.stock[input] = maxi(0, int(b.stock.get(input, 0)) - int(b.def.batch))
+			for input: String in b.def.inputs:
+				b.stock[input] = maxi(0, int(b.stock.get(input, 0)) - int(b.def.inputs[input]))
 		b.stock[good] = int(b.stock.get(good, 0)) + int(b.def.batch)
 		walker_ai.dispatch_cart(b)
 	if b.type.begins_with("farm_") and b.farm_stage() != before:
@@ -1051,11 +1050,13 @@ func house_meets(b: Building, lvl: int) -> String:
 		return "Straßenanschluss"
 	var needs: Dictionary = info.needs
 	for k: String in needs:
+		if adapting > 0 and lvl <= b.level and k in Defs.LATER_NEEDS:
+			continue
 		if k == "food":
 			if b.food_types() < int(needs[k]):
 				return "%d Nahrungssorte%s" % [int(needs[k]), "n" if int(needs[k]) > 1 else ""]
-		elif k in Defs.HOUSE_GOODS:
-			if b.goods.get(k, 0.0) < 0.05:
+		elif k in Defs.food_goods or k in Defs.HOUSE_GOODS:
+			if not b.has_ware(k):
 				return Defs.good_name(k)
 		elif not b.services.has(k):
 			return Defs.SERVICE_NAMES.get(k, k)
@@ -1512,6 +1513,7 @@ func _end_of_month() -> void:
 		trade.new_year()
 	if treasury < -500 and not creative and m % 3 == 0:
 		message.emit("Die Stadtkasse ist leer! Rom sieht das nicht gern – baue sparsam und erhöhe die Einnahmen.", "warn", Vector2i(-1, -1))
+	_tick_adapting()
 	month_passed.emit()
 
 
@@ -1661,7 +1663,7 @@ func to_dict() -> Dictionary:
 	return {
 		"version": 1,
 		"map_id": map_id, "name": name, "goal": goal, "goal_id": Goals.LIST[goal].id if goal < Goals.LIST.size() else "", "reserve": reserve, "map": map.to_dict(), "props": decor.props_to_array(), "buildings": bl, "walkers": wl,
-		"next_id": next_id, "tick": tick, "creative": creative, "treasury": treasury, "tax_rate": tax_rate, "wage": wage,
+		"next_id": next_id, "tick": tick, "adapting": adapting, "creative": creative, "treasury": treasury, "tax_rate": tax_rate, "wage": wage,
 		"sentiment": sentiment, "rank": rank, "labor_priority": labor_priority, "favor": favor,
 		"effects": effects, "festival_cooldown": festival_cooldown, "records": records,
 		"pop_history": pop_history, "rng_seed": rng.seed, "rng_state": rng.state, "trade": trade.to_dict(),
@@ -1707,8 +1709,32 @@ static func from_dict(d: Dictionary) -> City:
 	c._update_desirability()
 	# ältere Spielstände kennen keine Baustoffe und bekommen den Startvorrat der Karte
 	c.reserve = Building._int_dict(d.reserve) if d.has("reserve") else start_reserve(c.map_id)
+	if d.has("adapting"):
+		c.adapting = int(d.adapting)
+	else:
+		c._adopt_chains()
 	if d.has("goal"):
 		c.goal = Goals.resume(int(d.goal), d.get("goal_id", null))
 	else:
 		Goals.skip_reached(c)
 	return c
+
+
+## Spielstände aus der Zeit vor Brot, Gewändern und Eisenbarren: Häuser bekommen eine Schonfrist, Erz in Schmieden wird zu Barren.
+func _adopt_chains() -> void:
+	for b: Building in buildings.values():
+		if b.is_house() and (b.levels()[b.level].needs as Dictionary).keys().any(func(k: String) -> bool: return k in Defs.LATER_NEEDS):
+			adapting = Defs.ADAPT_MONTHS
+		if b.type == "smithy" and b.stock.has("iron"):
+			b.stock["ingots"] = int(b.stock.get("ingots", 0)) + int(b.stock.iron)
+			b.stock.erase("iron")
+
+
+func _tick_adapting() -> void:
+	if adapting <= 0:
+		return
+	adapting -= 1
+	if adapting == 0:
+		message.emit("Insulae und Villen verlangen ab jetzt Brot, die vornehmsten auch Gewänder.", "warn", Vector2i(-1, -1))
+	elif adapting % 12 == 11:
+		message.emit("Die Ansprüche steigen: In %d Monaten verlangen Insulae und Villen Brot, die vornehmsten auch Gewänder." % (adapting + 1), "warn", Vector2i(-1, -1))

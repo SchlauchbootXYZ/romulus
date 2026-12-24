@@ -26,6 +26,27 @@ const SCENES := {
 	"oil_press": [{"k": "miller", "orbit": Vector2(1.45, 0.70), "r": 0.40},
 			{"k": "porter_wine", "path": [Vector2(0.6, 1.3), Vector2(1.5, 1.75)]},
 			{"k": "stirrer", "at": Vector2(0.92, 1.80), "dir": 0, "rate": 0.4}],
+	"mill": [{"k": "donkey_mill", "orbit": Vector2(1.42, 0.62), "r": 0.40},
+			{"k": "porter_sack", "path": [Vector2(1.95, 1.92), Vector2(0.52, 1.30)]},
+			{"k": "donkey_mill", "orbit": Vector2(1.38, 1.46), "r": 0.40}],
+	"bakery": [{"k": "baker", "at": Vector2(1.50, 1.06), "dir": 3, "rate": 0.35},
+			{"k": "customer", "at": Vector2(0.60, 1.86), "dir": 3, "rate": 0.28},
+			{"k": "porter_sack", "path": [Vector2(1.95, 1.92), Vector2(1.10, 1.30)]}],
+	"weaver": [{"k": "weaver", "at": Vector2(1.52, 0.72), "dir": 3, "rate": 0.45},
+			{"k": "talker_2", "at": Vector2(0.95, 1.62), "dir": 0, "rate": 0.4},
+			{"k": "weaver", "at": Vector2(1.52, 1.52), "dir": 3, "rate": 0.4}],
+	"fullery": [{"k": "fuller", "at": Vector2(1.36, 0.42), "dir": 0, "z": 0.10, "rate": 0.9},
+			{"k": "stirrer", "at": Vector2(1.10, 1.45), "dir": 0, "rate": 0.4},
+			{"k": "fuller", "at": Vector2(1.36, 0.88), "dir": 0, "z": 0.10, "rate": 0.8}],
+	"charcoal_kiln": [{"k": "hoe", "at": Vector2(1.30, 1.10), "dir": 3, "rate": 0.4},
+			{"k": "axe", "at": Vector2(0.36, 1.60), "dir": 0, "rate": 0.55},
+			{"k": "porter_sack", "path": [Vector2(1.10, 1.30), Vector2(1.10, 1.95)]}],
+	"smelter": [{"k": "stirrer", "at": Vector2(1.30, 1.06), "dir": 3, "rate": 0.5},
+			{"k": "smith", "at": Vector2(0.62, 1.62), "dir": 0, "rate": 0.8, "sparks": true},
+			{"k": "porter_sack", "path": [Vector2(1.95, 1.90), Vector2(1.10, 1.45)]}],
+	"sheep_farm": [{"k": "sheep", "pen": Rect2(1.25, 0.30, 1.40, 0.90)}, {"k": "sheep", "pen": Rect2(1.25, 1.35, 1.40, 1.20)},
+			{"k": "sheep", "pen": Rect2(0.35, 1.45, 0.80, 1.10)}, {"k": "sheep", "pen": Rect2(1.25, 1.35, 1.40, 1.20)},
+			{"k": "sheep", "pen": Rect2(1.25, 0.30, 1.40, 0.90)}, {"k": "sheep", "pen": Rect2(1.25, 1.35, 1.40, 1.20)}],
 	"winery": [{"k": "treader", "at": Vector2(1.52, 1.44), "dir": 1, "z": 0.17, "rate": 0.9},
 			{"k": "porter_wine", "path": [Vector2(0.6, 1.3), Vector2(1.0, 1.95)]},
 			{"k": "treader", "at": Vector2(1.68, 1.56), "dir": 2, "z": 0.17, "rate": 0.8}],
@@ -218,6 +239,10 @@ const PILES := {
 	"smithy": {"in": Vector2(0.50, 1.74), "out": Vector2(1.68, 1.62)}, "lumber_camp": {"out": Vector2(1.62, 1.72)},
 	"clay_pit": {"out": Vector2(1.62, 1.68)}, "iron_mine": {"out": Vector2(0.42, 1.80)}, "stone_quarry": {"out": Vector2(1.72, 1.02)}, "marble_quarry": {"out": Vector2(1.34, 1.66)},
 	"fishing_wharf": {"out": Vector2(0.50, 1.10)}, "pig_farm": {"out": Vector2(1.22, 2.72)},
+	"mill": {"in": Vector2(0.40, 1.42), "out": Vector2(0.80, 1.75)}, "bakery": {"in": Vector2(1.72, 1.70), "out": Vector2(1.10, 1.70)},
+	"weaver": {"in": Vector2(0.36, 1.45), "out": Vector2(0.60, 1.80)}, "fullery": {"in": Vector2(0.36, 1.45), "out": Vector2(0.62, 1.80)},
+	"charcoal_kiln": {"in": Vector2(1.70, 1.42), "out": Vector2(1.66, 1.80)}, "smelter": {"in": [Vector2(0.30, 1.36), Vector2(0.36, 1.82)], "out": Vector2(1.66, 1.62)},
+	"sheep_farm": {"out": Vector2(0.72, 0.98)},
 	"farm_wheat": {"out": Vector2(0.72, 0.93)}, "farm_vegetables": {"out": Vector2(0.72, 0.93)},
 	"farm_vines": {"out": Vector2(0.72, 0.93)}, "farm_olives": {"out": Vector2(0.72, 0.93)},
 }
@@ -231,6 +256,7 @@ const STORE_SPOTS := {
 ## Rauch und Dampf: Ort, Höhe, Stärke, Dampf statt Rauch
 const SMOKE := {
 	"pottery": [Vector2(1.45, 0.55), 0.55, 1.0, false], "smithy": [Vector2(0.95, 0.40), 1.18, 1.0, false],
+	"bakery": [Vector2(1.45, 0.50), 0.62, 0.7, false], "smelter": [Vector2(1.42, 0.55), 0.92, 1.2, false], "charcoal_kiln": [Vector2(0.62, 0.62), 0.52, 1.0, false],
 	"baths": [Vector2(2.25, 0.35), 1.15, 0.8, false],
 }
 const STEAM := {"baths": [Vector2(1.2, 2.52), 0.06]}
@@ -246,7 +272,7 @@ static func is_working(b: Building, city: City) -> bool:
 		return false   # ohne Mannschaft kein Rennen
 	match b.kind:
 		"workshop":
-			return b.progress > 0.0 or int(b.stock.get(b.def.consumes, 0)) >= int(b.def.batch)
+			return b.progress > 0.0 or b.lacking_input() == ""
 		"farm":
 			return int(b.stock.get(b.def.produces, 0)) < Defs.CART_LOAD * 2
 		"storage":
@@ -258,7 +284,7 @@ static func actors(b: Building) -> Array:
 	var list: Array = SCENES.get(b.type, TEMPLE if b.type.begins_with("temple_") else [])
 	if FARM_WORK.has(b.type):
 		list = FARM_WORK[b.type].get(b.farm_stage(), [])
-	if b.type in ["pig_farm", "ball_court"]:
+	if b.type in ["pig_farm", "sheep_farm", "ball_court"]:
 		return list
 	return list.slice(0, ceili(list.size() * clampf(b.efficiency(), 0.0, 1.0)))
 
@@ -285,8 +311,12 @@ static func piles(b: Building) -> Array:
 	var p: Dictionary = PILES.get(b.type, {})
 	if p.has("out") and int(b.stock.get(b.def.produces, 0)) > 0:
 		out.append([b.def.produces, p.out])
-	if p.has("in") and int(b.stock.get(b.def.consumes, 0)) > 0:
-		out.append([b.def.consumes, p["in"]])
+	if p.has("in"):
+		var spots: Array = p["in"] if p["in"] is Array else [p["in"]]
+		var inputs: Array = b.def.inputs.keys()
+		for i in inputs.size():
+			if int(b.stock.get(inputs[i], 0)) > 0:
+				out.append([inputs[i], spots[i]])
 	return out
 
 

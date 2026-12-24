@@ -42,7 +42,19 @@
 		"name": "Weizenfarm", "category": "food", "kind": "farm", "size": 3, "cost": 40, "materials": { "timber": 5 }, "workers": 8, "labor": "food",
 		"produces": "wheat", "cycle": 170, "batch": 10, "requires": "fertile",
 		"desirability": [-2, 2], "fire": 3, "damage": 2,
-		"desc": "Baut Weizen auf fruchtbarem Boden an. Je fruchtbarer, desto reicher die Ernte."
+		"desc": "Baut Weizen auf fruchtbarem Boden an. Je fruchtbarer, desto reicher die Ernte. Als Brei macht er satt, als Brot noch mehr Menschen."
+	},
+	"mill": {
+		"name": "Mühle", "category": "food", "kind": "workshop", "size": 2, "cost": 80, "materials": { "timber": 10, "stone": 15 }, "workers": 6, "labor": "food", "rank": 1,
+		"consumes": "wheat", "produces": "flour", "cycle": 140, "batch": 10,
+		"desirability": [-3, 2], "fire": 6, "damage": 4,
+		"desc": "Esel drehen die Mahlsteine und machen aus Weizen Mehl für die Bäckereien."
+	},
+	"bakery": {
+		"name": "Bäckerei", "category": "food", "kind": "workshop", "size": 2, "cost": 90, "materials": { "timber": 10, "clay": 15 }, "workers": 6, "labor": "food", "rank": 1,
+		"consumes": "flour", "produces": "bread", "cycle": 150, "batch": 15,
+		"desirability": [1, 2], "fire": 12, "damage": 4,
+		"desc": "Bäckt aus 10 Mehl 15 Brote. Insulae und Villen wollen nicht mehr ohne frisches Brot leben."
 	},
 	"farm_vegetables": {
 		"name": "Gemüsegarten", "category": "food", "kind": "farm", "size": 3, "cost": 40, "materials": { "timber": 5 }, "workers": 8, "labor": "food",
@@ -55,6 +67,12 @@
 		"produces": "meat", "cycle": 210, "batch": 10,
 		"desirability": [-6, 3], "fire": 4, "damage": 2,
 		"desc": "Liefert Fleisch und gedeiht auf jedem Boden. Riecht allerdings streng."
+	},
+	"sheep_farm": {
+		"name": "Schafweide", "category": "industry", "kind": "farm", "size": 3, "cost": 60, "materials": { "timber": 10 }, "workers": 6, "labor": "industry", "rank": 2,
+		"produces": "wool", "cycle": 190, "batch": 10,
+		"desirability": [-1, 2], "fire": 3, "damage": 2,
+		"desc": "Schafe geben Wolle für die Webereien und grasen auch auf kargem Boden."
 	},
 	"fishing_wharf": {
 		"name": "Fischerei", "category": "food", "kind": "farm", "size": 2, "cost": 60, "materials": { "timber": 12 }, "workers": 6, "labor": "food",
@@ -108,7 +126,7 @@
 		"name": "Erzmine", "category": "industry", "kind": "farm", "size": 2, "cost": 100, "materials": { "timber": 25 }, "workers": 10, "labor": "industry", "rank": 3,
 		"produces": "iron", "cycle": 230, "batch": 10, "requires": "ore",
 		"desirability": [-8, 4], "fire": 3, "damage": 10,
-		"desc": "Fördert Eisenerz. Muss an rötlichen Erzfelsen stehen."
+		"desc": "Fördert Eisenerz. Muss an rötlichen Erzfelsen stehen. Die Schmelzhütte macht daraus Eisenbarren."
 	},
 	"marble_quarry": {
 		"name": "Marmorbruch", "category": "industry", "kind": "farm", "size": 2, "cost": 100, "materials": { "timber": 20, "stone": 10 }, "workers": 10, "labor": "industry", "rank": 3,
@@ -140,11 +158,35 @@
 		"desirability": [-4, 3], "fire": 14, "damage": 4,
 		"desc": "Fertigt Möbel aus Holz."
 	},
+	"weaver": {
+		"name": "Weberei", "category": "industry", "kind": "workshop", "size": 2, "cost": 80, "materials": { "timber": 20 }, "workers": 8, "labor": "industry", "rank": 2,
+		"consumes": "wool", "produces": "cloth", "cycle": 200, "batch": 10,
+		"desirability": [-1, 2], "fire": 8, "damage": 4,
+		"desc": "Spinnt Wolle und webt sie an hohen Webstühlen zu Tuch. Die Walkerei macht daraus Gewänder."
+	},
+	"fullery": {
+		"name": "Walkerei", "category": "industry", "kind": "workshop", "size": 2, "cost": 110, "materials": { "timber": 10, "stone": 20, "clay": 10 }, "workers": 8, "labor": "industry", "rank": 2,
+		"consumes": "cloth", "produces": "clothes", "cycle": 200, "batch": 10,
+		"desirability": [-5, 3], "fire": 5, "damage": 5,
+		"desc": "Walkt, färbt und schneidert Tuch zu Tuniken und Togen für vornehme Häuser. Der Geruch ist gewöhnungsbedürftig."
+	},
+	"charcoal_kiln": {
+		"name": "Köhlerei", "category": "industry", "kind": "workshop", "size": 2, "cost": 60, "materials": { "stone": 5 }, "workers": 6, "labor": "industry", "rank": 3,
+		"consumes": "timber", "produces": "charcoal", "cycle": 170, "batch": 10,
+		"desirability": [-6, 3], "fire": 14, "damage": 2,
+		"desc": "Verkohlt Holz in Erdmeilern. Nur Holzkohle brennt heiß genug, um Eisen zu schmelzen."
+	},
+	"smelter": {
+		"name": "Schmelzhütte", "category": "industry", "kind": "workshop", "size": 2, "cost": 120, "materials": { "timber": 10, "stone": 20, "clay": 20 }, "workers": 8, "labor": "industry", "rank": 3,
+		"consumes": { "iron": 10, "charcoal": 10 }, "produces": "ingots", "cycle": 200, "batch": 10,
+		"desirability": [-8, 4], "fire": 16, "damage": 5,
+		"desc": "Verhüttet Eisenerz mit Holzkohle zu Eisenbarren. Braucht beide Rohstoffe zugleich."
+	},
 	"smithy": {
 		"name": "Schmiede", "category": "industry", "kind": "workshop", "size": 2, "cost": 100, "materials": { "timber": 10, "stone": 20 }, "workers": 10, "labor": "industry", "rank": 3,
-		"consumes": "iron", "produces": "weapons", "cycle": 240, "batch": 10,
+		"consumes": "ingots", "produces": "weapons", "cycle": 240, "batch": 10,
 		"desirability": [-6, 3], "fire": 16, "damage": 5,
-		"desc": "Schmiedet Waffen – ein lohnendes Exportgut."
+		"desc": "Schmiedet Eisenbarren zu Waffen – das lohnendste Exportgut."
 	},
 	"warehouse": {
 		"name": "Lagerhaus", "category": "storage", "kind": "storage", "storage": "goods", "size": 3, "cost": 80, "workers": 6, "labor": "commerce",

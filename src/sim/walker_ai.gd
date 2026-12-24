@@ -627,9 +627,9 @@ func find_destination(good: String, amount: int, from: Building) -> Building:
 		var score := absi(d.x - from.x) + absi(d.y - from.y)
 		match d.kind:
 			"workshop":
-				if d.def.consumes != good or not d.is_active():
+				if not d.def.inputs.has(good) or not d.is_active():
 					continue
-				if int(d.stock.get(good, 0)) + d.incoming + amount > int(d.def.batch) * 3:
+				if int(d.stock.get(good, 0)) + _incoming(d, good) + amount > int(d.def.inputs[good]) * 3:
 					continue
 				score -= 1000
 			"storage":
@@ -638,6 +638,8 @@ func find_destination(good: String, amount: int, from: Building) -> Building:
 				var room := d.capacity_storage()
 				if d.def.get("storage") == "goods" and Defs.goods[good].category != "goods":
 					room = int(room * Defs.RAW_SHARE)
+					if Defs.goods[good].category == "raw" and not good in Defs.MATERIALS and int(d.stock.get(good, 0)) + amount > d.capacity_storage() * Defs.PARTS_SHARE:
+						continue
 				if d.stock_total() + d.incoming + amount > room:
 					continue
 				# Nahrung bevorzugt in den Kornspeicher
@@ -651,6 +653,17 @@ func find_destination(good: String, amount: int, from: Building) -> Building:
 	return best
 
 
+## Angekündigte Lieferungen einer Ware. Betriebe mit mehreren Rohstoffen zählen sie getrennt, sonst blockiert der eine den anderen.
+func _incoming(d: Building, good: String) -> int:
+	if d.def.inputs.size() < 2:
+		return d.incoming
+	var n := 0
+	for w: Walker in city.walkers.values():
+		if w.role == "cart" and w.target == d.id:
+			n += int(w.cargo.get(good, 0))
+	return n
+
+
 func _cart_deliver(w: Walker) -> void:
 	var d: Building = city.buildings.get(w.target)
 	var total := _cargo_total(w)
@@ -659,7 +672,7 @@ func _cart_deliver(w: Walker) -> void:
 		_return_home(w)
 		return
 	d.incoming = maxi(0, d.incoming - total)
-	var ok := d.kind == "workshop" or (d.kind == "storage" and d.stock_total() + total <= d.capacity_storage())
+	var ok: bool = (d.kind == "workshop" and d.def.inputs.has_all(w.cargo.keys())) or (d.kind == "storage" and d.stock_total() + total <= d.capacity_storage())
 	if not ok:
 		# Neues Ziel suchen
 		for g in w.cargo:
@@ -684,9 +697,15 @@ func _cart_deliver(w: Walker) -> void:
 func request_input(b: Building) -> void:
 	if not b.is_active() or not city.has_access(b) or _count(b, "getter") > 0:
 		return
-	var good: String = b.def.consumes
-	if int(b.stock.get(good, 0)) + b.incoming >= int(b.def.batch) * 2:
-		return
+	# knappster Rohstoff zuerst; ist er nirgends zu haben, der nächste
+	var goods: Array = b.def.inputs.keys()
+	goods.sort_custom(func(x: String, y: String) -> bool: return int(b.stock.get(x, 0)) * int(b.def.inputs[y]) < int(b.stock.get(y, 0)) * int(b.def.inputs[x]))
+	for good: String in goods:
+		if int(b.stock.get(good, 0)) + _incoming(b, good) < int(b.def.inputs[good]) * 2 and _fetch(b, good):
+			return
+
+
+func _fetch(b: Building, good: String) -> bool:
 	var best: Building = null
 	var best_d := 1 << 30
 	for s: Building in city.buildings.values():
@@ -699,7 +718,7 @@ func request_input(b: Building) -> void:
 			best_d = d
 			best = s
 	if best == null:
-		return
+		return false
 	var w := _spawn("cart", "getter", b, b.access)
 	w.target = best.id
 	w.service = ""
@@ -708,6 +727,8 @@ func request_input(b: Building) -> void:
 	if not _go(w, best.access):
 		city.walkers.erase(w.id)
 		b.walker_ids.erase(w.id)
+		return false
+	return true
 
 
 func _pickup(w: Walker) -> void:

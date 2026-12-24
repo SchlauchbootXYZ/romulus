@@ -180,7 +180,7 @@ func _subtitle(b: Building) -> String:
 		"farm":
 			return "Erzeuger · %s" % Defs.good_name(b.def.produces)
 		"workshop":
-			return "Werkstatt · %s → %s" % [Defs.good_name(b.def.consumes), Defs.good_name(b.def.produces)]
+			return "Werkstatt · %s → %s" % [" + ".join(b.def.inputs.keys().map(Defs.good_name)), Defs.good_name(b.def.produces)]
 		"storage":
 			return "Lager · %d von %d Einheiten" % [b.stock_total(), b.capacity_storage()]
 		"service":
@@ -346,9 +346,9 @@ func _needs(b: Building, lvl: int) -> void:
 		if k == "food":
 			name = "%d× Nahrung" % int(needs[k])
 			ok = b.food_types() >= int(needs[k])
-		elif k in Defs.HOUSE_GOODS:
+		elif k in Defs.food_goods or k in Defs.HOUSE_GOODS:
 			name = Defs.good_name(k)
-			ok = b.goods.get(k, 0.0) >= 0.05
+			ok = b.has_ware(k)
 		else:
 			name = Defs.SERVICE_NAMES.get(k, k)
 			ok = b.services.has(k)
@@ -366,11 +366,15 @@ func _check(text: String, ok: bool) -> Label:
 
 func _producer(b: Building) -> void:
 	var good: String = b.def.produces
+	for chain: Array in Defs.CHAINS:
+		if b.type in chain:
+			_body.add_child(ChainView.strip(chain, b.type))
 	_bar("Produktion", b.progress, Color(0.75, 0.6, 0.25))
 	if b.kind == "workshop":
-		var inp: String = b.def.consumes
-		_row("Vorrat %s" % Defs.good_name(inp), "%d / %d je Fertigung" % [int(b.stock.get(inp, 0)), int(b.def.batch)],
-				UITheme.INK if int(b.stock.get(inp, 0)) >= int(b.def.batch) else UITheme.WARN)
+		for inp: String in b.def.inputs:
+			var need := int(b.def.inputs[inp])
+			_row("Vorrat %s" % Defs.good_name(inp), "%d / %d je Fertigung" % [int(b.stock.get(inp, 0)), need],
+					UITheme.INK if int(b.stock.get(inp, 0)) >= need else UITheme.WARN)
 	_row("Fertig: %s" % Defs.good_name(good), "%d Einheiten" % int(b.stock.get(good, 0)))
 	if b.def.get("requires", "") == "fertile":
 		_row("Bodenqualität", "%d %%" % roundi(b.fertility_factor * 100.0))

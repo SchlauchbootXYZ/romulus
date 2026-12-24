@@ -886,11 +886,12 @@ void fragment() {
 		vec3 earth = earth_s.rgb;
 		float earth_w = 0.0;
 		if (flags == 4.0) {
-			earth_w = mix(0.72, 0.97, smoothstep(0.0, 0.3, edge + fray));
+			// auch das Grundstück selbst endet in der weichen Linie und nicht an der Raute
+			earth_w = 0.97 * smoothstep(-0.26, 0.10, kerb + fray * 1.1);
 		} else if (flags != 1.0 && flags != 2.0) {
 			float reach = flags == 3.0 ? 0.42 : 0.24;
 			float way_off = near_way < 9.0 ? max(near_way * 0.4, -kerb) : 9.0;
-			earth_w = 0.75 * smoothstep(reach, 0.0, min(way_off + 0.03, near_lot) + fray);
+			earth_w = 0.75 * smoothstep(reach, 0.0, min(way_off + 0.03, max(near_lot * 0.4, -kerb)) + fray);
 		}
 		if (is_open(flags)) {
 			// Trampelpfad: in der Mitte blanke Erde, zum Rand hin nur niedergetretenes Gras

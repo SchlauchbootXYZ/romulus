@@ -617,7 +617,7 @@ func test_goals() -> void:
 	check(c.goal >= 4, "Weitere Ziele folgen der Reihe nach (%d)" % c.goal)
 	var d: Dictionary = JSON.parse_string(JSON.stringify(c.to_dict()))
 	check(City.from_dict(d).goal == c.goal, "Zielstand wird gespeichert")
-	check(Goals.resume(4, null) == 5 and Goals.resume(2, null) == 2 and Goals.resume(17, null) == Goals.LIST.size(), "Ältere Zielstände rücken um das neue Ziel weiter")
+	check(Goals.resume(4, null) == 5 and Goals.resume(2, null) == 2 and Goals.resume(7, null) == 8 and Goals.resume(8, null) == 10 and Goals.resume(17, null) == Goals.LIST.size(), "Ältere Zielstände rücken um das neue Ziel weiter")
 	d.erase("goal")
 	d.erase("goal_id")
 	var old := City.from_dict(d)
@@ -689,6 +689,111 @@ func test_materials() -> void:
 
 
 ## Abgabe an Rom, Steuerunmut und Lagerregeln
+func test_chains() -> void:
+	for chain: Array in Defs.CHAINS:
+		for i in chain.size():
+			var good: String = Defs.building(chain[i]).produces
+			check(i + 1 == chain.size() or chain.slice(i + 1).any(func(t: String) -> bool: return Defs.building(t).inputs.has(good)), "%s hat in der Kette einen Abnehmer" % Defs.good_name(good))
+	for id: String in Defs.buildings:
+		for g: String in Defs.building(id).inputs:
+			check(Defs.goods.has(g) and Defs.buildings.values().any(func(d: Dictionary) -> bool: return d.get("produces", "") == g), "%s: %s wird irgendwo erzeugt" % [id, g])
+	for g: String in Defs.all_goods:
+		check(Sprites.has("icon_" + g) and Sprites.has("pile_" + g) and Sprites.has("walker_cart_" + g), "%s hat alle Bilder" % Defs.good_name(g))
+
+	# Weizen im Kornspeicher wird über Mühle und Bäckerei zu Brot, ohne dass jemand eingreift
+	var c := City.create("tiber")
+	var o := _free_spot(c, 14)
+	for i in 14:
+		c.place_road(o.x + i, o.y + 3)
+	c.creative = true
+	var granary := c.place("granary", o.x, o.y, true)
+	var mill := c.place("mill", o.x + 4, o.y + 1, true)
+	var bakery := c.place("bakery", o.x + 7, o.y + 1, true)
+	c._recompute_roads()
+	granary.stock = {"wheat": 100}
+	_staffed_ticks(c, [granary, mill, bakery], 1500)
+	check(int(granary.stock.get("bread", 0)) >= 15 and int(granary.stock.wheat) < 100, "Aus Weizen wird Mehl und Brot (%s)" % [granary.stock])
+	check(int(bakery.stock.get("wheat", 0)) == 0 and int(mill.stock.get("flour", 0)) <= 20, "Mehl geht an die Bäckerei")
+
+	# Die Schmelzhütte arbeitet nur mit Erz und Kohle zugleich
+	var store := c.place("warehouse", o.x, o.y + 4, true)
+	var smelter := c.place("smelter", o.x + 4, o.y + 4, true)
+	c._recompute_roads()
+	check(smelter.lacking_input() != "", "Leere Schmelzhütte wartet auf Rohstoffe")
+	store.stock = {"iron": 60}
+	_staffed_ticks(c, [store, smelter], 900)
+	check(int(smelter.stock.get("iron", 0)) >= 10 and smelter.progress == 0.0 and smelter.lacking_input() == "charcoal", "Mit Erz allein schmilzt nichts")
+	check(int(smelter.stock.iron) <= 30, "Erz füllt die Hütte nicht zu")
+	store.stock["charcoal"] = 60
+	_staffed_ticks(c, [store, smelter], 1500)
+	check(int(store.stock.get("ingots", 0)) >= 10, "Mit Erz und Kohle entstehen Barren (%s)" % [store.stock])
+
+	# Karren mit falscher Ware laden nicht mehr in der Schmiede ab
+	check(c.walker_ai.find_destination("iron", 10, store) == smelter or int(smelter.stock.iron) > 20, "Erz fährt zur Schmelzhütte")
+	check(Defs.building("smithy").inputs.keys() == ["ingots"], "Die Schmiede verarbeitet Barren")
+
+
+func _staffed_ticks(c: City, list: Array, ticks: int) -> void:
+	for i in ticks:
+		for b: Building in list:
+			b.workers = b.needs_workers()
+			b.fire_risk = 0.0
+			b.damage = 0.0
+		c.step()
+
+
+## Häuser aus Spielständen ohne Brot und Gewänder bleiben während der Schonfrist stehen
+func test_later_needs() -> void:
+	var c := City.create("tiber")
+	var o := _free_spot(c, 8)
+	for i in 8:
+		c.place_road(o.x + i, o.y + 3)
+	var h := c.place("house", o.x, o.y + 1, true)
+	var smithy := c.place("smithy", o.x + 4, o.y + 1, true)
+	c._recompute_roads()
+	h.level = 6
+	h.pop = 20
+	h.desirability = 50.0
+	h.food = {"wheat": 50.0, "fish": 50.0}
+	h.goods = {"pottery": 9.0, "oil": 9.0}
+	for s: String in Defs.HOUSE_SERVICES:
+		h.services[s] = 9000
+	smithy.stock = {"iron": 20}
+	check(c.house_meets(h, 6) == "Brot", "Eine Insula verlangt Brot")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(c.to_dict()))
+	var same := City.from_dict(d)
+	check(same.adapting == 0 and same.house_meets(same.buildings[h.id], 6) == "Brot", "Neue Spielstände kennen keine Schonfrist")
+	d.erase("adapting")
+	var old := City.from_dict(d)
+	var oh: Building = old.buildings[h.id]
+	oh.desirability = 50.0
+	check(old.adapting == Defs.ADAPT_MONTHS and old.house_meets(oh, 6) == "", "Alte Insulae bekommen eine Schonfrist")
+	check(old.house_meets(oh, 7) == "Brot", "Der Aufstieg verlangt schon das Neue")
+	check(old.buildings[smithy.id].stock == {"ingots": 20}, "Erz in alten Schmieden wird zu Barren")
+	var heard := []
+	old.message.connect(func(text: String, _k: String, _t: Vector2i) -> void: heard.append(text))
+	for i in Defs.ADAPT_MONTHS:
+		old._tick_adapting()
+	check(old.adapting == 0 and heard.size() == 4 and old.house_meets(oh, 6) == "Brot", "Nach Ankündigung endet die Schonfrist (%d Hinweise)" % heard.size())
+
+
+func test_chain_view() -> void:
+	var c := City.create("tiber")
+	DemoBuilder.build(c, 4, true)
+	run_months(c, 6)
+	for chain: Array in Defs.CHAINS:
+		var row := ChainView.overview(c, chain)
+		check(row.get_child_count() == chain.size() * 2 - 1, "Jeder Betrieb und jede Verbindung ist zu sehen")
+		row.free()
+		row = ChainView.strip(chain, chain[0])
+		check(row.get_child_count() == chain.size() * 2 - 1, "Die Leiste zeigt alle Waren")
+		row.free()
+	var iron: Array = Defs.CHAINS[2]
+	check(ChainView.feeds(iron, 0) and not ChainView.feeds(iron, 1) and ChainView.feeds(iron, 2), "Kohle und Erz laufen in der Schmelzhütte zusammen")
+	check(ChainView.link_state(c, "smithy").count == 0 and ChainView.link_state(c, "smithy").short, "Fehlende Betriebe fallen auf")
+	check(ChainView.link_state(c, "mill").count == 1, "Vorhandene Betriebe werden gezählt")
+
+
 func test_balance() -> void:
 	var last := 0.0
 	for r: Dictionary in Defs.ranks:
@@ -729,6 +834,8 @@ func test_balance() -> void:
 	store.stock = {"clay": int(store.capacity_storage() * Defs.RAW_SHARE)}
 	check(c.walker_ai.find_destination("clay", 10, pit) == null, "Rohstoffe füllen das Lagerhaus nicht ganz")
 	check(c.walker_ai.find_destination("pottery", 10, pit) == store, "Für fertige Waren bleibt Platz")
+	store.stock = {"cloth": int(store.capacity_storage() * Defs.PARTS_SHARE)}
+	check(c.walker_ai.find_destination("cloth", 10, pit) == null and c.walker_ai.find_destination("wool", 10, pit) == store, "Eine einzelne Vorware verstopft das Lagerhaus nicht")
 
 	# Die Einkäuferin geht dorthin, wo sie das Fehlende bekommt, auch wenn näher ein Rest liegt
 	var far := c.place("warehouse", o.x + 9, o.y, true)

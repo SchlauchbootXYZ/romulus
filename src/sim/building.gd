@@ -128,6 +128,28 @@ func capacity_storage() -> int:
 	return int(def.get("capacity", 0))
 
 
+## Erzeugung im Jahr mit der heutigen Belegschaft, solange der Rohstoff reicht
+func yearly_output() -> float:
+	return Defs.TICKS_PER_MONTH * 12.0 / float(def.cycle) * float(def.batch) * efficiency() * (fertility_factor if def.get("requires", "") == "fertile" else 1.0)
+
+
+## Hat das Haus diese Ware oder dieses Nahrungsmittel vorrätig?
+func has_ware(good: String) -> bool:
+	return float(food.get(good, goods.get(good, 0.0))) >= 0.05
+
+
+## Rohstoff, der für die nächste Fertigung am dringendsten fehlt; "" = alles da. rounds = Vorrat für so viele Fertigungen
+func lacking_input(rounds := 1) -> String:
+	var worst := ""
+	var least := 1.0
+	for g: String in def.get("inputs", {}):
+		var share := float(stock.get(g, 0)) / (float(def.inputs[g]) * rounds)
+		if share < least:
+			least = share
+			worst = g
+	return worst
+
+
 func food_types() -> int:
 	var n := 0
 	for f in food:
