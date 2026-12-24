@@ -776,6 +776,7 @@ func _pave(x: int, y: int, surface: int, cost: int) -> bool:
 	if is_new:
 		road_grid.set_point_solid(Vector2i(x, y), false)
 		_roads_dirty = true
+		decor.open_kerbs(x, y)
 	tiles_changed.emit(Rect2i(x - 1, y - 1, 3, 3))
 	return true
 
@@ -1290,6 +1291,7 @@ func _update_risks() -> void:
 	var month_frac := 30.0 / float(Defs.TICKS_PER_MONTH)
 	var to_burn := []
 	var to_collapse := []
+	var care := 1.0 - minf(perk("fire"), 0.5)   # Vestas Priesterinnen mahnen zur Vorsicht
 	for b: Building in buildings.values():
 		if b.kind == "ruin":
 			continue
@@ -1310,7 +1312,7 @@ func _update_risks() -> void:
 			dmg = info.damage
 		if aqueducts.supplied.has(b.id):
 			fire *= Aqueducts.FIRE_FACTOR
-		b.fire_risk += fire * month_frac * rng.randf_range(0.5, 1.5)
+		b.fire_risk += fire * care * month_frac * rng.randf_range(0.5, 1.5)
 		b.damage += dmg * month_frac * rng.randf_range(0.5, 1.5)
 		if b.fire_risk >= 100.0:
 			to_burn.append(b)

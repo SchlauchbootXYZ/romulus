@@ -1269,6 +1269,11 @@ func _bridge_lift(p: Vector2) -> float:
 	return BRIDGE_LIFT
 
 
+## Was Bewohner in die Winkel zwischen ihren Häusern stellen und pflanzen
+const NOOKS := ["prop_barrels_0", "prop_amphorae_0", "prop_woodpile_0", "prop_crates_0", "prop_bush_1", "prop_beds_0", "prop_beds_1", "prop_laundry_0",
+		"prop_fig_0", "prop_fig_1", "prop_coop_0", "prop_seat_0", "prop_shrub_0"]
+
+
 ## Büsche, Steine und Hausrat auf freien Feldern neben Straßen und Häusern; reine Zierde.
 func _wayside_key(x: int, y: int) -> String:
 	var h := _hash(x * 3 + 1, y * 7 + 5)
@@ -1281,8 +1286,8 @@ func _wayside_key(x: int, y: int) -> String:
 		near_way = near_way or city.map.has_road(t.x, t.y)
 		var b := city.building_at(t.x, t.y)
 		near_house = near_house or (b != null and b.kind not in ["decoration", "ruin"])
-	if near_house and h % 100 < 34:
-		return ["prop_barrels_0", "prop_amphorae_0", "prop_woodpile_0", "prop_crates_0", "prop_bush_1"][h / 100 % 5]
+	if near_house and h % 100 < 52:
+		return NOOKS[h / 100 % NOOKS.size()]
 	if (near_way or near_house) and h % 100 < 72:
 		return ["prop_tuft_0", "prop_tuft_1", "prop_bush_0", "prop_stones_0", "prop_tuft_2", "prop_bush_2", "prop_stones_1"][h / 100 % 7]
 	if city.map.terrain[city.map.idx(x, y)] == CityMap.Terrain.SAND:

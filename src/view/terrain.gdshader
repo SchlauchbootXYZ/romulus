@@ -383,6 +383,67 @@ vec3 gravel(vec2 p, float border, float weather) {
 	return col * (1.0 - 0.35 * line_aa(border - 0.07, 0.008));
 }
 
+// Gartenplatten: unregelmäßige Steine, dazwischen und an den Rändern bleibt die Wiese stehen; a = Deckung
+vec4 flagstones(vec2 p, float border, float weather) {
+	vec2 q = p * 3.6;
+	vec2 c = floor(q);
+	float near = 9.0;
+	float next = 9.0;
+	vec2 id = c;
+	for (int j = -1; j <= 1; j++) {
+		for (int i = -1; i <= 1; i++) {
+			vec2 k = c + vec2(float(i), float(j));
+			float d = distance(q, k + 0.18 + 0.64 * hash22(k));
+			if (d < near) {
+				next = near;
+				near = d;
+				id = k;
+			} else {
+				next = min(next, d);
+			}
+		}
+	}
+	float h = hash12(id);
+	float gap = next - near;
+	vec3 col = mix(vec3(0.60, 0.55, 0.46), vec3(0.83, 0.77, 0.66), h);
+	col *= 0.82 + 0.34 * texture(noise_tex, p * 2.1 + h * 5.0).r;
+	col *= 1.0 - 0.22 * smoothstep(0.62, 0.78, texture(noise_tex, p * 4.0 + h).g);
+	col *= mix(0.62, 1.0, smoothstep(0.10, 0.26, gap)) * (0.86 + 0.26 * weather);
+	// ganze Steine fehlen am Rand, nie halbe
+	float laid = step(h * 0.30, border + 0.10 - near * 0.12);
+	return vec4(col, laid * smoothstep(0.085, 0.15, gap + (weather - 0.5) * 0.05));
+}
+
+// Schuppenpflaster: kleine Steine in versetzten Bögen, die obere Reihe deckt die untere
+vec3 fans(vec2 p, float border, float weather) {
+	vec2 q = p * 2.0;
+	float row = floor(q.y * 2.0) + 1.0;
+	vec2 foot = vec2(0.0);
+	float r = 0.0;
+	for (int k = 0; k < 3; k++) {
+		float shift = mod(row, 2.0) * 0.5;
+		foot = vec2(floor(q.x - shift + 0.5) + shift, row * 0.5);
+		r = distance(q, foot);
+		if (r <= 0.5) {
+			break;
+		}
+		row -= 1.0;
+	}
+	float ring = floor(r * 11.0);
+	float around = atan(q.x - foot.x, foot.y - q.y) * max(ring, 1.0) * 1.35;
+	float h = hash12(foot * 7.0 + vec2(ring, floor(around)));
+	float seam = min(min(fract(r * 11.0), 1.0 - fract(r * 11.0)), min(fract(around), 1.0 - fract(around)));
+	float fine = clamp(fwidth(q.x) * 9.0, 0.0, 1.0);
+	vec3 col = mix(vec3(0.50, 0.45, 0.39), vec3(0.76, 0.69, 0.58), h);
+	col = mix(col, vec3(0.62, 0.40, 0.31) * (0.8 + 0.4 * h), step(4.0, ring) * 0.75);      // der Saum jeder Schuppe ist rötlich
+	col *= mix(mix(0.52, 1.0, smoothstep(0.02, 0.22, seam)), 0.88, fine);
+	col *= 0.86 + 0.26 * texture(noise_tex, p * 2.6).r;
+	float curb = smoothstep(0.115, 0.105, border);
+	col = mix(col, vec3(0.80, 0.73, 0.60) * (0.8 + 0.3 * hash12(floor(p * 4.0))), curb);
+	col *= 1.0 - 0.4 * line_aa(border - 0.11, 0.008);
+	return col * (0.84 + 0.30 * weather);
+}
+
 // Stufen folgen den Höhenlinien, darum passen sie sich jedem Hang und jeder Ecke an
 vec3 stairs(vec2 p, vec2 lean, float border, float weather) {
 	float s = steps_at(p) * 4.0;
@@ -764,12 +825,36 @@ void fragment() {
 		float open_diag = 9.0;
 		float near_way = 9.0;
 		float near_lot = 9.0;
+		// Weiche Deckung durch Straßen, Häuser und Feldwege (quadratischer B-Spline über 3 × 3 Felder): Ihre Höhenlinien
+		// runden Ecken und machen aus Treppenstufen eine glatte Schräge, über Feldgrenzen hinweg ohne Bruch
+		vec3 bx = vec3(0.5 * (1.0 - l.x) * (1.0 - l.x), 0.5 + l.x - l.x * l.x, 0.5 * l.x * l.x);
+		vec3 by = vec3(0.5 * (1.0 - l.y) * (1.0 - l.y), 0.5 + l.y - l.y * l.y, 0.5 * l.y * l.y);
+		float road_w = 0.0;
+		float lot_w = 0.0;
+		float path_w = 0.0;
+		float plaza_w = 0.0;
+		float pool_w = 0.0;
+		float laid_w[10] = float[10](0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);      // Deckung je Pflastermuster
 		for (int j = -1; j <= 1; j++) {
 			for (int i = -1; i <= 1; i++) {
+				float f = flag(cell + ivec2(i, j));
+				float bw = bx[i + 1] * by[j + 1];
+				if (f == 1.0 || f == 2.0) {
+					road_w += bw;
+					if (f == 2.0) {
+						plaza_w += bw;
+						laid_w[clamp(int(pattern(fetch(cell + ivec2(i, j))) + 0.5), 0, 9)] += bw;
+					}
+				} else if (f == 4.0) {
+					lot_w += bw;
+				} else if (f == 6.0) {
+					pool_w += bw;
+				} else if (f == 3.0) {
+					path_w += bw;
+				}
 				if (i == 0 && j == 0) {
 					continue;
 				}
-				float f = flag(cell + ivec2(i, j));
 				float d = cell_dist(l, vec2(float(i), float(j)));
 				if (is_open(f)) {
 					if (j == 0) {
@@ -788,10 +873,13 @@ void fragment() {
 		}
 		// abgerundete Ecken statt rechter Winkel
 		float edge = min(smin(open_x, open_y, 0.55), open_diag);
+		// Abstand zum Straßenrand, innen positiv
+		float cover = road_w + lot_w + pool_w;
+		float kerb = cover > 0.75 ? 0.5 + (cover - 0.75) : 0.5 - sqrt(0.75 - cover);
 		float fray = n1 * 0.26 + (texture(noise_tex, p * 0.21).b - 0.5) * 0.30 + (texture(noise_tex, p * 0.83).a - 0.5) * 0.16;
 		// Festgetretene Erde: unter Gebäuden, am Straßenrand und um die Häuser
 		vec4 earth_s = vec4(0.0);
-		if (flags > 0.0 || near_way < 0.6 || near_lot < 0.6 || trail > 0.02) {
+		if (flags > 0.0 || near_way < 0.6 || near_lot < 0.6 || road_w + path_w > 0.0 || trail > 0.02) {
 			earth_s = soil_at(L_EARTH, uv, dx, dy, vary);
 			fray += (earth_s.a - 0.5) * 0.10;
 		}
@@ -801,7 +889,8 @@ void fragment() {
 			earth_w = mix(0.72, 0.97, smoothstep(0.0, 0.3, edge + fray));
 		} else if (flags != 1.0 && flags != 2.0) {
 			float reach = flags == 3.0 ? 0.42 : 0.24;
-			earth_w = 0.75 * smoothstep(reach, 0.0, min(near_way + 0.03, near_lot) + fray);
+			float way_off = near_way < 9.0 ? max(near_way * 0.4, -kerb) : 9.0;
+			earth_w = 0.75 * smoothstep(reach, 0.0, min(way_off + 0.03, near_lot) + fray);
 		}
 		if (is_open(flags)) {
 			// Trampelpfad: in der Mitte blanke Erde, zum Rand hin nur niedergetretenes Gras
@@ -812,26 +901,37 @@ void fragment() {
 		if (!water_here) {
 			col = mix(col, earth, earth_w);
 		}
-		float e = flag(cell + ivec2(1, 0));
-		float w = flag(cell + ivec2(-1, 0));
-		float s = flag(cell + ivec2(0, 1));
-		float n = flag(cell + ivec2(0, -1));
-		bool way_e = is_way(e);
-		bool way_w = is_way(w);
-		bool way_s = is_way(s);
-		bool way_n = is_way(n);
-		if (flags == 2.0 && !water_here) {
-			float border = 1.0;
-			if (e != 2.0) border = min(border, 1.0 - l.x);
-			if (w != 2.0) border = min(border, l.x);
-			if (s != 2.0) border = min(border, 1.0 - l.y);
-			if (n != 2.0) border = min(border, l.y);
-			// einspringende Ecken
-			vec2 far = 1.0 - l;
-			if (!is_plaza(cell + ivec2(1, 1))) border = min(border, max(far.x, far.y));
-			if (!is_plaza(cell + ivec2(-1, 1))) border = min(border, max(l.x, far.y));
-			if (!is_plaza(cell + ivec2(1, -1))) border = min(border, max(far.x, l.y));
-			if (!is_plaza(cell + ivec2(-1, -1))) border = min(border, max(l.x, l.y));
+		// Straße: Die Steine reichen in die Nachbarfelder hinein und verlieren sich dort, zur Wiese hin in ausgefranster
+		// Erde, vor den Häusern im festgetretenen Boden
+		if (road_w > 0.02 && !water_here && flags != 6.0 && !(kind == 8.0 && flags != 4.0 && flags != 1.0)) {
+			float body = kerb - 0.09 + fray * 0.80;
+			vec4 stones = textureGrad(ground, vec3(uv, L_PAVING), dx, dy) * vec4(0.98, 0.91, 0.82, 1.0);
+			// stellenweise liegt Erde über den Steinen
+			vec3 road = mix(stones.rgb, earth, 0.75 * smoothstep(0.56, 0.74, nz_fine.r * 0.55 + nz.g * 0.45 + (earth_s.a - 0.5) * 0.12));
+			// ausgefahrene Mitte etwas heller, Rand staubig
+			road *= 0.93 + 0.09 * smoothstep(0.1, 0.45, min(kerb, 0.5));
+			float laid = smoothstep(0.0, 0.05, body - stones.a * 0.16) * smoothstep(0.24, 0.40, road_w + fray * 0.45 + (stones.a - 0.5) * 0.10);
+			col = mix(col, earth, smoothstep(-0.12, 0.02, body) * smoothstep(0.02, 0.16, road_w));
+			col = mix(col, road, laid);
+		}
+		if (plaza_w > 0.02 && !water_here && flags != 6.0 && !(kind == 8.0 && is_open(flags))) {
+			// Der Rand folgt ebenfalls der weichen Deckung; Häuser zählen mit, damit die Platten bis an sie heranreichen
+			float full = plaza_w + lot_w + pool_w;
+			float border = full > 0.75 ? 0.5 + (full - 0.75) : 0.5 - sqrt(0.75 - full);
+			// Das Muster mit der größten Deckung gilt; zum zweitgrößten hin verläuft die Grenze in derselben weichen Linie
+			float slab_kind = 0.0;
+			float most = 0.0;
+			float rest = 0.0;
+			for (int i = 0; i < 10; i++) {
+				if (laid_w[i] > most) {
+					rest = most;
+					most = laid_w[i];
+					slab_kind = float(i);
+				} else {
+					rest = max(rest, laid_w[i]);
+				}
+			}
+			float d = min(border, 1.0 - sqrt(max(1.0 - (most - rest) / plaza_w, 0.0)));
 			// Einlagen nur, wo alle vier Felder um die Ecke zum Platz gehören
 			ivec2 k = ivec2(floor(p + 0.5));
 			float medal = 1.0;
@@ -841,58 +941,53 @@ void fragment() {
 			}
 			float weather = nz_fine.a * 0.6 + nz.g * 0.4;
 			vec3 slab;
-			if (kind == 0.0) {
-				slab = plaza_slabs(p, border, medal, weather);
+			if (slab_kind == 0.0) {
+				slab = plaza_slabs(p, d, medal, weather);
 			} else {
-				// Muster enden an einem anderen Muster ebenso wie am Platzrand
-				float d = 1.0;
-				if (e != 2.0 || pattern(fetch(cell + ivec2(1, 0))) != kind) d = min(d, 1.0 - l.x);
-				if (w != 2.0 || pattern(fetch(cell - ivec2(1, 0))) != kind) d = min(d, l.x);
-				if (s != 2.0 || pattern(fetch(cell + ivec2(0, 1))) != kind) d = min(d, 1.0 - l.y);
-				if (n != 2.0 || pattern(fetch(cell - ivec2(0, 1))) != kind) d = min(d, l.y);
 				float dx_edge = min(l.x, 1.0 - l.x);
 				float dy_edge = min(l.y, 1.0 - l.y);
-				if (kind == 1.0) {
+				if (slab_kind == 1.0) {
 					slab = marble_slabs(p, d, weather);
-				} else if (kind == 2.0) {
+				} else if (slab_kind == 2.0) {
 					slab = textureGrad(ground, vec3(uv * 1.0, L_PAVING), dx, dy).rgb;
 					slab = mix(vec3(dot(slab, vec3(0.4, 0.4, 0.2))), slab, 0.35) * vec3(0.66, 0.69, 0.76);
 					slab = mix(slab, vec3(0.80, 0.73, 0.60) * (0.8 + 0.35 * hash12(floor(p * 3.0))) * (0.85 + 0.3 * nz_fine.r), smoothstep(0.125, 0.115, d));
 					slab *= 1.0 - 0.45 * line_aa(d - 0.12, 0.008);
-				} else if (kind == 3.0) {
+				} else if (slab_kind == 3.0) {
 					slab = brick_bond(p, d, weather);
-				} else if (kind == 4.0) {
+				} else if (slab_kind == 4.0) {
 					slab = mosaic(p, d, dx_edge < dy_edge ? vec2(0.0, 1.0) : vec2(1.0, 0.0), weather);
-				} else if (kind == 5.0) {
+				} else if (slab_kind == 5.0) {
 					slab = gravel(p, d, weather);
+				} else if (slab_kind == 7.0) {
+					vec4 stones = flagstones(p, border, weather);
+					slab = mix(mix(g.rgb * 0.90, earth, 0.35 * nz_fine.r), stones.rgb, stones.a);
+				} else if (slab_kind == 9.0) {
+					slab = fans(p, d, weather);
 				} else {
 					slab = stairs(p, incline, d, weather);
 				}
 			}
-			// zur Wiese hin fehlen Platten, in den Fugen steht Gras
-			float loose = edge + (hash12(floor(p * 3.0)) - 0.45) * 0.24 + fray * 0.55;
-			vec3 gap = mix(earth, g.rgb, smoothstep(0.40, 0.62, nz_fine.b + n2 * 0.4));
+			// zum Rand hin fehlen Platten, in den Fugen steht Gras; Staub und Steine der Straße liegen auf den äußeren Platten
 			vec2 joint = min(fract(p * 3.0), 1.0 - fract(p * 3.0));
 			float weed = smoothstep(0.09, 0.03, min(joint.x, joint.y)) * smoothstep(0.75, 0.15, edge) * smoothstep(0.44, 0.60, nz_fine.a + n1 * 0.3);
-			if (kind == 0.0) {
+			if (slab_kind == 0.0) {
 				slab = mix(slab, g.rgb * 0.92, 0.80 * weed);
-				slab = mix(gap, slab, smoothstep(0.02, 0.09, loose));
 			}
-			col = mix(col * 0.7, slab, smoothstep(0.0, 0.03, border + step(edge, 0.45) * 0.03));
-		} else if (flags == 6.0) {
+			float worn_edge = border + 0.015 + fray * 0.30 + (hash12(floor(p * 3.0)) - 0.5) * 0.10 * step(edge, 0.6);
+			col = mix(col, slab, smoothstep(0.0, 0.10, worn_edge) * smoothstep(0.26, 0.38, plaza_w + fray * 0.35));
+		}
+		if (flags == 6.0) {
 			float d = rim_distance(l, is_pool(cell + ivec2(1, 0)), is_pool(cell - ivec2(1, 0)), is_pool(cell + ivec2(0, 1)), is_pool(cell - ivec2(0, 1)),
 					is_pool(cell + ivec2(1, 1)), is_pool(cell + ivec2(-1, 1)), is_pool(cell + ivec2(1, -1)), is_pool(cell + ivec2(-1, -1)));
 			col = basin(p, d, sun, nz_fine.a * 0.6 + nz.g * 0.4);
 		} else if (kind == 8.0 && flags != 4.0 && steep > 0.05) {
 			col = mix(col, retaining(p, nz_fine.a * 0.6 + nz.g * 0.4, col), smoothstep(0.05, 0.20, steep));
-		} else if (flags == 3.0 && !water_here) {
-			// Feldweg: Karrenspuren entlang der Mittellinien zu den Nachbarfeldern
-			vec2 c = l - 0.5;
-			float line = (way_e || way_w || way_s || way_n) ? 9.0 : length(c);
-			if (way_e) line = min(line, length(vec2(c.x - clamp(c.x, 0.0, 0.5), c.y)));
-			if (way_w) line = min(line, length(vec2(c.x - clamp(c.x, -0.5, 0.0), c.y)));
-			if (way_s) line = min(line, length(vec2(c.x, c.y - clamp(c.y, 0.0, 0.5))));
-			if (way_n) line = min(line, length(vec2(c.x, c.y - clamp(c.y, -0.5, 0.0))));
+		}
+		if (path_w > 0.02 && flags != 1.0 && flags != 2.0 && flags != 4.0 && flags != 6.0 && !water_here) {
+			// Feldweg: Karrenspuren folgen den Höhenlinien der Deckung, darum schwingt der Weg durch Kurven und Schrägen
+			float f = path_w + road_w;
+			float line = sqrt(max(0.75 - f, 0.0));
 			float wob = n1 * 0.10 + (texture(noise_tex, p * 1.3).g - 0.5) * 0.07;
 			float body = smoothstep(0.37, 0.25, line + wob);
 			float fine = texture(noise_tex, p * 1.9).r;
@@ -902,19 +997,9 @@ void fragment() {
 			// aufgeworfener Rand neben den Spuren
 			soil *= 1.0 + 0.10 * smoothstep(0.03, 0.0, abs(line + wob * 0.6 - 0.205));
 			// Grasnarbe zwischen den Spuren
-			float tuft = smoothstep(0.075, 0.02, line) * smoothstep(0.42, 0.62, fine + n2 * 0.5);
+			float tuft = smoothstep(0.075, 0.02, line) * smoothstep(0.97, 0.84, f) * smoothstep(0.42, 0.62, fine + n2 * 0.5);
 			vec3 way = mix(soil, col * 0.92, tuft * 0.85);
 			col = mix(col, way, body);
-		} else if (flags == 1.0 && !water_here) {
-			// Straße: bis an die Häuser heran, zur Wiese hin lösen sich die Steine unregelmäßig auf
-			float body = edge - 0.09 + fray * 0.95;
-			vec4 stones = textureGrad(ground, vec3(uv, L_PAVING), dx, dy) * vec4(0.98, 0.91, 0.82, 1.0);
-			// stellenweise liegt Erde über den Steinen
-			vec3 road = mix(stones.rgb, earth, 0.75 * smoothstep(0.56, 0.74, nz_fine.r * 0.55 + nz.g * 0.45 + (earth_s.a - 0.5) * 0.12));
-			// ausgefahrene Mitte etwas heller, Rand staubig
-			road *= 0.93 + 0.09 * smoothstep(0.1, 0.45, min(edge, 0.5));
-			col = mix(col, earth, smoothstep(-0.12, 0.02, body));
-			col = mix(col, road, smoothstep(0.0, 0.05, body - stones.a * 0.16));
 		}
 	}
 

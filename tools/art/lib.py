@@ -881,6 +881,16 @@ def rotate_all(angle_deg, cx, cy):
         ob.matrix_world = Matrix.Translation(c) @ rot @ Matrix.Translation(-c) @ ob.matrix_world
 
 
+def skew(angle_deg, cx, cy, scale=1.0):
+    """Stellt alles außer dem Boden leicht schräg auf sein Grundstück, wie es in einer gewachsenen Stadt steht."""
+    bpy.context.view_layer.update()
+    turn = Matrix.Rotation(math.radians(angle_deg), 4, "Z") @ Matrix.Diagonal((scale, scale, scale, 1.0))
+    c = Vector(g2b(cx, cy, 0))
+    for ob in bpy.data.collections[ASSET_COLLECTION].objects:
+        if not ob.name.startswith("ground"):
+            ob.matrix_world = Matrix.Translation(c) @ turn @ Matrix.Translation(-c) @ ob.matrix_world
+
+
 def render_turned(out_dir, manifest, key, size):
     """Rendert die aktuelle Szene in vier Ausrichtungen. Schlüssel: key, key_r1, key_r2, key_r3.
     Drehung r stellt die Vorderseite von +y nach +x, -y und -x."""

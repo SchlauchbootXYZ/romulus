@@ -9,12 +9,14 @@ signal props_changed
 ## Reihenfolge = Wert in CityMap.barriers; nie umsortieren, Spielstände merken sich die Nummer
 const BARRIERS := ["", "wall_stone", "hedge_row", "fence", "balustrade", "colonnade", "archway"]
 const ARCH := "archway"               ## Torbogen als Straßensperre, siehe CityMap.gates
-## Reihenfolge = Wert in CityMap.paving; 0 = Travertinplatz
+## Reihenfolge = Wert in CityMap.paving; 0 = Travertinplatz. Platz 8 gehört RETAINING und bleibt leer.
 const STEEPEST := 24          ## so weit reicht das Angleichen eines Hangs höchstens
-const PAVINGS := ["plaza", "paving_marble", "paving_basalt", "paving_brick", "paving_mosaic", "paving_gravel", "stairs"]
+const PAVINGS := ["plaza", "paving_marble", "paving_basalt", "paving_brick", "paving_mosaic", "paving_gravel", "stairs", "paving_garden", "", "paving_fan"]
 const RETAINING := 8                  ## CityMap.paving neben einer Terrasse: der Hang ist gemauert
 const BASIN := "basin"
 const MAX_PROPS := 4000
+const KERB := 0.43                   ## Abstand der Alleebäume von der Straßenmitte
+const KERB_FROM := 0.36              ## ab hier gilt ein Standort als Straßenrand
 
 var city: City
 var map: CityMap
@@ -31,7 +33,16 @@ static func is_line(type: String) -> bool:
 
 
 static func is_paving(type: String) -> bool:
-	return type in PAVINGS
+	return type != "" and type in PAVINGS
+
+
+static func is_avenue(type: String) -> bool:
+	return Defs.building(type).get("kind", "") == "avenue"
+
+
+## Name des Belags zu einem Wert aus CityMap.paving
+static func paving_name(value: int) -> String:
+	return PAVINGS[value] if value < PAVINGS.size() and PAVINGS[value] != "" else "plaza"
 
 
 static func is_prop(type: String) -> bool:
@@ -332,26 +343,124 @@ func can_put(type: String, at: Vector2) -> bool:
 		return Defs.building(type).get("on_water", false)
 	if Defs.building(type).get("on_water", false):
 		return false
-	# auf der Fahrbahn stünde alles im Weg, auf Plätzen darf man stellen
-	if map.roads[i] == CityMap.ROAD or map.roads[i] == CityMap.PATH:
+	# auf der Fahrbahn stünde alles im Weg; am Straßenrand und auf Plätzen darf man stellen
+	if (map.roads[i] == CityMap.ROAD or map.roads[i] == CityMap.PATH) and not _on_kerb(at):
 		return false
+	return _spot_free(at)
+
+
+func _spot_free(at: Vector2) -> bool:
 	for p in props:
 		if absf(p.x - at.x) < 0.10 and absf(p.y - at.y) < 0.10:
 			return false
 	return true
 
 
+## Liegt der Punkt am Rand einer Straße, an dem kein anderer Weg anschließt?
+func _on_kerb(at: Vector2) -> bool:
+	var t := Vector2i(at.floor())
+	var p := at - Vector2(t) - Vector2(0.5, 0.5)
+	for d: Vector2i in Walker.DIRS:
+		if p.dot(Vector2(d)) >= KERB_FROM and not map.has_road(t.x + d.x, t.y + d.y):
+			return true
+	return false
+
+
 func put(type: String, at: Vector2, rot: int) -> bool:
+	if not can_put(type, at) or not _stand(type, at, rot):
+		return false
+	city.mark_beauty()
+	props_changed.emit()
+	return true
+
+
+## Was eine Allee entlang dieser Felder an beide Straßenränder stellt: [{k, at, r}].
+## Die Folge hängt am Feld und nicht am Anfang der Strecke, damit sich Alleen lückenlos verlängern lassen.
+func avenue_plan(type: String, tiles: Array) -> Array[Dictionary]:
+	var row: Array = Defs.building(type).get("row", [])
+	var out: Array[Dictionary] = []
+	var laid := {}
+	for t: Vector2i in tiles:
+		if map.has_road(t.x, t.y) or city.can_place_road(t.x, t.y):
+			laid[t] = true
+	for t: Vector2i in laid:
+		if map.is_water(t.x, t.y):
+			continue
+		var what: String = row[posmod(t.x + t.y, row.size())]
+		if what == "":
+			continue
+		for k in 4:
+			var d: Vector2i = Walker.DIRS[k]
+			var along: Vector2i = Walker.DIRS[(k + 1) % 4]
+			# an Einmündungen und am Kopf der Straße bleibt der Weg frei
+			if _way(t + d, laid) or not (_way(t + along, laid) or _way(t - along, laid)):
+				continue
+			var at := Vector2(t) + Vector2(0.5, 0.5) + Vector2(d) * KERB
+			if _spot_free(at):
+				out.append({"k": what, "at": at, "r": _facing(-d)})
+	return out
+
+
+func _way(t: Vector2i, laid: Dictionary) -> bool:
+	return laid.has(t) or map.has_road(t.x, t.y)
+
+
+## Drehung, in der ein Standbild in diese Richtung blickt; ungedreht schaut es nach +y
+static func _facing(d: Vector2i) -> int:
+	return {Vector2i(0, 1): 0, Vector2i(1, 0): 1, Vector2i(0, -1): 2, Vector2i(-1, 0): 3}[d]
+
+
+## Kosten einer Allee: fehlende Straße und alles, was am Rand steht
+func avenue_cost(type: String, tiles: Array) -> int:
+	var cost := 0
+	for t: Vector2i in tiles:
+		if city.can_place_road(t.x, t.y):
+			cost += city.road_cost(t.x, t.y)
+	for e in avenue_plan(type, tiles):
+		cost += int(Defs.building(e.k).cost)
+	return cost
+
+
+## Baut die Allee und meldet, wie viele Stücke entstanden sind
+func make_avenue(type: String, tiles: Array) -> int:
+	var plan := avenue_plan(type, tiles)
+	var built := 0
+	for t: Vector2i in tiles:
+		built += int(city.place_road(t.x, t.y))
+	for e in plan:
+		built += int(can_put(e.k, e.at) and _stand(e.k, e.at, e.r))
+	if built > 0:
+		city.mark_beauty()
+		props_changed.emit()
+	return built
+
+
+## Bezahlt und stellt hin, ohne es zu melden
+func _stand(type: String, at: Vector2, rot: int) -> bool:
 	var cost := int(Defs.building(type).cost)
 	var need := City.materials_for(type)
-	if not can_put(type, at) or not city.can_pay(cost) or not city.missing_materials(need).is_empty():
+	if not city.can_pay(cost) or not city.missing_materials(need).is_empty():
 		return false
 	city.spend(cost, "construction")
 	city.use_materials(need)
 	props.append({"k": type, "x": snappedf(at.x, 0.01), "y": snappedf(at.y, 0.01), "r": posmod(rot, 4)})
-	city.mark_beauty()
-	props_changed.emit()
 	return true
+
+
+## Räumt den Rand der Nachbarfelder, wo eine neue Straße einmündet
+func open_kerbs(x: int, y: int) -> void:
+	var c := Vector2(x + 0.5, y + 0.5)
+	var gone := props.filter(func(p: Dictionary) -> bool:
+		var t := Vector2i(floori(p.x), floori(p.y))
+		if absi(t.x - x) + absi(t.y - y) != 1 or map.roads[map.idx(t.x, t.y)] not in [CityMap.ROAD, CityMap.PATH]:
+			return false
+		var q := (Vector2(p.x, p.y) - c).abs()
+		return maxf(q.x, q.y) < 1.0 - KERB_FROM and minf(q.x, q.y) < KERB_FROM)
+	if gone.is_empty():
+		return
+	for p: Dictionary in gone:
+		props.erase(p)
+	props_changed.emit()
 
 
 func props_in(r: Rect2i) -> Array[Dictionary]:
@@ -381,7 +490,7 @@ func beauty_sources() -> Array:
 		elif map.pools[i] != 0:
 			type = BASIN
 		elif map.roads[i] == CityMap.PLAZA:
-			type = PAVINGS[map.paving[i]] if map.paving[i] < PAVINGS.size() else "plaza"
+			type = paving_name(map.paving[i])
 		if type == "":
 			continue
 		var d: Array = Defs.building(type).desirability

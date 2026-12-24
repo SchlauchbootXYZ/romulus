@@ -25,12 +25,17 @@ das Mare Nostrum. Isometrische 2D-Ansicht, freies Spiel ohne Kampagne, für Linu
 - **Tag und Nacht, vier Jahreszeiten**: Abends leuchten Fenster und Straßenlaternen, im Herbst färbt sich das Laub.
 - **Klang zum Bildausschnitt**: Am Hafen knarren die Schiffe, am Markt rufen die Händler, nachts zirpen Grillen. Aus der Höhe
   bleibt der Wind.
-- **Gärten und Parks**: sechs Baumarten, Hecken, Blumenbeete, Peristylgarten, Park und Heiliger Hain.
-- **Schönbau**: Mauern, Hecken, Zäune, Balustraden und Säulengänge zum Ziehen mit Toren über den Wegen, sechs Pflaster-
-  und Mosaikmuster, Wasserbecken und Kanäle, Springbrunnen in drei Größen und 16 Schmuckstücke, die frei neben dem Raster stehen.
+- **Gewachsene Stadt**: Straßen, Wege und Plätze schwingen in weichen Bögen durch die Viertel, Häuser stehen leicht verdreht, und ihr Grund
+  läuft ohne Kante in Erde und Gras aus. In den Winkeln liegen Beete, Wäscheleinen und Hühnerkörbe.
+- **Gärten und Parks**: sechs Baumarten, Hecken, Blumenbeete und -wiesen, Baumgruppen, Peristylgarten, Teichgarten, Obstwiese, Quellgrotte,
+  Park, Heiliger Hain und die Lustgärten der Senatoren.
+- **Alleen**: Zypressen, Pinien, Platanen, Blütenbäume oder Standbilder säumen eine Straße in einem Zug. Mit Umschalt schwingt sie im Bogen.
+- **Schönbau**: Mauern, Hecken, Zäune, Balustraden und Säulengänge zum Ziehen mit Toren über den Wegen, acht Pflaster-
+  und Mosaikmuster, Wasserbecken und Kanäle, Springbrunnen in drei Größen und 28 Schmuckstücke, die frei neben dem Raster stehen.
 - **Terrassen und Freitreppen** machen Hänge zu Bauland, mit Stützmauern, die von selbst entstehen.
 - **Häuser gestalten**: Dachfarbe, Putz und Bauform lassen sich für jedes Haus einzeln wählen.
-- **Prachtbauten**: Senat, Kaiserpalast, Basilika, Rundtempel, Statthaltersitz, Tempelbezirk, Triumphbogen, Siegessäule und Koloss.
+- **Prachtbauten**: Senat, Kaiserpalast, Basilika, Rundtempel, Statthaltersitz, Tempelbezirk, Triumphbogen, Siegessäule und Koloss,
+  dazu Kapitol, Terrassenheiligtum, Kaiserthermen, Mausoleum, Obelisk, Friedensaltar und die Tempel von Mars, Diana und Vesta.
   Jeder wirkt auf die ganze Stadt, etwa auf Steuern, Stimmung oder die Gunst der Götter.
 - **Hafenviertel**: Werft, Zollhaus, Speicherhof, Leuchtturm, Kriegshafen, Bootssteg und Uferpromenade. Kornfrachter,
   Galeeren, Fischer, Lastkähne und Lustsegler beleben das Wasser.
@@ -47,7 +52,7 @@ das Mare Nostrum. Isometrische 2D-Ansicht, freies Spiel ohne Kampagne, für Linu
   Waren stapeln sich und fahren auf Karren durch die Stadt.
 - **Wirtschaftskreisläufe**: Farmen, Fischer, Holzfäller, Tongruben, Steinbrüche, Marmorbrüche und Eisenminen,
   Werkstätten für Keramik, Olivenöl, Wein, Möbel und Waffen. Lager und Kornspeicher, Märkte mit Einkäufern.
-  111 Gebäude und Anlagen, 16 Waren.
+  145 Gebäude und Anlagen, 16 Waren.
 - **Baustoffe**: Gebaut wird mit Holz, Stein, Ton und Marmor. Ein Vorrat reicht für den Anfang, danach liefern eigene
   Betriebe oder der Handel. Ein Abriss bringt die Hälfte zurück.
 - **Knappe Kasse**: Löhne und Instandhaltung wachsen mit der Stadt, und ab dem Municipium verlangt Rom einen Teil der Steuern.

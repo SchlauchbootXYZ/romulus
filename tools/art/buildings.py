@@ -911,27 +911,6 @@ def garden(rng, M):
         bench(0.5, 0.95, M)
 
 
-def flowerbed(rng, M):
-    pals = [["red", "yellow", "white"], ["violet", "pink", "white"]][lib.VARIANT % 2]
-    lib.box(0.06, 0.06, 0, 0.94, 0.94, 0.035, M["travertine"], bevel=0.006)
-    lib.box(0.11, 0.11, 0.01, 0.89, 0.89, 0.04, M["soil_dark"], bevel=0)
-    hedge(0.13, 0.13, 0.87, 0.13, M, 0.08, 0.03)
-    hedge(0.13, 0.13, 0.13, 0.87, M, 0.08, 0.03)
-    hedge(0.87, 0.13, 0.87, 0.87, M, 0.08, 0.03)
-    hedge(0.13, 0.87, 0.87, 0.87, M, 0.08, 0.03)
-    for i in range(3):
-        y = 0.18 + i * 0.22
-        lib.flowers(0.18, y, 0.82, y + 0.20, 150, 0.09, rng, [pals[i]], 0.026)
-
-
-def hedge_tile(rng, M):
-    lib.ground_plane(0.0, 0.0, 1.0, 1.0, M["lawn"], z=0.003)
-    for y in (0.24, 0.5, 0.76):
-        hedge(0.08, y, 0.92, y, M, 0.17, 0.075)
-    for (x, y) in [(0.12, 0.76), (0.88, 0.24), (0.88, 0.76), (0.12, 0.24)]:
-        lib.blob(x, y, 0.21, 0.075, M["foliage"], disp=0.1, subdiv=3)
-
-
 def planted_tree(kind):
     """Einzelbaum zum Pflanzen mit Baumscheibe. Den Rasen malt der Boden-Shader, so bleibt der Rand weich."""
     def fn(rng, M):
@@ -1096,9 +1075,13 @@ def catalog():
     }
     import harbour
     import industry
+    import gardens
     import landmarks
+    import monuments
     items.update(industry.CATALOG)
     items.update(landmarks.CATALOG)
+    items.update(monuments.CATALOG)
+    items.update(gardens.CATALOG)
     items.update(harbour.CATALOG)
     items.update({"rose_garden": (rose_garden, 2), "park": (park, 3), "sacred_grove": (sacred_grove, 4)})
     for god in GOD_STYLE:
@@ -1110,7 +1093,7 @@ def catalog():
 
 
 # Schmuck mit zwei Varianten: Schlüssel-Suffix _0 und _1
-VARIED = {"garden": garden, "flowerbed": flowerbed, "hedge": hedge_tile, "plant_oak": planted_tree("oak"), "plant_pine": planted_tree("pine"),
+VARIED = {"garden": garden, "plant_oak": planted_tree("oak"), "plant_pine": planted_tree("pine"),
           "plant_cypress": planted_tree("cypress"), "plant_olive": planted_tree("olive"), "plant_almond": planted_tree("almond"),
           "plant_palm": planted_tree("palm")}
 
@@ -1126,7 +1109,8 @@ def render_all(out_dir, manifest, only=None):
         lib.clear()
         fn(random.Random(len(key) * 17 + ord(key[0])), M)
         lib.render_turned(out_dir, manifest, key, size)
-    for key, fn in ({} if lib.LIGHTS else VARIED).items():
+    import gardens
+    for key, fn in ({} if lib.LIGHTS else {**VARIED, **gardens.VARIED}).items():
         for var in range(2):
             k = "%s_%d" % (key, var)
             if only and not k.startswith(only):

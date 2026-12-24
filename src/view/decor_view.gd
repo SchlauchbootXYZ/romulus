@@ -104,4 +104,6 @@ func rebuild_props() -> void:
 			layer.add_lamp_glow(parts[0], Vector2(0.0, -26.0), 1.0)
 		elif p.k == "deco_brazier":
 			layer.add_lamp_glow(parts[0], Vector2(0.0, -15.0), 1.25)
+		elif p.k == "deco_lararium":
+			layer.add_lamp_glow(parts[0], Vector2(0.0, -13.0), 0.7)
 		_props.append(parts)

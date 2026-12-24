@@ -573,6 +573,29 @@ def temple_precinct(rng, M):
         orn_brazier(x, y, M, rng, 1.2)
 
 
+def quadriga(cx, cy, top, M):
+    """Vergoldetes Viergespann, Blick nach +y"""
+    import bpy
+    from mathutils import Matrix, Vector
+    before = set(bpy.data.objects)
+    for k in range(4):
+        bd.horse(cx + 0.30, cy - 0.27 + k * 0.18, top, M["gold"], s=0.95)
+    lib.box(cx - 0.30, cy - 0.14, top + 0.05, cx - 0.02, cy + 0.14, top + 0.12, M["gold"], bevel=0.01)
+    lib.box(cx - 0.06, cy - 0.15, top + 0.10, cx - 0.02, cy + 0.15, top + 0.30, M["gold"], bevel=0.012)
+    for s in (-1, 1):
+        lib.box(cx - 0.28, cy + s * 0.15 - 0.012, top + 0.10, cx - 0.04, cy + s * 0.15 + 0.012, top + 0.24, M["gold"], bevel=0.01)
+        n = 20
+        for i in range(n):
+            a, b = i * TAU / n, (i + 1) * TAU / n
+            bd.limb((cx - 0.17 + math.cos(a) * 0.09, cy + s * 0.18, top + 0.09 + math.sin(a) * 0.09), (cx - 0.17 + math.cos(b) * 0.09, cy + s * 0.18, top + 0.09 + math.sin(b) * 0.09), 0.012, M["gold"], 0.012)
+    orn.statue(cx - 0.17, cy, top + 0.12, M["gold"], 0.85, facing=(1, 0), long=True, toga="x", hair="wreath", hands=((0.12, -0.05, 0.36), (0.10, 0.10, 0.52)))
+    bpy.context.view_layer.update()
+    c = Vector(lib.g2b(cx, cy, 0))
+    rot = Matrix.Translation(c) @ Matrix.Rotation(math.radians(-90), 4, "Z") @ Matrix.Translation(-c)
+    for ob in set(bpy.data.objects) - before:
+        ob.matrix_world = rot @ ob.matrix_world
+
+
 def triumphal_arch(rng, M):
     paved(3.0, M, rng, field="travertine")
     cx, cy = 1.5, 1.5
@@ -615,26 +638,7 @@ def triumphal_arch(rng, M):
                 u += w + 0.013
     cornice(cx - X + 0.04, cy - Y + 0.04, cx + X - 0.04, cy + Y - 0.04, H + 0.66, M, h=0.10)
     top = H + 0.76
-    # Quadriga
-    import bpy
-    from mathutils import Matrix, Vector
-    before = set(bpy.data.objects)
-    for k in range(4):
-        bd.horse(cx + 0.30, cy - 0.27 + k * 0.18, top, M["gold"], s=0.95)
-    lib.box(cx - 0.30, cy - 0.14, top + 0.05, cx - 0.02, cy + 0.14, top + 0.12, M["gold"], bevel=0.01)
-    lib.box(cx - 0.06, cy - 0.15, top + 0.10, cx - 0.02, cy + 0.15, top + 0.30, M["gold"], bevel=0.012)
-    for s in (-1, 1):
-        lib.box(cx - 0.28, cy + s * 0.15 - 0.012, top + 0.10, cx - 0.04, cy + s * 0.15 + 0.012, top + 0.24, M["gold"], bevel=0.01)
-        n = 20
-        for i in range(n):
-            a, b = i * TAU / n, (i + 1) * TAU / n
-            bd.limb((cx - 0.17 + math.cos(a) * 0.09, cy + s * 0.18, top + 0.09 + math.sin(a) * 0.09), (cx - 0.17 + math.cos(b) * 0.09, cy + s * 0.18, top + 0.09 + math.sin(b) * 0.09), 0.012, M["gold"], 0.012)
-    orn.statue(cx - 0.17, cy, top + 0.12, M["gold"], 0.85, facing=(1, 0), long=True, toga="x", hair="wreath", hands=((0.12, -0.05, 0.36), (0.10, 0.10, 0.52)))
-    bpy.context.view_layer.update()
-    c = Vector(lib.g2b(cx, cy, 0))
-    rot = Matrix.Translation(c) @ Matrix.Rotation(math.radians(-90), 4, "Z") @ Matrix.Translation(-c)
-    for ob in set(bpy.data.objects) - before:
-        ob.matrix_world = rot @ ob.matrix_world
+    quadriga(cx, cy, top, M)
     for (x, y) in ((0.30, 2.72), (2.70, 2.72), (0.30, 0.28), (2.70, 0.28)):
         orn_brazier(x, y, M, rng, 1.1)
     bpy.context.view_layer.update()

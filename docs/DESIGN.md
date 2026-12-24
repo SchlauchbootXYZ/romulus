@@ -68,14 +68,21 @@ Karren, Einkäuferinnen, Karawanen und Einwanderer passieren. Ein Klick auf den 
 ## Gärten und Parks
 
 Bäume (Eiche, Pinie, Zypresse, Olive, Mandel, Palme), Hecke, Blumenbeet und Garten (1×1) sind von Beginn an
-baubar; Peristylgarten (2×2) und Park (3×3) ab Vicus, Heiliger Hain (4×4) ab Municipium. Sie heben die
+baubar, ebenso Blumenwiese (1×1), Baumgruppe (2×2) und Obstwiese (3×3); Peristylgarten und Quellgrotte (2×2), Teichgarten und
+Park (3×3) ab Vicus, Heiliger Hain (4×4) und Lustgärten (5×5, Stimmung +1) ab Municipium. Sie heben die
 Attraktivität und brauchen weder Arbeiter noch Straßenanschluss.
+
+**Alleen** (`kind: "avenue"`) sind Strecken: `Decor.make_avenue` legt fehlende Straßen an und stellt die Folge aus `row` an beide Ränder.
+Die Folge hängt am Feld, nicht am Anfang der Strecke, darum lassen sich Alleen lückenlos verlängern. Die Stücke sind gewöhnliche
+Schmuckstücke; am Straßenrand (`Decor.KERB_FROM`) dürfen sie stehen, auf der Fahrbahn nicht. Mündet eine neue Straße ein, räumt
+`Decor.open_kerbs` den Rand. Umschalt zieht Straßen, Feldwege und Alleen in einem flachen S-Bogen (`CityView.winding`).
 
 ## Schönbau
 
 * **Mauern & Co.** (`Decor.BARRIERS`: Mauer, Hecke, Zaun, Balustrade, Säulengang) liegen auf einer eigenen Kartenebene
   (`CityMap.barriers`) und werden als Linie gezogen. Das Bild folgt den Nachbarn (16 Verbindungen), über Wegen entsteht von selbst ein Tor.
-* **Pflaster**: Marmor, Basalt, Ziegel, Mosaik, Kies und Treppen sind Plätze mit Muster (`CityMap.paving`), frei mischbar.
+* **Pflaster**: Marmor, Basalt, Ziegel, Mosaik, Kies, Gartenplatten, Schuppenpflaster und Treppen sind Plätze mit Muster
+  (`CityMap.paving`), frei mischbar. Die Nummer 8 ist für Stützmauern vergeben und bleibt in `Decor.PAVINGS` leer.
   Mosaikfelder setzen sich im Shader zu einem gerahmten Bild zusammen.
 * **Terrassen**: Ziehen ebnet die Fläche auf die Höhe des ersten Feldes. Ringsum steigt der Hang höchstens einen Schritt je Feld
   (`Decor.grading` gleicht ihn bis ins gewachsene Gelände an), die Ränder werden als Stützmauer gezeichnet. Bebautes, Fels und Wasser
@@ -88,19 +95,28 @@ Attraktivität und brauchen weder Arbeiter noch Straßenanschluss.
 ## Prachtbauten
 
 Wirkungen stehen als `perks` in `buildings.json` und gelten stadtweit (`City.perk`), solange das Gebäude Personal und Straßenanschluss hat.
-Denkmäler wirken immer. Jeden dieser Bauten gibt es nur einmal. Die Summe der Stimmungspunkte ist auf 12 begrenzt.
+Denkmäler wirken immer. Jeden dieser Bauten gibt es nur einmal, Obelisken beliebig oft. Die Summe der Stimmungspunkte ist auf 12 begrenzt.
 
 | Gebäude | Größe | Rang | Wirkung |
 |---|---|---|---|
+| Friedensaltar | 2×2 | Oppidum | Stimmung +1 |
+| Obelisk | 2×2 | Oppidum | Attraktivität |
+| Vestatempel | 2×2 | Oppidum | Brandgefahr −20 %, Gunst aller Götter +3 |
+| Dianatempel | 3×3 | Municipium | Gunst aller Götter +5, Stimmung +1 |
 | Statthaltersitz | 4×4 | Municipium | Steuern +5 %, Stimmung +1 |
 | Siegessäule | 2×2 | Municipium | Stimmung +1 |
 | Senat | 4×4 | Colonia | Steuern +20 %, Stimmung +1 |
 | Basilika | 4×4 | Colonia | Verkaufspreise +10 %, Stimmung +1 |
 | Rundtempel | 4×4 | Colonia | Gunst aller Götter +10, Stimmung +1 |
+| Marstempel | 4×4 | Colonia | Gunst aller Götter +8, Stimmung +2 |
+| Mausoleum | 4×4 | Colonia | Stimmung +2 |
 | Triumphbogen | 3×3 | Urbs | Stimmung +2 |
 | Koloss | 3×3 | Urbs | Stimmung +3 |
 | Tempelbezirk | 6×6 | Urbs | Gunst aller Götter +20, Stimmung +2 |
 | Kaiserpalast | 6×6 | Urbs | Steuern +10 %, Stimmung +5 |
+| Kaiserthermen | 6×6 | Urbs | Thermen, Stimmung +3 |
+| Terrassenheiligtum | 6×6 | Urbs | Gunst aller Götter +12, Stimmung +3 |
+| Kapitol | 5×5 | Urbs | Gunst aller Götter +15, Stimmung +4 |
 
 ## Hafen & Ufer
 
@@ -233,7 +249,7 @@ Handel. Die Effizienz eines Gebäudes ist Beschäftigte / Bedarf.
   Municipium 12 %, Colonia 30 %, Urbs 40 %, Metropolis 45 %. So bleibt Geld auch in großen Städten von Wert.
 * Instandhaltung: 1,3 % des Baupreises aller Gebäude außer Häusern und Zierde je Monat (`City.monthly_upkeep`).
 * Unmut über Steuern: 3 Stimmungspunkte je Prozentpunkt über 8 %, ab 10 % sind es 5.
-* Große Bauten (Circus, Stadion, Amphitheater, Prachtbauten) kosten 700 bis 9.000 Dn und sind das Ziel, auf das eine reiche Stadt spart.
+* Große Bauten (Circus, Stadion, Amphitheater, Prachtbauten) kosten 700 bis 10.000 Dn und sind das Ziel, auf das eine reiche Stadt spart.
 
 ### Balance prüfen
 
@@ -315,8 +331,14 @@ kein Handel, Import oder Export (mit Mindestvorrat).
   Felder, die Walker auf dem Rundgang höchstens erreichen, Grün und Rot die Wirkung auf die Attraktivität.
 * Menschen sind mit 78 % ihrer Bildgröße gezeichnet (`PEOPLE_SCALE`), damit sie zu Türen und Stockwerken passen.
 * Wohnhäuser: neun Bauformen je Stufe (Zelte sechs), vier je Villa; die Formen 7 bis 9 sind gewachsen, mit Anbauten, Fachwerk, Höfen und Rissen, jeweils in allen Richtungen (`tools/art/houses.py`).
-* Der Straßenbelag reicht bis an die Gebäude, Ecken sind gerundet, Ränder ausgefranst. Um Häuser ist die Erde
-  festgetreten, am Wegrand stehen Büsche, Blumen, Krüge und Kisten.
+* Straßen, Wege und Plätze folgen nicht dem Raster: `terrain.gdshader` mittelt die Belegung über 3 × 3 Felder (quadratischer B-Spline) und
+  zeichnet den Rand als Höhenlinie dieser Deckung. Treppenstufen aus Feldern werden so zu glatten Kurven, auch zwischen zwei Pflastermustern.
+* Häuser stehen um bis zu 11° verdreht auf ihrem Feld (`houses.SLANT`), jede Bauform anders. In den freien Winkeln daneben liegen
+  Beete, Wäsche, Hühner und Bänke (`ObjectLayer.NOOKS`).
+* Der gemalte Grund unter Gebäuden endet nicht an der Raute: `tools/art/soften.py` blendet ihn zum Rand hin unregelmäßig aus und lässt
+  Schatten und alles Aufragende stehen. Das Skript läuft nach `relief.py`, merkt sich fertige Bilder im Manifest (`soft`) und
+  rührt sie kein zweites Mal an.
+* Um Häuser ist die Erde festgetreten, am Wegrand stehen Büsche, Blumen, Krüge und Kisten.
 * Arbeit ist sichtbar (`src/view/work_scenes.gd`): Farmen reifen in Stufen und werden abgeerntet, Handwerker
   arbeiten vor der Werkstatt, Vorräte liegen als Stapel, Karren zeigen ihre Ware. Rein optisch, ohne Einfluss auf die Simulation.
 * Passanten (`src/view/passersby.gd`) sind reine Darstellung: etwa einer je 5,5 Einwohner, höchstens 300, nachts weniger.

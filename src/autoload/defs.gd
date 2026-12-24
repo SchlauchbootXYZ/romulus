@@ -48,7 +48,7 @@ const BUILD_CATEGORY_NAMES := {
 
 ## Grünanlagen, die in zwei Spielarten gezeichnet werden (Sprite-Schlüssel mit Endung _0 und _1)
 const VARIED_SPRITES := ["garden", "flowerbed", "hedge", "plant_oak", "plant_pine", "plant_cypress",
-		"plant_olive", "plant_almond", "plant_palm"]
+		"plant_olive", "plant_almond", "plant_palm", "meadow"]
 ## Grundrisse je Ausbaustufe (Sprite house_<Art>_<Stufe>_<Grundriss>)
 const HOUSE_SKINS := {"pleb": 9, "villa": 4}
 

@@ -964,6 +964,10 @@ PLEB = [pleb_0, pleb_1, pleb_2, pleb_3, pleb_4, pleb_5, pleb_6, pleb_7]
 VILLA = [villa_0, villa_1, villa_2, villa_3]
 
 
+# Kein Haus steht genau im Raster: Winkel je Bauform in Grad. Er bleibt beim Ausbau gleich, das Haus dreht sich also nicht.
+SLANT = {"pleb": [-9.0, 7.0, -5.0, 10.0, 4.0, -11.0, 8.0, -6.0, 11.0], "villa": [-5.0, 5.5, 4.0, -6.0]}
+
+
 def render_all(out_dir, manifest, only=None):
     lib.set_resolution(3)
     M = dict(lib.M())
@@ -981,6 +985,8 @@ def render_all(out_dir, manifest, only=None):
                     grown_house(look(rng, M, k, lvl + size), k - 6, lvl)
                 else:
                     fn(look(rng, M, k, lvl + size), k)
+                if lvl > 0:
+                    lib.skew(SLANT[name][k], size / 2, size / 2, 0.93)
                 if lvl == 0:
                     anchor, sz = lib.render(out_dir + key + ".webp", (size, size))
                     manifest.add(key, key + ".webp", anchor, sz, [size, size])

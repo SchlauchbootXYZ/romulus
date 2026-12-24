@@ -577,8 +577,64 @@ def prop(kind, rng, M):
         crate(0.08, 0.04, M, 0.04)
         sack(0.04, -0.09, M)
 
+    elif kind == "beds":
+        # Gemüsebeet am Haus: krumme Reihen Kohl und Lauch, Flechtzaun an einer Seite
+        for r in range(3):
+            y = -0.13 + r * 0.12
+            for k in range(6):
+                x = -0.19 + k * 0.075
+                lib.blob(x, y + 0.018 * math.sin(k * 1.3), 0.004, 0.050, M["soil_dark"], rz=0.022, disp=0.3, subdiv=2, seed=k + r)
+                if r % 2:
+                    lib.stalks(x - 0.02, y - 0.015, x + 0.02, y + 0.015, 9, 0.09, M["leaf_foliage"], rng, width=0.012)
+                else:
+                    lib.rosette(x, y + 0.018 * math.sin(k * 1.3), 0.042, M["leaf_cabbage"], rng, 14)
+        for k in range(7):
+            x = -0.23 + k * 0.073
+            limb((x, -0.215, 0), (x, -0.215, 0.10 + rng.uniform(-0.01, 0.02)), 0.007, M["wood"], 0.006)
+        for z in (0.035, 0.075):
+            limb((-0.24, -0.213, z), (0.22, -0.213, z + 0.005), 0.007, M["wood_light"], 0.006)
+    elif kind == "laundry":
+        # Wäscheleine
+        for x in (-0.22, 0.22):
+            limb((x, 0, 0), (x * 1.03, 0, 0.36), 0.012, M["wood"], 0.010)
+        pts = [(-0.225 + 0.45 * i / 10, 0.0, 0.345 - 0.03 * math.sin(math.pi * i / 10)) for i in range(11)]
+        for p, q in zip(pts, pts[1:]):
+            limb(p, q, 0.003, M["straw"], 0.003)
+        for (x, w, h, m) in ((-0.13, 0.055, 0.17, "cloth_white"), (0.0, 0.045, 0.12, "canvas_red"), (0.115, 0.050, 0.19, "cloth_blue")):
+            v = [(x - w + 2 * w * i / 6, 0.010 * math.sin(i * 1.5 + j * 0.6), 0.322 - h * j / 5) for j in range(6) for i in range(7)]
+            lib.mesh("cloth", v, [(j * 7 + i, j * 7 + i + 1, (j + 1) * 7 + i + 1, (j + 1) * 7 + i) for j in range(5) for i in range(6)], M[m], smooth=True, recalc=False)
+    elif kind == "fig":
+        # Feigenbäumchen in der Hausecke
+        limb((0, 0, 0), (0.02, 0.01, 0.20), 0.026, M["bark"], 0.018)
+        branches(rng, 0, 0, 0.15, 0.30, 0.013, 0.12, M, 5)
+        canopy(rng, 0, 0, 0.36, 0.20, 0.17, M, 16, ("foliage", "foliage_light", "foliage"), (0.055, 0.08))
+        tufts(rng, 0, 0, 0.10, M, 30)
+    elif kind == "coop":
+        # Hühner vor ihrem Korb
+        lib.blob(-0.08, -0.04, 0.05, 0.085, M["straw"], rz=0.075, disp=0.1, subdiv=3)
+        lib.sphere(-0.045, 0.030, 0.05, 0.030, M["black"], rz=0.034, seg=12)
+        for (x, y, m) in ((0.07, 0.03, "cloth_white"), (0.13, -0.07, "terracotta"), (0.02, 0.12, "wood_dark")):
+            s = rng.choice((-1, 1))
+            lib.blob(x, y, 0.040, 0.030, M[m], rz=0.025, disp=0.08, subdiv=2)
+            lib.sphere(x + 0.026 * s, y, 0.070, 0.013, M[m], seg=8, rings=6)
+            lib.sphere(x + 0.026 * s, y, 0.086, 0.006, M["canvas_red"], seg=6, rings=5)
+            lib.cone(x + 0.043 * s, y, 0.064, 0.074, 0.004, M["cloth_yellow"], seg=5)
+            limb((x - 0.022 * s, y, 0.050), (x - 0.050 * s, y, 0.078), 0.014, M[m], 0.005)
+            for d in (-0.008, 0.008):
+                limb((x, y + d, 0), (x, y + d, 0.025), 0.003, M["cloth_yellow"], 0.003)
+    elif kind == "seat":
+        # Bank aus einem Brett, daneben Kräuter im Topf
+        lib.box(-0.13, -0.035, 0.070, 0.13, 0.035, 0.088, M["wood_light"], bevel=0.004)
+        for x in (-0.10, 0.10):
+            lib.box(x - 0.018, -0.03, 0, x + 0.018, 0.03, 0.072, M["stone"], bevel=0.005)
+        for (x, y, c) in ((0.20, 0.02, "petal_red"), (-0.20, 0.0, "petal_violet")):
+            lib.cylinder(x, y, 0, 0.075, 0.034, M["terracotta"], seg=14, r_top=0.044)
+            lib.blob(x, y, 0.095, 0.045, M["foliage_light"], disp=0.3, subdiv=2)
+            lib.scatter_leaves(x, y, 0.105, 0.045, 0.045, 0.035, 0.015, M[c], 0.9, 0.35, seed=3)
 
-PROPS = {"tuft": 3, "bush": 3, "stones": 2, "reed": 3, "shore": 3, "dune": 2, "tall": 3, "blade": 6, "bloom": 12, "lantern": 1, "shrub": 3, "barrels": 1, "amphorae": 1, "woodpile": 1, "crates": 1}
+
+PROPS = {"tuft": 3, "bush": 3, "stones": 2, "reed": 3, "shore": 3, "dune": 2, "tall": 3, "blade": 6, "bloom": 12, "lantern": 1, "shrub": 3, "barrels": 1, "amphorae": 1, "woodpile": 1, "crates": 1,
+         "beds": 2, "laundry": 1, "fig": 2, "coop": 1, "seat": 1}
 
 
 def render_all(out_dir, manifest, only=None):

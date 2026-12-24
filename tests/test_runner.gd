@@ -889,7 +889,7 @@ func test_sprites_complete() -> void:
 			if not Sprites.has("aqueduct_%d%s" % [m, suffix]):
 				missing.append("aqueduct_%d%s" % [m, suffix])
 	for id: String in Defs.buildings:
-		if Defs.buildings[id].kind in ["road", "path", "plaza", "aqueduct", "paving", "terrace", "pool"]:
+		if Defs.buildings[id].kind in ["road", "path", "plaza", "aqueduct", "paving", "terrace", "pool", "avenue"]:
 			continue
 		if id in Decor.BARRIERS:
 			for piece in ([] if id == Decor.ARCH else range(16).map(func(m): return str(m))) + ["gate_5", "gate_10"]:
@@ -1076,6 +1076,79 @@ func test_paving_and_props() -> void:
 	var again := City.from_dict(c.to_dict().duplicate(true))
 	check(again.decor.props.size() == 2 and again.map.paving == c.map.paving and again.map.pools == c.map.pools, "Schönbau übersteht Speichern und Laden")
 	check(c.place("house", o.x + 2, o.y + 5) != null, "Haus steht neben dem Garten")
+
+
+func test_new_pavings() -> void:
+	var s := _bare_city()
+	var c: City = s[0]
+	var o: Vector2i = s[1]
+	for k in Decor.PAVINGS.size():
+		check(k == Decor.RETAINING or not Defs.building(Decor.PAVINGS[k]).is_empty(), "Belag %d ist bekannt" % k)
+	check(Decor.PAVINGS[Decor.RETAINING] == "" and not Decor.is_paving("") and Decor.paving_name(Decor.RETAINING) == "plaza", "Die Nummer der Stützmauer ist kein Belag")
+	check(c.decor.pave("paving_garden", o.x, o.y) and c.decor.pave("paving_fan", o.x + 1, o.y), "Gartenplatten und Schuppenpflaster lassen sich legen")
+	var again := City.from_dict(c.to_dict().duplicate(true))
+	check(Decor.paving_name(again.map.paving[c.map.idx(o.x + 1, o.y)]) == "paving_fan", "Neuer Belag übersteht Speichern und Laden")
+	check(Blueprint.take(c, Rect2i(o, Vector2i(2, 1))).cost() > 0, "Neuer Belag lässt sich kopieren")
+
+
+func test_avenue() -> void:
+	var s := _bare_city()
+	var c: City = s[0]
+	var o: Vector2i = s[1]
+	var tiles := range(8).map(func(i: int) -> Vector2i: return o + Vector2i(i, 4))
+	var price := c.decor.avenue_cost("avenue_cypress", tiles)
+	c.history.begin("Allee")
+	c.decor.make_avenue("avenue_cypress", tiles)
+	c.history.commit()
+	check(5000 - c.treasury == price and price > 0, "Die Vorschau nennt den wahren Preis (%d, bezahlt %d)" % [price, 5000 - c.treasury])
+	check(tiles.all(func(t: Vector2i) -> bool: return c.map.has_road(t.x, t.y)), "Die Allee legt ihre Straße selbst an")
+	check(c.decor.props.size() == 16, "An beiden Rändern stehen Zypressen (%d)" % c.decor.props.size())
+	check(c.decor.make_avenue("avenue_cypress", tiles) == 0, "Ein zweites Mal kommt nichts dazu")
+	check(not c.decor.can_put("deco_urn", Vector2(o) + Vector2(3.5, 4.5)) and c.decor.can_put("deco_urn", Vector2(o) + Vector2(3.1, 4.07)), "Die Fahrbahn bleibt frei, der Rand nicht")
+	c.place_road(o.x + 3, o.y + 5)
+	check(c.decor.props.size() == 15, "Eine Einmündung räumt den Baum im Weg (%d)" % c.decor.props.size())
+	var again := City.from_dict(c.to_dict().duplicate(true))
+	check(again.decor.props.size() == 15, "Allee übersteht Speichern und Laden")
+	c.history.undo()
+	check(not c.map.has_road(o.x, o.y + 4) and c.decor.props.is_empty(), "Rückgängig nimmt Straße und Bäume zurück")
+	var pine := c.decor.avenue_plan("avenue_pine", tiles)
+	check(pine.size() > 0 and pine.size() < 16, "Pinien stehen mit Abstand")
+	c.treasury = 60
+	c.decor.make_avenue("avenue_grand", tiles)
+	check(c.decor.props.size() > 0 and c.decor.props.size() < 16, "Ohne Geld wächst keine Allee")
+
+
+func test_winding_road() -> void:
+	for goal: Vector2i in [Vector2i(14, 9), Vector2i(-11, 3), Vector2i(0, 12), Vector2i(-7, -7), Vector2i(1, 0), Vector2i(0, 0)]:
+		var a := Vector2i(30, 30)
+		var way := CityView.winding(a, a + goal)
+		var linked := true
+		var seen := {}
+		for i in way.size():
+			seen[way[i]] = true
+			linked = linked and (i == 0 or absi(way[i].x - way[i - 1].x) + absi(way[i].y - way[i - 1].y) == 1)
+		check(way[0] == a and way[-1] == a + goal and linked and seen.size() == way.size(), "Geschwungener Weg nach %s ist zusammenhängend" % goal)
+
+
+func test_sacred_way_and_oldtown() -> void:
+	var c := City.create("campania")
+	check(DemoBuilder.sacred_way(c).x >= 0, "Platz für die Heilige Straße")
+	for type: String in ["capitolium", "sanctuary_fortuna", "mausoleum", "great_baths", "temple_mars", "temple_diana", "temple_vesta", "altar_peace", "obelisk", "horti", "pond_garden",
+			"orchard", "grotto", "copse", "meadow"]:
+		check(c.count_type(type) > 0, "%s steht" % type)
+	check(c.perk("mood") > 0.0 and c.perk("fire") == 0.0, "Ohne Priester mahnt niemand zur Vorsicht")
+	c.step()
+	for b: Building in c.buildings.values():
+		b.workers = b.needs_workers()
+	check(is_equal_approx(c.perk("fire"), 0.2), "Der Vestatempel senkt die Brandgefahr (%.2f)" % c.perk("fire"))
+	check(c.god_target("jupiter") > 60.0, "Die Heiligtümer heben die Gunst")
+	check(not c.can_place("capitolium", 1, 1, true).ok, "Nur ein Kapitol")
+	var old := City.create("tiber")
+	DemoBuilder.oldtown(old)
+	old._recompute_roads()
+	var houses := old.buildings.values().filter(func(b: Building) -> bool: return b.is_house())
+	check(houses.size() > 60 and houses.all(func(b: Building) -> bool: return old.has_access(b)), "Die Altstadt ist bewohnt und überall erreichbar (%d Häuser)" % houses.size())
+	check(old.decor.props.size() > 40, "Alleen führen aus der Altstadt (%d Stücke)" % old.decor.props.size())
 
 
 func test_terrace() -> void:
