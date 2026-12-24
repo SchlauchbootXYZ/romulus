@@ -1,6 +1,6 @@
 name: Build
 
-# Linux wird bei jedem Lauf gebaut. Windows und macOS entstehen nur einmalig je Versionsmarke v*
+# Pull Requests werden nur getestet. Linux wird bei jedem Merge in main gebaut. Windows und macOS entstehen nur einmalig je Versionsmarke v*
 # oder wenn jemand den Ablauf von Hand startet.
 on:
   push:
@@ -39,6 +39,7 @@ jobs:
 
   export:
     name: Export ${{ matrix.preset }}
+    if: github.event_name != 'pull_request'
     needs: test
     runs-on: ubuntu-24.04
     timeout-minutes: 30

@@ -56,6 +56,6 @@ beglaubigt, deshalb blockiert macOS den ersten Start. So gibst du es einmalig fr
 
 - [Alle Versionen](https://github.com/SchlauchbootXYZ/romulus/releases)
 - [Einzelne Build-Läufe](https://github.com/SchlauchbootXYZ/romulus/actions/workflows/build.yml),
-  auch aus Pull Requests (dort nur Linux): Lauf öffnen, das Paket steht unten unter *Artifacts* (3 Tage lang)
+  außer aus Pull Requests, die nur getestet werden: Lauf öffnen, das Paket steht unten unter *Artifacts* (3 Tage lang)
 
 Steuerung und erste Schritte stehen in der [README](README.md#steuerung).
