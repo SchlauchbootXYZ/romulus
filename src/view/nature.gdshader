@@ -76,6 +76,9 @@ void fragment() {
 		vec3 g = textureLod(NORMAL_TEXTURE, UV, 0.0).rgb;
 		if (kind == 2) {
 			g.rg = mix(g.rg, vec2(0.5, 0.93), 0.75);    // Halme lassen Licht durch und leuchten wie die Wiese
+		} else if (kind == 1 && g.b < 0.99) {
+			// Grasbüschel und Büsche ebenso, nur schwächer; Steine und Holz behalten ihre Form
+			g.rg = mix(g.rg, vec2(0.5, 0.93), 0.55 * smoothstep(0.0, 0.06, COLOR.g - COLOR.r));
 		}
 		COLOR = shape_of(g, enlarged);
 	} else {

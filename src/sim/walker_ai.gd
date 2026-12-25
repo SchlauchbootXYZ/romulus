@@ -345,6 +345,8 @@ func _queue_tour(w: Walker) -> void:
 func _start_tour(w: Walker) -> void:
 	w.state = S.ROAM
 	_serve(w)
+	if w.role == "fire":
+		return      # schon vor der eigenen Tür zu einem Brand gerufen
 	var tour := _plan_tour(w)
 	if tour.size() > 1:
 		w.set_path(tour)

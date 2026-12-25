@@ -122,15 +122,20 @@ func setup(c: City) -> void:
 			set_tool("")   # abgebrannt oder eingestürzt, während es versetzt wurde
 		if selected == b:
 			select(null))
-	terrain.set_grid(Settings.show_grid)
 	add_child(day)
 	day.setup(self)
 	# Neue Straßen und Häuser ändern das Einzugsgebiet
 	c.tiles_changed.connect(func(_r): _reach_stale = true)
 	c.building_added.connect(func(_b): _reach_stale = true)
 	c.building_removed.connect(func(_b): _reach_stale = true)
-	Settings.changed.connect(apply_quality)
+	Settings.changed.connect(_on_settings)
+	_on_settings()
+
+
+func _on_settings() -> void:
 	apply_quality()
+	camera.edge_scroll = Settings.edge_scroll
+	terrain.set_grid(Settings.show_grid)
 
 
 ## Grafikstufe, auch mitten im Spiel umschaltbar. Was wegfällt, steht in docs/DESIGN.md.
@@ -813,6 +818,8 @@ func _apply() -> void:
 		set_tool("paste")
 		Audio.play("click")
 		return
+	if not city.map.in_bounds(hover.x, hover.y):
+		return      # außerhalb der Karte losgelassen: Dort zeigt auch keine Vorschau, was entstünde
 	var built := 0
 	city.history.begin({"demolish": "Abreißen", "paste": "Einfügen"}.get(tool, Defs.building(tool).get("name", "Bauen")))
 	var before := city.treasury

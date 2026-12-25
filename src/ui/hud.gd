@@ -697,10 +697,16 @@ func _on_hover(t: Vector2i) -> void:
 
 
 # ================================================================ Tastatur
+const MODAL_KEYS := ["cancel", "world_map", "toggle_pause", "speed_up", "speed_down", "quicksave", "quickload"]
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
-	if event.ctrl_pressed:
+	# hinter einem offenen Fenster wird nicht gebaut
+	if is_modal_open() and not MODAL_KEYS.any(func(k: String) -> bool: return event.is_action_pressed(k)):
+		return
+	if event.ctrl_pressed or event.meta_pressed:
 		# Buchstabe laut Tastaturbelegung: auf deutschen Tastaturen sind Y und Z vertauscht
 		match event.keycode:
 			KEY_Z:
@@ -748,7 +754,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("world_map"):
 		if world.visible:
 			world.close()
-		else:
+		elif not menu.visible and not rank_window.visible:
+			advisors.hide()
 			world.open()
 	elif event.is_action_pressed("overlay_next"):
 		_choose_overlay((_overlay_index + 1) % _overlay_menu.item_count)

@@ -15,7 +15,6 @@ func setup(c: City) -> void:
 	view = CityView.new()
 	add_child(view)
 	view.setup(c)
-	view.camera.edge_scroll = Settings.edge_scroll
 	if Game.args.is_empty():
 		# aus der Höhe heranschweben, sobald der Ladebildschirm weicht
 		view.camera.fly_in()
@@ -46,7 +45,7 @@ func _process(delta: float) -> void:
 			steps += 1
 		if steps >= 60:
 			_acc = 0.0
-	view.objects.tick_frac = clampf(_acc, 0.0, 1.0) if speed > 0 else 0.0
+	view.objects.tick_frac = clampf(_acc, 0.0, 1.0)      # auch in der Pause, sonst springen die Figuren zurück
 	_overlay_timer -= delta
 	if view.overlay != "" and _overlay_timer <= 0.0:
 		_overlay_timer = 0.5

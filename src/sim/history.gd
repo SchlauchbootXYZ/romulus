@@ -82,7 +82,7 @@ func note_used(good: String, amount: int) -> void:
 func _on_added(b: Building) -> void:
 	if _open.is_empty() or _open.moved.has(b.id):
 		return
-	_open.added[b.id] = true
+	_open.added[b.id] = b.type
 
 
 func _on_removed(b: Building) -> void:
@@ -99,7 +99,7 @@ func _finish() -> Dictionary:
 	_open = {}
 	if o.is_empty():
 		return {}
-	var e := {"name": o.name, "added": o.added.keys(), "removed": o.removed, "moved": o.moved, "looks": o.looks, "tiles": {},
+	var e := {"name": o.name, "added": o.added, "removed": o.removed, "moved": o.moved, "looks": o.looks, "tiles": {},
 			"money": int(o.treasury) - city.treasury, "goods": o.used, "props_gone": [], "props_new": []}
 	for g: String in city.reserve:
 		var d := int(o.reserve.get(g, 0)) - int(city.reserve[g])
@@ -150,9 +150,19 @@ func _step(from: Array[Dictionary], to: Array[Dictionary]) -> String:
 
 func _revert(e: Dictionary) -> void:
 	var map := city.map
+	var money := int(e.money)
+	var goods: Dictionary = e.goods.duplicate()
 	for id in e.added:
 		if city.buildings.has(id):
 			city.remove_building(city.buildings[id])
+			continue
+		# inzwischen abgebrannt oder eingestürzt: dafür gibt es nichts zurück
+		if money > 0:
+			money = maxi(0, money - int(Defs.building(e.added[id]).cost))
+		var spent := City.materials_for(e.added[id])
+		for g: String in spent:
+			if int(goods.get(g, 0)) > 0:
+				goods[g] = maxi(0, int(goods[g]) - int(spent[g]))
 	var area := Rect2i()
 	var relief := false
 	for l: String in e.tiles:
@@ -190,7 +200,7 @@ func _revert(e: Dictionary) -> void:
 			city.set_look(city.buildings[id], e.looks[id])
 	if not e.props_new.is_empty() or not e.props_gone.is_empty():
 		city.decor.swap_props(e.props_new, e.props_gone)
-	city.treasury += int(e.money)
-	city.records.this["construction"] = maxi(0, int(city.records.this.get("construction", 0)) - int(e.money))
-	for g: String in e.goods:
-		city.reserve[g] = maxi(0, int(city.reserve.get(g, 0)) + int(e.goods[g]))
+	city.treasury += money
+	city.records.this["construction"] = maxi(0, int(city.records.this.get("construction", 0)) - money)
+	for g: String in goods:
+		city.reserve[g] = maxi(0, int(city.reserve.get(g, 0)) + int(goods[g]))
