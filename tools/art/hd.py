@@ -31,10 +31,10 @@ SAMPLES = int(os.environ.get("HD_SAMPLES", 24))
 MODULES = ["nature", "houses", "buildings", "games", "waterworks", "ornaments"]
 LAWNS = ("garden_", "park", "rose_garden", "sacred_grove", "flowerbed_", "meadow_", "horti", "pond_garden", "orchard", "grotto", "copse", "temple_diana", "mausoleum")
 PLANTS = ("tree_", "plant_")
-HARD = ("tree_", "rock_", "crag_", "prop_", "aqueduct", "bridge_", "wall_stone", "hedge_row", "fence", "balustrade", "colonnade", "archway", "ruin_",
+HARD = ("tree_", "rock_", "crag_", "prop_", "aqueduct", "bridge_", "quay_", "wall_stone", "hedge_row", "fence", "balustrade", "colonnade", "garden_wall", "box_hedge", "archway", "ruin_",
         "dock_", "fishing_wharf_", "jetty_", "lighthouse_", "naval_harbour_", "promenade_", "shipyard_", "deco_")
 
-SHORE = ("dock_", "fishing_wharf_", "jetty_", "lighthouse_", "naval_harbour_", "promenade_", "shipyard_")
+SHORE = ("bridge_", "quay_", "dock_", "fishing_wharf_", "jetty_", "lighthouse_", "naval_harbour_", "promenade_", "shipyard_")
 
 
 def prepare(scene):
@@ -156,7 +156,7 @@ def save(lib, exr, key, size):
     out = alpha.copy()
     if key.startswith(SHORE):
         # Was unter der Wasserlinie steht, verliert sich im Wasser
-        out *= np.where(solid, np.clip(1.0 + pos[..., 2] / 0.16, 0, 1) ** 1.5, 1.0)
+        out *= np.clip(1.0 + pos[..., 2] / np.maximum(alpha, 0.05) / (0.06 if key.startswith("quay_") else 0.16), 0, 1) ** 1.5
     if not key.startswith(HARD) and size[0] >= 1:
         flat = Image.fromarray(((ground | (pos[..., 2] < (0.11 if key.startswith(LAWNS) else 0.03)) & solid) * 255).astype(np.uint8))
         flat = np.asarray(flat.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(1.5))).astype(np.float32) / 255.0

@@ -432,7 +432,8 @@ kein Handel, Import oder Export (mit Mindestvorrat).
 * Schatten (`cast_shadows.gd`) wandern mit der Sonne: Bäume klappen als Umriss auf den Boden, Gebäude werfen den Schatten
   eines Quaders. Verschoben wird im Shader, neu gezeichnet nur bei Änderungen. Der mitgerenderte weiche Schatten tritt tagsüber zurück.
 * Wetter (`weather.gd`): Regenschauer je nach Monat, nasse Wege mit Pfützen, Morgennebel über Wasser und Wiesen. Reine
-  Darstellung ohne Einfluss auf die Simulation, abschaltbar. Laternen stehen an den Straßen und leuchten nachts.
+  Darstellung ohne Einfluss auf die Simulation, abschaltbar. Laternen stehen an den Straßen und leuchten nachts;
+  Fackeln (`deco_torch`) brennen auch tagsüber, ihre Flamme zeichnet `flame.gdshader`.
 * Gebirgszüge entstehen aus Linien (`MapGenerator._ridge`) und wachsen zur Mitte hin, Fuß und Umland bleiben eben für Steinbrüche.
 * Felsgebiete: Bergstöcke über 3 × 3 und 2 × 2 Felder (`crag_<Art>_<Größe>_<Nr.>`, verteilt von `ObjectLayer.crag_plan`),
   dazwischen Klippen, am Rand Blöcke und Geröll. Auf Fels wird nie gebaut, die Verteilung steht also fest.
@@ -441,6 +442,10 @@ kein Handel, Import oder Export (mit Mindestvorrat).
   den Einstellungen; mit Overlay bleibt es immer hell.
 * Jahreszeiten folgen dem Kalender der Stadt: Farbton und Sättigung des Bewuchses, Laubfarbe, Blumen nur von März bis Oktober.
 * Brücken (`bridge_<Achse>_<Teil>` aus `waterworks.py`): Einzelbogen, Auffahrt, Mitte, Abfahrt. Figuren folgen der Wölbung.
+  Im offenen Meer (Ufer in beiden Richtungen mehr als `ObjectLayer.NARROWS` Felder entfernt) wird aus der Straße eine
+  Kaimauer (`quay_<Seiten>_<Fassung>`). Zusammenhängende Wasserstraßen sind immer ganz Brücke oder ganz Kaimauer. Regeln
+  und Kosten sind dieselben, unterschieden wird nur beim Zeichnen.
+  Übergänge auf Straßen, Ufer und Hafengebäude sind eigene Bilder (`quay_<land|bank|step|join>_<Richtung>_<Fassung>`).
 * Weltkarte: 6000 × 2856 px aus Natural Earth und echten Höhendaten (`tools/art/world_map.py`). Namen zeichnet das Spiel
   selbst, damit sie in jeder Zoomstufe scharf bleiben.
 * Oberfläche: Tafeln aus Marmor mit Bronzeleiste, Kopfleiste in pompejanischem Rot, Mäanderbänder; Texturen und

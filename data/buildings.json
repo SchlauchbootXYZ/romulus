@@ -620,6 +620,14 @@
 		"name": "Schnitthecke", "category": "ornament", "kind": "barrier", "size": 1, "cost": 3, "desirability": [2, 1],
 		"desc": "Hohe, geschnittene Hecke. Über Straßen wächst sie zu einem grünen Bogen zusammen."
 	},
+	"garden_wall": {
+		"name": "Ziermauer", "category": "ornament", "kind": "barrier", "size": 1, "cost": 4, "materials": {"stone": 1}, "desirability": [2, 2],
+		"desc": "Kniehohe Mauer aus Ziegeln mit heller Abdeckung. Schließt bündig an Torbögen, Hecken und andere Mauern an; wo sie eine Straße oder einen Feldweg quert, bleibt ein Durchgang zwischen zwei Pfeilern."
+	},
+	"box_hedge": {
+		"name": "Zierhecke", "category": "ornament", "kind": "barrier", "size": 1, "cost": 3, "desirability": [2, 2],
+		"desc": "Niedriger Buchs mit Blütensaum. Wo ein Feldweg oder eine Straße hindurchführt, öffnet sie sich von selbst zu einem Eingang zwischen zwei geschnittenen Kegeln."
+	},
 	"fence": {
 		"name": "Holzzaun", "category": "ornament", "kind": "barrier", "size": 1, "cost": 2, "desirability": [1, 1],
 		"desc": "Einfacher Zaun aus Pfosten und Riegeln. Wege bekommen ein offenes Gatter."
@@ -651,6 +659,10 @@
 	"deco_lantern": {
 		"name": "Laterne", "category": "ornament", "kind": "prop", "size": 1, "cost": 8, "desirability": [1, 2],
 		"desc": "Bronzelaterne auf einem Pfosten, leuchtet nachts. Frei zu stellen, auch auf Plätzen und am Straßenrand; Umschalt richtet am Raster aus."
+	},
+	"deco_torch": {
+		"name": "Fackel", "category": "ornament", "kind": "prop", "size": 1, "cost": 4, "desirability": [1, 2],
+		"desc": "Pechfackel auf einem Pfahl. Brennt Tag und Nacht und taucht den Weg nachts in warmes Licht. Frei zu stellen, auch auf Plätzen und am Straßenrand; Umschalt richtet am Raster aus."
 	},
 	"deco_brazier": {
 		"name": "Feuerschale", "category": "ornament", "kind": "prop", "size": 1, "cost": 10, "desirability": [1, 2],

@@ -645,11 +645,11 @@ vec3 sea(vec2 at, vec2 slope, vec3 bed, float k, float d, float open, float foam
 	float height_of_sun = max(to_sun.z, 0.15);
 
 	// Licht geht zweimal durchs Wasser; Rot ist zuerst weg, danach bleibt die Farbe der Schwebstoffe
-	float thick = 0.10 + mix(1.0, 1.15, open) * k * k + 5.5 * d;
-	vec3 through = exp(-thick * mix(vec3(1.30, 0.80, 1.35), vec3(2.05, 0.46, 0.40), open));
-	vec3 haze = mix(vec3(0.020, 0.040, 0.020), mix(vec3(0.010, 0.070, 0.082), vec3(0.005, 0.026, 0.058), smoothstep(0.0, 0.50, d)), open);
+	float thick = 0.10 + mix(1.0, 0.44, open) * k * k + 5.5 * d;
+	vec3 through = exp(-thick * mix(vec3(1.30, 0.80, 1.35), vec3(2.05, 0.60, 0.42), open));
+	vec3 haze = mix(vec3(0.020, 0.040, 0.020), mix(vec3(0.009, 0.040, 0.060), vec3(0.006, 0.026, 0.056), smoothstep(0.0, 0.40, d)), open);
 	bed = mix(vec3(dot(bed, vec3(0.3, 0.55, 0.15))), bed, 0.75);
-	vec3 below = to_linear(min(bed, vec3(0.85))) * 0.60 * through + haze * (1.0 - through) * (1.0 + 0.9 * dot(n.xy, to_sun.xy) / height_of_sun * seen);
+	vec3 below = to_linear(min(bed, vec3(0.85))) * mix(0.60, mix(0.52, 0.80, smoothstep(0.0, 0.45, k)), open) * through + haze * (1.0 - through) * (1.0 + 0.9 * dot(n.xy, to_sun.xy) / height_of_sun * seen);
 	below *= light;
 
 	// Der Himmel spiegelt sich, steil gestellte Wellen zeigen mehr davon; am Horizont ist er heller
@@ -827,6 +827,7 @@ void fragment() {
 
 	// Wasser
 	float flood = 0.0;
+	float moist = 0.0;               // nasser Sand, auf dem sich der Himmel spiegelt
 	vec3 water_lit = vec3(0.0);
 	float ww = ma.r + (n1 * 0.13 + n2 * 0.07) * smoothstep(0.1, 0.4, ma.r);
 	if (ww > 0.12) {
@@ -842,7 +843,23 @@ void fragment() {
 		// Wellen schwappen an den Strand, der Sand dahinter bleibt nass
 		float lap = open * 0.022 * sin(tm * 0.8 + nz.b * 14.0);
 		float line = 0.5 + lap;
+#ifdef RELIT
+		// Jede Welle läuft als dünner Film den Strand hinauf und zieht sich langsamer zurück, überall zu anderer Zeit
+		float beat = tm * 0.60 + (nz.b + nz.r) * 9.0;
+		float surge = 0.5 + 0.5 * sin(beat + 0.7 * sin(beat));
+		float ragged = (nz_fine.b - 0.5) * 0.035 * open;
+		float reach = 0.5 - 0.075 * open + ragged;                  // so weit kommt die höchste Welle
+		line = mix(0.5, mix(0.525, reach, surge), open) + ragged * (1.0 - open);
+		moist = smoothstep(reach - mix(0.12, 0.17, open), reach + 0.02, ww);
+		col *= mix(vec3(1.0), vec3(0.74, 0.70, 0.65), moist);
+		SMOOTH(moist * 0.55);
+		// Schaumreste, wo die letzte Welle umgekehrt ist
+		float left = texture(water_tex, p * 0.80 + 0.21).b;
+		float dregs = smoothstep(reach - 0.012, reach + 0.004, ww) * smoothstep(reach + 0.055, reach + 0.008, ww);
+		col = mix(col, vec3(0.88, 0.87, 0.82), dregs * smoothstep(0.34, 0.62, left) * open * (0.65 - 0.45 * surge));
+#else
 		col *= mix(vec3(1.0), vec3(0.82, 0.78, 0.73), smoothstep(line - 0.20, line - 0.02, ww));
+#endif
 
 		// k: Weg vom Ufer (0..1 auf den ersten ein bis zwei Feldern), d: Tiefe weiter draußen
 		float k = clamp((ww - line) / 0.46, 0.0, 1.0);
@@ -920,8 +937,21 @@ void fragment() {
 		float foam = (crest * (0.45 + 0.55 * smoothstep(0.15, 0.45, lace)) + wash * 0.62) * open + rim * (0.22 + 0.68 * open);
 		// Schaumkronen weit draußen
 #ifdef RELIT
-		flood = smoothstep(line - 0.012, line + 0.030, ww);
-		foam *= 0.55 + 0.45 * smoothstep(0.2, 0.7, lace);
+		// Drei Wellenzüge hintereinander: vorn die brechende Kante, dahinter ein Teppich aus Schaum, der löchrig wird
+		float mesh = texture(water_tex, p * 0.37 + slope_w * 0.04 - vec2(0.0, tm * 0.010)).b;
+		float bend = (nz.g - 0.5) * 1.5 + (nz_fine.g - 0.5) * 0.10;
+		float train = fract(k * 2.3 + tm * 0.075 + bend);
+		float power = smoothstep(0.98, 0.50, k) * smoothstep(0.0, 0.10, k) * smoothstep(0.12, 0.46, textureLod(noise_tex, p * 0.045 + tm * 0.004, 2.0).r);
+		float lip = smoothstep(0.0, 0.018, train) * smoothstep(0.19, 0.03, train);
+		float carpet = smoothstep(0.02, 0.06, train) * smoothstep(0.66, 0.08, train);
+		float holes = max(lace, mesh);
+		float surf = power * (lip * (0.60 + 0.40 * smoothstep(0.12, 0.40, holes)) + carpet * smoothstep(0.20 + 0.38 * train, 0.50 + 0.36 * train, holes) * 0.90);
+		// Saum des auslaufenden Films
+		float hem = smoothstep(0.050, 0.012, k) * smoothstep(0.0, 0.010, k) * (0.35 + 0.65 * smoothstep(0.20, 0.50, holes)) * (0.35 + 0.65 * surge);
+		float film = smoothstep(0.20, 0.03, k) * smoothstep(0.40, 0.66, holes) * 0.60;
+		foam = mix(foam * (0.55 + 0.45 * smoothstep(0.2, 0.7, lace)), clamp(surf + hem + film * smoothstep(0.0, 0.02, k), 0.0, 1.0), open);
+		// Am Rand ist das Wasser so dünn, dass der nasse Sand durchscheint
+		flood = max(smoothstep(line - 0.006, line + mix(0.050, 0.110, open), ww), foam * smoothstep(line - 0.004, line + 0.004, ww));
 		float veil_f = 0.0;
 		if (river > 0.01 && speed > 0.02) {
 			veil_f = smoothstep(0.35, 0.8, lace) * smoothstep(0.15, 0.6, speed) * 0.35 * river;
@@ -1187,6 +1217,7 @@ void fragment() {
 
 #ifdef RELIT
 	col = lit_ground(light_map, SCREEN_UV, clamp(col, 0.0, 0.93), form, to_sun);
+	col += sky_color * 0.045 * moist * (1.0 - flood);
 	if (flood > 0.0) {
 		if (rain > 0.01) {
 			water_lit += sky_color * 0.16 * drops(p, 0.75 * rain);

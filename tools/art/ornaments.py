@@ -11,6 +11,7 @@ import numpy as np
 
 import buildings as bd
 import lib
+from nature import boulder
 import walkers
 import waterworks as ww
 
@@ -179,6 +180,65 @@ def baluster_post(M, rng, tall=0.0):
     blooms(0.5, 0.5, 0.437, 0.050, 16, M, rng, ["red", "pink"], 0.016)
 
 
+def low_wall_arm(p, a, b, M, rng):
+    """Kniehohe Ziegelmauer mit hellem Putzfeld und Abdeckung; Ziegel wie am Torbogen, damit beide zusammengehören."""
+    ww.bar(p, a, b, -0.070, 0.070, 0, 0.045, M["stone_dark"], 0.006)
+    ww.bar(p, a, b, -0.052, 0.052, 0.045, 0.215, M["brick"], 0.004)
+    n = max(1, int(round((b - a) / 0.25)))
+    for i in range(n):
+        u0, u1 = a + (b - a) * i / n + 0.028, a + (b - a) * (i + 1) / n - 0.028
+        ww.bar(p, u0, u1, -0.058, 0.058, 0.078, 0.182, M["plaster_white"], 0.004)
+    m = max(1, int(round((b - a) / 0.167)))
+    for i in range(m):      # Abdeckplatten
+        u0, u1 = a + (b - a) * i / m, a + (b - a) * (i + 1) / m
+        ww.bar(p, u0 + 0.0015, u1 - 0.0015, -0.076, 0.076, 0.215, 0.243 + rng.uniform(-0.002, 0.002), M["travertine"], 0.007)
+
+
+def low_wall_post(M, rng, tall=0.0):
+    H = 0.30 + tall
+    lib.box(0.405, 0.405, 0, 0.595, 0.595, 0.055, M["stone_dark"], bevel=0.007)
+    lib.box(0.425, 0.425, 0.055, 0.575, 0.575, H, M["brick"], bevel=0.004)
+    lib.box(0.400, 0.400, H, 0.600, 0.600, H + 0.032, M["travertine"], bevel=0.008)
+    turned(0.5, 0.5, [(H + 0.032, 0.045), (H + 0.042, 0.022), (H + 0.052, 0.030), (H + 0.072, 0.050), (H + 0.097, 0.058), (H + 0.122, 0.050), (H + 0.142, 0.028), (H + 0.150, 0.006)], M["stone_cut"], 20)
+
+
+def leafy(x, y, z, r, M, rng, rz=None, shoots=30):
+    """Geschnittene Kugel aus Laub mit einzelnen hellen Trieben"""
+    rz = r if rz is None else rz
+    lib.blob(x, y, z, r, M["foliage"], rz=rz, disp=0.08, subdiv=4, seed=rng.randrange(999))
+    for i in range(shoots):
+        t, h = rng.uniform(0, TAU), rng.uniform(-0.6, 1)
+        c = math.sqrt(1 - h * h) * r
+        lib.blob(x + math.cos(t) * c, y + math.sin(t) * c, z + h * rz, 0.013, M["foliage_light"], disp=0.3, subdiv=1, seed=i)
+
+
+def box_hedge_arm(p, a, b, M, rng):
+    """Kniehoher Buchs mit gerader Oberkante, davor ein schmaler Saum aus Blüten"""
+    H, W = 0.235, 0.085
+    q0, q1 = p(a, -W + 0.022, 0), p(b, W - 0.022, 0)
+    lib.box(min(q0[0], q1[0]), min(q0[1], q1[1]), 0.01, max(q0[0], q1[0]), max(q0[1], q1[1]), H - 0.02, M["foliage"], bevel=0.018)
+    n = max(2, int(round((b - a) / 0.056)))
+    for i in range(n):
+        u = a + (b - a) * (i + 0.5) / n
+        for (w, z) in [(s * (W - 0.032), z) for s in (-1, 1) for z in (0.055, 0.125, 0.190)] + [(0.0, 0.196)]:
+            x, y, _ = p(u + rng.uniform(-0.006, 0.006), w, 0)
+            lib.blob(x, y, z, 0.043, M["foliage"], disp=0.13, subdiv=2, seed=rng.randrange(999))
+    for i in range(int(70 * (b - a) / 0.5)):
+        side = rng.random() < 0.6
+        x, y, _ = p(rng.uniform(a, b), rng.choice((-1, 1)) * (W - 0.004) if side else rng.uniform(-W, W) * 0.85, 0)
+        lib.blob(x, y, rng.uniform(0.04, H - 0.02) if side else H, 0.0125, M["foliage_light"], disp=0.3, subdiv=1, seed=i)
+    for i in range(int(26 * (b - a) / 0.5)):
+        x, y, _ = p(rng.uniform(a, b), rng.choice((-1, 1)) * (W + rng.uniform(0.010, 0.028)), 0)
+        lib.blob(x, y, 0.018, 0.017, M["foliage_light"], disp=0.3, subdiv=1, seed=i)
+        lib.sphere(x, y, 0.036, 0.0095, M["petal_" + rng.choice(["white", "pink", "white"])], seg=6, rings=5)
+
+
+def box_hedge_post(M, rng, tall=0.0):
+    leafy(0.5, 0.5, 0.115, 0.118, M, rng, rz=0.135, shoots=24)
+    lib.cylinder(0.5, 0.5, 0.2, 0.32, 0.012, M["wood"], seg=8)
+    leafy(0.5, 0.5, 0.375, 0.088, M, rng, shoots=46)
+
+
 COL_H = 0.98
 
 
@@ -211,7 +271,8 @@ def colonnade_post(M, rng, tall=0.0):
 
 # (Arm, Pfosten, halbe Breite des Pfostens, Pfosten auch auf gerader Strecke)
 KINDS = {"wall_stone": (wall_arm, wall_post, 0.09, False), "hedge_row": (hedge_arm, hedge_post, 0.06, False), "fence": (fence_arm, fence_post, 0.0, True),
-         "balustrade": (baluster_arm, baluster_post, 0.068, False), "colonnade": (colonnade_arm, colonnade_post, 0.07, True)}
+         "balustrade": (baluster_arm, baluster_post, 0.068, False), "colonnade": (colonnade_arm, colonnade_post, 0.07, True),
+         "garden_wall": (low_wall_arm, low_wall_post, 0.075, False), "box_hedge": (box_hedge_arm, box_hedge_post, 0.07, False)}
 
 
 def piece(kind, mask, M):
@@ -329,6 +390,38 @@ def gate_colonnade(p, M, rng):
         lib.sphere(x, y, z + 0.035, 0.032, M["gold"], seg=12, rings=8)
 
 
+def gate_low_wall(p, M, rng):
+    """Offener Durchgang zwischen zwei Pfeilern mit Blumenvasen"""
+    for s in (-1, 1):
+        low_wall_arm(p, *sorted((s * 0.5, s * 0.44)), M, rng)
+        u0, u1 = sorted((s * 0.46, s * 0.31))
+        ww.bar(p, u0 - 0.018, u1 + 0.018, -0.093, 0.093, 0, 0.065, M["stone_dark"], 0.007)
+        ww.bar(p, u0, u1, -0.075, 0.075, 0.065, 0.47, M["brick"], 0.004)
+        ww.bar(p, u0 + 0.022, u1 - 0.022, -0.080, 0.080, 0.13, 0.41, M["plaster_white"], 0.004)
+        ww.bar(p, u0 - 0.024, u1 + 0.024, -0.099, 0.099, 0.47, 0.505, M["travertine"], 0.008)
+        x, y, _ = p(s * 0.385, 0, 0)
+        turned(x, y, [(0.505, 0.045), (0.520, 0.024), (0.540, 0.030), (0.585, 0.060), (0.610, 0.070), (0.618, 0.066), (0.605, 0.052)], M["terracotta"], 20)
+        for k in range(9):
+            a = k * TAU / 9
+            lib.blob(x + math.cos(a) * 0.034, y + math.sin(a) * 0.034, 0.632, 0.029, M["foliage_light" if k % 3 else "foliage"], disp=0.25, subdiv=2, seed=k)
+        blooms(x, y, 0.645, 0.056, 20, M, rng, ["red", "white"], 0.017)
+
+
+def gate_box_hedge(p, M, rng):
+    """Eingang für einen Weg: Die Hecke endet beiderseits an einem hohen, in Kegel und Kugel geschnittenen Buchs"""
+    for s in (-1, 1):
+        box_hedge_arm(p, *sorted((s * 0.5, s * 0.42)), M, rng)
+        x, y, _ = p(s * 0.375, 0, 0)
+        for k in range(9):
+            z = 0.05 + k * 0.058
+            r = 0.108 * (1.0 - k / 9.0 * 0.72)
+            leafy(x, y, z, r, M, rng, rz=0.052, shoots=16)
+        leafy(x, y, 0.625, 0.062, M, rng, shoots=34)
+        for i in range(14):
+            a = i * TAU / 14
+            lib.sphere(x + math.cos(a) * 0.118, y + math.sin(a) * 0.118, 0.030, 0.011, M["petal_" + ("white" if i % 2 else "pink")], seg=6, rings=5)
+
+
 def archway(p, M, rng):
     """Straßensperre: Torbogen aus Ziegeln mit Ziegeldach, im Bogen ein hochgezogenes Fallgitter."""
     ww.arch_wall(p, -0.5, 0.5, -0.32, 0.32, 0.60, 1.10, 0.150, M["brick"])
@@ -357,7 +450,7 @@ def archway(p, M, rng):
     lib.gable_roof(min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1]), 1.15, 0.17, M["tiles"], axis="x" if along else "y", over=0.045, gable_mat=M["brick"])
 
 
-GATES = {"wall_stone": gate_wall, "hedge_row": gate_hedge, "fence": gate_fence, "balustrade": gate_baluster, "colonnade": gate_colonnade}
+GATES = {"wall_stone": gate_wall, "hedge_row": gate_hedge, "fence": gate_fence, "balustrade": gate_baluster, "colonnade": gate_colonnade, "garden_wall": gate_low_wall, "box_hedge": gate_box_hedge}
 
 
 # ================================================================ Kleinigkeiten (Fußpunkt = 0,0)
@@ -368,6 +461,29 @@ def d_lantern(M, rng):
         bd.limb((math.cos(a) * 0.030, math.sin(a) * 0.030, 0.43), (math.cos(a) * 0.044, math.sin(a) * 0.044, 0.55), 0.0055, M["bronze"], 0.0055)
     lib.cylinder(0, 0, 0.435, 0.545, 0.027, M["fire"], seg=12, r_top=0.034)
     turned(0, 0, [(0.55, 0.058), (0.562, 0.056), (0.595, 0.022), (0.605, 0.010), (0.63, 0.008)], M["bronze"], 14)
+
+
+def d_torch(M, rng):
+    """Pechfackel auf einem Pfahl. Die Flamme zeichnet das Spiel, hier glimmt nur das Pech."""
+    for k in range(6):
+        a = k * TAU / 6 + 0.3
+        boulder(rng, math.cos(a) * 0.036, math.sin(a) * 0.036, 0.010, 0.026, M["rock"], planes=10)
+    turned(0, 0, [(0, 0.019), (0.20, 0.0175), (0.44, 0.0165), (0.50, 0.020)], M["wood"], 12)
+    for z in (0.17, 0.40):
+        lib.cylinder(0, 0, z, z + 0.018, 0.0215, M["iron"], seg=12)
+    lib.cylinder(0, 0, 0.485, 0.500, 0.030, M["iron"], seg=14)
+    for k in range(6):
+        a = k * TAU / 6
+        c, s = math.cos(a), math.sin(a)
+        bd.limb((c * 0.024, s * 0.024, 0.495), (c * 0.050, s * 0.050, 0.555), 0.0050, M["iron"], 0.0050)
+        bd.limb((c * 0.050, s * 0.050, 0.555), (c * 0.054, s * 0.054, 0.605), 0.0050, M["iron"], 0.0040)
+    for r, z in ((0.0505, 0.553), (0.0540, 0.590)):
+        for k in range(14):
+            a, b = k * TAU / 14, (k + 1) * TAU / 14
+            bd.limb((math.cos(a) * r, math.sin(a) * r, z), (math.cos(b) * r, math.sin(b) * r, z), 0.0042, M["iron"], 0.0042)
+    for i in range(12):
+        a, r = rng.uniform(0, TAU), rng.uniform(0, 0.030)
+        lib.blob(math.cos(a) * r, math.sin(a) * r, rng.uniform(0.525, 0.585), 0.019, M["fire" if i % 4 == 0 else "wood_dark"], disp=0.4, subdiv=2, seed=i)
 
 
 def d_brazier(M, rng):
@@ -764,7 +880,7 @@ def d_rosearch(M, rng):
             lib.scatter_leaves(x, y, z + 0.02, 0.046, 0.046, 0.046, 0.017, M["petal_red" if i % 3 else "petal_white"], 0.9, 0.35, seed=i * 5)
 
 
-PROPS = {"lantern": d_lantern, "brazier": d_brazier, "bench": d_bench, "tub": d_tub, "topiary": d_topiary, "amphorae": d_amphorae, "urn": d_urn, "banner": d_banner, "stall": d_stall,
+PROPS = {"lantern": d_lantern, "torch": d_torch, "brazier": d_brazier, "bench": d_bench, "tub": d_tub, "topiary": d_topiary, "amphorae": d_amphorae, "urn": d_urn, "banner": d_banner, "stall": d_stall,
          "nymph": d_nymph, "hero": d_hero, "lion": d_lion, "herm": d_herm, "sundial": d_sundial, "trophy": d_trophy, "lily": d_lily,
          "tree_cypress": d_tree_cypress, "tree_pine": d_tree_pine, "tree_plane": d_tree_plane, "tree_blossom": d_tree_blossom, "oleander": d_oleander, "rosearch": d_rosearch,
          "birdbath": d_birdbath, "obelisk": d_obelisk, "milestone": d_milestone, "lararium": d_lararium, "cart": d_cart, "rocks": d_rocks}

@@ -66,7 +66,7 @@ vec3 aired(vec2 at, vec3 c) {
 	vec2 q = place * vec2(0.00042, 0.00084);
 	float bank = textureLod(clouds, q + TIME * vec2(0.0011, 0.0004), 2.0).b * 0.65 + textureLod(clouds, q * 2.7 - TIME * vec2(0.0016, 0.0007), 2.0).b * 0.35;
 	float low = shape_kind(s) == K_WATER ? 1.0 : exp(-max(h - lowest, 0.0) / 34.0);
-	float dense = mist * low * smoothstep(0.34, 0.72, bank) * (shape_kind(s) == K_WATER ? 0.40 : 0.52);
+	float dense = mist * low * smoothstep(0.34, 0.72, bank) * (shape_kind(s) == K_WATER ? 0.26 : 0.42);
 	vec3 glow = to_screen(film((sky_color * 0.95 + sun_color * 0.16) * EXPOSURE));
 	c = mix(c, glow, dense);
 	if (shafts > 0.01) {

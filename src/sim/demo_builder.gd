@@ -61,6 +61,41 @@ static func build(city: City, blocks := 3, rich := false) -> Rect2i:
 	return area
 
 
+## Ziergarten: Ziermauer mit Torbogen, darin eine Zierhecke mit Eingängen für Feldwege, Beete und Fackeln
+static func parterre(city: City) -> Vector2i:
+	const N := 13
+	const MID := 6
+	var o := _open_ground(city, Vector2i(N, N + 4))
+	if o.x < 0:
+		return o
+	var was := city.creative
+	city.creative = true
+	for x in N:
+		city.place_road(o.x + x, o.y + N + 1)
+	for y in [N - 1, N]:
+		city.place_road(o.x + MID, o.y + y)
+	for i in range(1, N - 1):
+		city.place_path(o.x + MID, o.y + i)
+		city.place_path(o.x + i, o.y + MID)
+	city.decor.place(Decor.ARCH, o.x + MID, o.y + N - 1)
+	for i in N:
+		for t: Vector2i in [Vector2i(i, 0), Vector2i(0, i), Vector2i(N - 1, i), Vector2i(i, N - 1)]:
+			city.decor.place("garden_wall", o.x + t.x, o.y + t.y)
+	for i in range(3, N - 3):
+		for t: Vector2i in [Vector2i(i, 3), Vector2i(3, i), Vector2i(N - 4, i), Vector2i(i, N - 4)]:
+			city.decor.place("box_hedge", o.x + t.x, o.y + t.y)
+	for y in range(MID - 1, MID + 2):
+		for x in range(MID - 1, MID + 2):
+			city.decor.pave("paving_garden", o.x + x, o.y + y)
+	for side: Vector2i in [Vector2i(4, 4), Vector2i(8, 4), Vector2i(4, 8), Vector2i(8, 8)]:
+		city.place("flowerbed", o.x + side.x, o.y + side.y, true)
+	for e: Array in [["deco_torch", 5.75, 2.6], ["deco_torch", 7.25, 2.6], ["deco_torch", 5.75, 10.4], ["deco_torch", 7.25, 10.4], ["deco_torch", 10.4, 5.75], ["deco_torch", 10.4, 7.25], ["deco_torch", 2.6, 5.75], ["deco_torch", 2.6, 7.25],
+			["deco_torch", 5.6, 13.6], ["deco_torch", 7.4, 13.6], ["deco_nymph", 6.5, 6.5], ["deco_bench", 5.3, 6.5], ["deco_tree_cypress", 1.6, 1.6], ["deco_tree_cypress", 11.4, 1.6], ["deco_tree_cypress", 1.6, 11.4], ["deco_tree_cypress", 11.4, 11.4]]:
+		city.decor.put(e[0], Vector2(o) + Vector2(e[1], e[2]), 0)
+	city.creative = was
+	return o + Vector2i(MID, MID + 1)
+
+
 ## Schaugarten: Platz mit Mosaik, Becken und Kanal, umgeben von Säulengang, Hecke und Mauer. Für Bildschirmfotos und Tests.
 ## Gibt die Mitte zurück oder (-1, -1), wenn kein ebener Platz frei ist.
 static func garden(city: City) -> Vector2i:
@@ -420,7 +455,48 @@ static func quarter(city: City) -> Vector2i:
 				most = score
 				best = Vector2i(x, y)
 	oldtown(city, best, WANTED, 5)
+	mole(city, port)
 	return best
+
+
+## Eine Straße ins offene Meer, am Ende abgewinkelt, so nah am Hafen wie möglich. Liefert ihre Mitte.
+static func mole(city: City, port: Vector2i) -> Vector2i:
+	const OUT := 9
+	const ALONG := 6
+	var m := city.map
+	var land := _mainland(m)
+	var best: Array[Vector2i] = []
+	var near := INF
+	for y in range(20, m.size - 20):
+		for x in range(20, m.size - 20):
+			var from := Vector2i(x, y)
+			var far := Vector2(from).distance_to(port)
+			if far >= near or not land.has(from) or m.occupant[m.idx(x, y)] != 0 or m.is_rock(x, y):
+				continue
+			for d: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]:
+				for turn: int in [1, -1]:
+					var side := Vector2i(d.y, d.x) * turn
+					var way: Array[Vector2i] = [from]
+					var free := true
+					for k in range(1, OUT + ALONG + 1):
+						var t := from + d * mini(k, OUT) + side * maxi(k - OUT, 0)
+						for e: Vector2i in [Vector2i.ZERO, d, side, -side] if k > 1 else [Vector2i.ZERO]:
+							free = free and m.is_water(t.x + e.x, t.y + e.y) and m.occupant[m.idx(t.x + e.x, t.y + e.y)] == 0
+						if not free:
+							break
+						way.append(t)
+					if free:
+						near = far
+						best = way
+	if best.is_empty():
+		return port
+	for t in best:
+		if m.trees[m.idx(t.x, t.y)] != 0:
+			city.demolish(t.x, t.y)
+		if not m.has_road(t.x, t.y):
+			city.place_road(t.x, t.y)
+	_lay_road(city, best[0], false, false)
+	return best[OUT / 2]
 
 
 ## Alles Land, das ohne Brücke von der Via aus erreichbar ist (keine Inseln)

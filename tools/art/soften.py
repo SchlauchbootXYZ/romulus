@@ -19,7 +19,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 OUT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "sprites")) + "/"
-SKIP = ("tree_", "rock_", "crag_", "aqueduct", "bridge_", "wall_stone", "hedge_row", "fence", "balustrade", "colonnade", "archway", "circus_", "ruin_")
+SKIP = ("tree_", "rock_", "crag_", "aqueduct", "bridge_", "quay_", "wall_stone", "hedge_row", "fence", "balustrade", "colonnade", "garden_wall", "box_hedge", "archway", "circus_", "ruin_")
 # Kaimauern enden am Wasser wirklich gerade
 QUAYS = ("dock_", "fishing_wharf_", "jetty_", "lighthouse_", "naval_harbour_", "promenade_", "shipyard_")
 # Rasen: auch die Halme laufen mit aus
