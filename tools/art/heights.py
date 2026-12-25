@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image
 
 OUT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "sprites")) + "/"
-SKIP = ("walker_", "worker_", "pile_", "prop_", "tree_", "rock_", "crag_", "icon_", "deco_", "bridge_", "aqueduct_")
+SKIP = ("walker_", "worker_", "pile_", "prop_", "tree_", "rock_", "crag_", "icon_", "deco_", "bridge_", "quay_", "aqueduct_")
 
 
 def top_row(img, anchor, size, res):

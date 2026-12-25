@@ -7,7 +7,7 @@ signal changed(rect: Rect2i)          ## Mauern oder Becken
 signal props_changed
 
 ## Reihenfolge = Wert in CityMap.barriers; nie umsortieren, Spielstände merken sich die Nummer
-const BARRIERS := ["", "wall_stone", "hedge_row", "fence", "balustrade", "colonnade", "archway"]
+const BARRIERS := ["", "wall_stone", "hedge_row", "fence", "balustrade", "colonnade", "archway", "garden_wall", "box_hedge"]
 const ARCH := "archway"               ## Torbogen als Straßensperre, siehe CityMap.gates
 ## Reihenfolge = Wert in CityMap.paving; 0 = Travertinplatz. Platz 8 gehört RETAINING und bleibt leer.
 const STEEPEST := 24          ## so weit reicht das Angleichen eines Hangs höchstens

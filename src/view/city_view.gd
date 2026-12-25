@@ -104,6 +104,7 @@ func setup(c: City) -> void:
 	grade.material = ShaderMaterial.new()
 	grade.material.shader = load("res://src/view/grade.gdshader")
 	grade.material.set_shader_parameter("waves", load("res://assets/textures/water.png"))
+	grade.material.set_shader_parameter("clouds", load("res://assets/textures/noise.png"))
 	grade_layer.add_child(grade)
 	_grade = grade
 	add_child(grade_layer)
@@ -173,6 +174,10 @@ func _switch_relight(on: bool) -> void:
 	objects.set_relight(relight)
 	if day.view:
 		day.refresh()
+
+
+func grade_material() -> ShaderMaterial:
+	return _grade.material
 
 
 ## Vom Echtzeitlicht je Bild aufgerufen: Die Spiegelung im Wasser braucht den aktuellen Ausschnitt.
@@ -956,7 +961,7 @@ func _show_ghosts() -> void:
 	var i := 0
 	for e in _plan:
 		var key := _ghost_key(e)
-		var tex := Sprites.texture(key)
+		var tex := Sprites.lit(key)
 		if tex == null:
 			continue
 		var sp: Sprite2D

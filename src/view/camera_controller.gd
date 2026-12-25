@@ -5,7 +5,7 @@ extends Camera2D
 signal moved
 
 const ZOOM_MIN := 0.35
-const ZOOM_MAX := 3.0
+const ZOOM_MAX := 3.0              ## bis 1080 Zeilen; auf feineren Bildschirmen entsprechend mehr, siehe zoom_max()
 const PAN_SPEED := 900.0
 
 var map_size := 128
@@ -30,6 +30,14 @@ func center_on_tile(t: Vector2) -> void:
 	position = Defs.tile_to_screen(t + Vector2(0.5, 0.5))
 	_clamp()
 	moved.emit()
+
+
+## In 1440p und 4K darf man weiter heran, damit der nächste Ausschnitt überall gleich viel Stadt zeigt. Nur die Bilder
+## der Grafikstufe Ultra sind dafür fein genug.
+func zoom_max() -> float:
+	if Settings.quality != Settings.Quality.ULTRA:
+		return ZOOM_MAX
+	return ZOOM_MAX * clampf(get_viewport().get_visible_rect().size.y / 1080.0, 1.0, 2.0)
 
 
 ## Schwebt aus der Höhe auf die Stadt zu. Wer selbst zoomt, übernimmt sofort die Kamera.
@@ -104,7 +112,7 @@ func _text_focus() -> bool:
 func zoom_by(factor: float, screen_anchor: Vector2) -> void:
 	if _flight:
 		_flight.kill()
-	target_zoom = clampf(target_zoom * factor, ZOOM_MIN, ZOOM_MAX)
+	target_zoom = clampf(target_zoom * factor, ZOOM_MIN, zoom_max())
 	_zoom_anchor_screen = screen_anchor
 	var vp_size := get_viewport().get_visible_rect().size
 	_zoom_anchor_world = position + (screen_anchor - vp_size * 0.5) / zoom.x

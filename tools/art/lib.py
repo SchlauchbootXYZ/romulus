@@ -10,6 +10,8 @@ import math
 import os
 import json
 import random
+import sys
+import tempfile
 import bpy
 import bmesh
 import addon_utils
@@ -31,6 +33,7 @@ ASSET_COLLECTION = "asset"
 
 MASKS = False       # Farbflächen: Dachziegel rot, Putz grün, damit das Spiel beides umfärben kann (render_all.py --masks)
 RELIEF = False      # Formbilder: Richtung und Höhe jeder Fläche statt ihrer Farbe (relief.py)
+HD = None           # Bilder der Grafikstufe Ultra: Ebenen ohne eingemaltes Licht (hd.py)
 LIGHTS = False      # Nachtbilder: nur das Licht aus Fenstern, Laternen und Feuern (render_all.py --lights)
 
 
@@ -38,6 +41,8 @@ def set_resolution(res):
     global RES, PPU
     if LIGHTS:
         res = 2     # weiches Licht braucht keine feinere Auflösung
+    if HD:
+        res = HD.RES
     RES = res
     PPU = 64.0 / math.sqrt(2.0) * res
 
@@ -115,11 +120,8 @@ def init(samples=SAMPLES):
 
 def clear():
     coll = bpy.data.collections[ASSET_COLLECTION]
-    for ob in list(coll.objects):
-        bpy.data.objects.remove(ob, do_unlink=True)
-    for m in list(bpy.data.meshes):
-        if m.users == 0:
-            bpy.data.meshes.remove(m)
+    bpy.data.batch_remove(list(coll.objects))
+    bpy.data.batch_remove([m for m in bpy.data.meshes if m.users == 0])
 
 
 def _link(ob):
@@ -214,7 +216,7 @@ def M():
         "wood": mt.wood((0.46, 0.31, 0.18)),
         "wood_light": mt.wood((0.66, 0.49, 0.30), "wood_light"),
         "wood_dark": mt.wood((0.29, 0.19, 0.11), "wood_dark", plank=0.045),
-        "straw": mt.straw((0.74, 0.60, 0.36)),
+        "straw": mt.straw((0.62, 0.53, 0.37) if HD else (0.74, 0.60, 0.36)),
         "tiles": mt.roof_tiles((0.66, 0.35, 0.22)),
         "tiles_dark": mt.roof_tiles((0.55, 0.27, 0.18)),
         "bronze": mat("bronze", (0.55, 0.38, 0.18), rough=0.35, metallic=0.9, noise=0.35, scale=18),
@@ -595,7 +597,7 @@ def scatter_leaves(cx, cy, cz, rx, ry, rz, size, material, aspect=0.6, density=1
     g = np.random.default_rng(abs(seed) + VARIANT * 977)
     p = 1.6
     area = 4 * math.pi * (((rx * ry) ** p + (rx * rz) ** p + (ry * rz) ** p) / 3) ** (1 / p)
-    k = int(min(9000, max(24, density * area * 2.6 / (size * size * aspect))))
+    k = int(min(24000 if HD else 9000, max(24, (1.7 if HD else 1.0) * density * area * 2.6 / (size * size * aspect))))
     u = g.normal(size=(k, 3))
     u /= np.linalg.norm(u, axis=1, keepdims=True)
     # Büschel: Dellen und Buckel auf der Oberfläche
@@ -611,7 +613,7 @@ def scatter_leaves(cx, cy, cz, rx, ry, rz, size, material, aspect=0.6, density=1
     c = c - d * size * 0.5
     c[:, 2] = np.maximum(c[:, 2], 0.004)
     tone = np.clip(0.52 + 0.28 * lump - 0.35 * depth + g.normal(size=k) * 0.17 + 0.10 * u[:, 2], 0, 1)
-    quad_mesh(leaf_quads(c, d, n, size * g.uniform(0.7, 1.3, k), aspect), tone, material)
+    quad_mesh(leaf_quads(c, d, n, size * g.uniform(0.7, 1.3, k) * (0.80 if HD else 1.0), aspect), tone, material)
 
 
 def flowers(x0, y0, x1, y1, count, h, rng, colors, size=0.022):
@@ -796,8 +798,65 @@ def column(cx, cy, z0, h, r, material, name="col"):
     q = r * 1.35
     box(cx - q, cy - q, z0, cx + q, cy + q, z0 + 0.02, material, bevel=0.003)
     cylinder(cx, cy, z0 + 0.02, z0 + 0.046, r * 1.25, material, seg=20, r_top=r * 1.05)
+    if HD and r > 0.028:
+        tall = r * 2.1
+        capital(cx, cy, z0 + h - tall, tall + 0.004, r * 0.92, material)
+        return
     cylinder(cx, cy, zt, z0 + h - 0.012, r * 0.88, material, seg=20, r_top=r * 1.3)
     box(cx - q, cy - q, z0 + h - 0.018, cx + q, cy + q, z0 + h + 0.03, material, bevel=0.003)
+
+
+def capital(cx, cy, z0, h, r, material):
+    """Korinthisches Kapitell: zwei Kränze aus Akanthusblättern, Eckvoluten und geschweifte Deckplatte."""
+    # heller als der Schaft: Zwischen den Blättern liegt genug eigener Schatten
+    tone = {"marble": (0.96, 0.94, 0.88), "travertine": (0.90, 0.82, 0.68), "stone": (0.74, 0.68, 0.58)}.get(material.name.split(".")[0], (0.90, 0.85, 0.75))
+    material = mat("capital", tone, rough=0.6, noise=0.08, scale=30.0, bump=0.0)
+    cylinder(cx, cy, z0, z0 + h * 0.86, r * 0.84, material, seg=16, r_top=r * 1.08)
+    c, d, n, sz = [], [], [], []
+    for row, (z, size, count) in enumerate(((0.02, 0.62, 8), (0.30, 0.66, 8))):
+        for i in range(count):
+            a = math.tau * (i + 0.5 * row) / count
+            dx, dy = math.cos(a), math.sin(a)
+            for lean, part in ((0.22, 1.0), (0.95, 0.55)):      # Blatt steigt auf, die Spitze rollt nach außen
+                rr = r * (0.88 + (0.22 if part < 1 else 0.0))
+                c.append((cx + dx * rr, cy + dy * rr, z0 + h * (z + (size * 0.62 if part < 1 else 0.0))))
+                v = np.array((dx * lean, dy * lean, 1.0 - lean * 0.6))
+                d.append(v / np.linalg.norm(v))
+                n.append((dx, dy, 0.25))
+                sz.append(h * size * part)
+    quad_mesh(leaf_quads(np.array(c), np.array(d), np.array(n), np.array(sz), 0.95), np.full(len(c), 0.6), material, "acanthus")
+    q = r * 1.30
+    for a in range(4):
+        ang = math.pi / 4 + a * math.pi / 2
+        sphere(cx + math.cos(ang) * q * 1.12, cy + math.sin(ang) * q * 1.12, z0 + h * 0.78, r * 0.24, material, seg=10, rings=6)
+    box(cx - q, cy - q, z0 + h * 0.86, cx + q, cy + q, z0 + h, material, bevel=0.003)
+
+
+def dentils(x0, y0, x1, y1, z, material, size=0.016, gap=0.030, depth=0.020):
+    """Zahnschnitt rings um einen Baukörper, als ein Netz."""
+    verts, faces = [], []
+
+    def tooth(ax, ay, bx, by):
+        b = len(verts)
+        for zz in (z, z + size * 1.25):
+            verts.extend([(ax, ay, zz), (bx, ay, zz), (bx, by, zz), (ax, by, zz)])
+        faces.extend([(b, b + 1, b + 2, b + 3), (b + 4, b + 7, b + 6, b + 5)] + [(b + i, b + 4 + i, b + 4 + (i + 1) % 4, b + (i + 1) % 4) for i in range(4)])
+    for i in range(int((x1 - x0) / gap)):
+        u = x0 + gap * (i + 0.5)
+        tooth(u - size / 2, y1 - 0.002, u + size / 2, y1 + depth)
+        tooth(u - size / 2, y0 - depth, u + size / 2, y0 + 0.002)
+    for i in range(int((y1 - y0) / gap)):
+        u = y0 + gap * (i + 0.5)
+        tooth(x1 - 0.002, u - size / 2, x1 + depth, u + size / 2)
+        tooth(x0 - depth, u - size / 2, x0 + 0.002, u + size / 2)
+    return mesh("dentils", verts, faces, material)
+
+
+def cornice(x0, y0, x1, y1, z, material, out=0.05, h=0.05):
+    """Gestuftes Kranzgesims mit Zahnschnitt."""
+    for k, (t0, t1, o) in enumerate(((0.0, 0.34, 0.35), (0.62, 0.80, 0.80), (0.80, 1.0, 1.0))):
+        box(x0 - out * o, y0 - out * o, z + h * t0, x1 + out * o, y1 + out * o, z + h * t1, material, bevel=0.002)
+    dentils(x0 - out * 0.2, y0 - out * 0.2, x1 + out * 0.2, y1 + out * 0.2, z + h * 0.34, material, size=h * 0.24, gap=h * 0.52, depth=out * 0.40)
 
 
 def columns_row(xa, ya, xb, yb, count, z0, h, r, material, name="col"):
@@ -881,6 +940,11 @@ def walls(x0, y0, x1, y1, h, material, plinth="stone", z0=0.0, rafters=True):
             box(x0 - 0.055, u - 0.011, h - 0.035, x0 + 0.02, u + 0.011, h - 0.008, m["wood_dark"], bevel=0)
 
 
+def lift_last(z):
+    """Hebt das zuletzt gebaute Teil an."""
+    bpy.data.collections[ASSET_COLLECTION].objects[-1].location.z += z
+
+
 def rotate_all(angle_deg, cx, cy):
     """Dreht alle Objekte um die Mitte der Grundfläche (für Gebäude am Ufer)."""
     rot = Matrix.Rotation(math.radians(angle_deg), 4, "Z")
@@ -951,7 +1015,7 @@ def render(out_path, footprint, shadow=True, margin=6, extra_bounds=None, catche
         scene.world.node_tree.nodes["Background"].inputs[1].default_value = 0.0
         scene.render.film_transparent = False
         scene.cycles.samples = 24
-    elif shadow and not RELIEF:
+    elif shadow and not RELIEF and not HD:
         pad = catcher_pad
         catcher = ground_plane(-pad, -pad, w + pad, h + pad, shadow_catcher_mat(), z=0.0, name="catcher")
         catcher.is_shadow_catcher = True
@@ -959,6 +1023,10 @@ def render(out_path, footprint, shadow=True, margin=6, extra_bounds=None, catche
         _paint_masks(scene, catcher)
     if RELIEF:
         _shape_only(scene)
+    if HD:
+        shadow = False
+        HD.prepare(scene)
+        HD.mark(sys.modules[__name__])
     right, up, fwd = _cam_basis()
     pts = []
     for ob in bpy.data.collections[ASSET_COLLECTION].objects:
@@ -997,6 +1065,14 @@ def render(out_path, footprint, shadow=True, margin=6, extra_bounds=None, catche
     cy = (miny + maxy) / 2
     center = right * cx + up * cy
     cam.location = center - fwd * 50.0
+    if HD:
+        key = os.path.basename(out_path).rsplit(".", 1)[0]
+        with tempfile.TemporaryDirectory() as folder:
+            scene.render.filepath = folder + "/layers.exr"
+            bpy.ops.render.render(write_still=True)
+            HD.save(sys.modules[__name__], folder + "/layers.exr", key, footprint)
+        o = Vector((0, 0, 0))
+        return [round((o.dot(right) - cx) * PPU + res_x / 2, 2), round(res_y / 2 - (o.dot(up) - cy) * PPU, 2)], [res_x, res_y]
     png = out_path[:-5] + "_tmp.png" if out_path.endswith(".webp") else out_path
     scene.render.filepath = png
     bpy.ops.render.render(write_still=True)
@@ -1215,6 +1291,6 @@ class Manifest:
                 with open(self.path) as f:
                     data = json.load(f)
             data.update(self.fresh)
-            with open(self.path, "w") as f:
+            with open(self.path + ".neu", "w") as f:
                 json.dump(data, f, indent=1, sort_keys=True)
-        os.remove(self.path + ".lock")
+            os.replace(self.path + ".neu", self.path)      # wer gerade liest, sieht nie eine halbe Datei

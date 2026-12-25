@@ -8,6 +8,17 @@ render_mode unshaded;
 #include "res://src/view/relight.gdshaderinc"
 uniform sampler2D light_map : filter_linear, repeat_disable;
 varying flat float shape_pass;
+// Form der Böden aus tools/art/ground.py --hd: Flächenrichtung im Bild (RG) und offener Himmel (B)
+uniform sampler2DArray ground_form : filter_linear_mipmap, repeat_enable;
+uniform vec3 to_sun = vec3(-0.49, 0.09, 0.87);
+uniform vec3 sun_color = vec3(3.3, 2.85, 2.2);
+uniform vec3 sky_color = vec3(0.58, 0.69, 0.92);
+const vec3 EVEN = vec3(0.5, 0.933, 0.88);       // ebene Fläche unter freiem Himmel
+#define FORM(w) form = mix(form, soil_form, w)
+#define SMOOTH(w) form = mix(form, EVEN, w)
+#else
+#define FORM(w)
+#define SMOOTH(w)
 #endif
 // Boden der Stadtkarte: Übergänge zwischen Geländetypen, animiertes Wasser, Straßen, Overlays.
 // map_data: R = Geländetyp + 16 × Pflastermuster (Decor.PAVINGS, 8 = Stützmauer), G = Fruchtbarkeit,
@@ -224,20 +235,27 @@ vec2 hash22(vec2 p) {
 }
 
 // Bodentextur ohne sichtbare Wiederholung: zwei versetzte Ausschnitte, gewählt durch weiches Rauschen k
-vec4 soil_at(float layer, vec2 uv, vec2 dx, vec2 dy, float k) {
+vec4 soil_at(float layer, vec2 uv, vec2 dx, vec2 dy, float k, inout vec3 soil_form) {
 	float l = k * 9.0 + layer * 2.3;
 	float i = floor(l);
 	float f = l - i;
 #if THRIFT > 0
 	return textureGrad(ground, vec3(uv + sin(vec2(3.0, 7.0) * (f < 0.5 ? i : i + 1.0)) * 0.5, layer), dx, dy);
 #else
-	vec4 a = f < 0.68 ? textureGrad(ground, vec3(uv + sin(vec2(3.0, 7.0) * i) * 0.5, layer), dx, dy) : vec4(0.0);
-	if (f <= 0.32) {
-		return a;
+	vec3 u = vec3(uv + sin(vec2(3.0, 7.0) * i) * 0.5, layer);
+	vec3 w = vec3(uv + sin(vec2(3.0, 7.0) * (i + 1.0)) * 0.5, layer);
+	vec4 a = f < 0.68 ? textureGrad(ground, u, dx, dy) : vec4(0.0);
+	vec4 b = vec4(0.0);
+	float t = 0.0;
+	if (f > 0.32) {
+		// nur im schmalen Übergang sind beide Ausschnitte nötig; der Boden ist der teuerste Teil des Bildes
+		b = textureGrad(ground, w, dx, dy);
+		t = f >= 0.68 ? 1.0 : smoothstep(0.41, 0.59, f + clamp((b.a - a.a) * 0.35, -0.09, 0.09));
 	}
-	// nur im schmalen Übergang sind beide Ausschnitte nötig; der Boden ist der teuerste Teil des Bildes
-	vec4 b = textureGrad(ground, vec3(uv + sin(vec2(3.0, 7.0) * (i + 1.0)) * 0.5, layer), dx, dy);
-	return f >= 0.68 ? b : mix(a, b, smoothstep(0.41, 0.59, f + clamp((b.a - a.a) * 0.35, -0.09, 0.09)));
+#ifdef RELIT
+	soil_form = textureGrad(ground_form, t < 0.5 ? u : w, dx, dy).rgb;
+#endif
+	return mix(a, b, t);
 #endif
 }
 
@@ -466,8 +484,12 @@ vec3 fans(vec2 p, float border, float weather) {
 	float seam = min(min(fract(r * 11.0), 1.0 - fract(r * 11.0)), min(fract(around), 1.0 - fract(around)));
 	float fine = clamp(fwidth(q.x) * 9.0, 0.0, 1.0);
 	vec3 col = mix(vec3(0.50, 0.45, 0.39), vec3(0.76, 0.69, 0.58), h);
-	col = mix(col, vec3(0.62, 0.40, 0.31) * (0.8 + 0.4 * h), step(4.0, ring) * 0.75);      // der Saum jeder Schuppe ist rötlich
-	col *= mix(mix(0.52, 1.0, smoothstep(0.02, 0.22, seam)), 0.88, fine);
+	// der Saum jeder Schuppe ist rötlich, von Schuppe zu Schuppe verschieden stark; manche Steine sind Basalt
+	float patchy = texture(noise_tex, foot * 0.045).r;
+	col = mix(col, vec3(0.46, 0.46, 0.48) * (0.8 + 0.5 * h), step(0.72, hash12(foot * 3.0 + vec2(floor(around), ring * 5.0))) * 0.7);
+	col = mix(col, vec3(0.60, 0.43, 0.35) * (0.8 + 0.4 * h), step(4.0, ring) * (0.20 + 0.55 * smoothstep(0.40, 0.62, patchy)));
+	col *= mix(mix(0.58, 1.0, smoothstep(0.02, 0.22, seam)), 0.90, fine);
+	col *= 0.82 + 0.36 * texture(noise_tex, p * 0.23).b;
 	col *= 0.86 + 0.26 * texture(noise_tex, p * 2.6).r;
 	float curb = smoothstep(0.115, 0.105, border);
 	col = mix(col, vec3(0.80, 0.73, 0.60) * (0.8 + 0.3 * hash12(floor(p * 4.0))), curb);
@@ -499,6 +521,14 @@ vec3 stairs(vec2 p, vec2 lean, float border, float weather) {
 	col = mix(col, vec3(0.86, 0.79, 0.66) * (0.9 + 0.2 * texture(noise_tex, p * 1.4).g), cheek);
 	col *= 1.0 - 0.4 * line_aa(border - 0.08, 0.008);
 	return col * (0.88 + 0.22 * weather);
+}
+
+// Unregelmäßiges Korn ohne sichtbare Wiederholung
+float blades(vec2 q) {
+	vec2 i = floor(q);
+	vec2 f = fract(q);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
 // Stützmauer am Rand einer Terrasse: Quaderlagen auf dem Hang, oben eine helle Abdeckung
@@ -610,6 +640,49 @@ float streak(vec2 p, vec2 flow, float tm) {
 	return mix(u, w, abs(1.0 - 2.0 * a));
 }
 
+#ifdef RELIT
+// Wasser unter dem Echtzeitlicht. slope: Neigung der Wellen in Kartenrichtung; bed: Farbe des Grunds; k: Weg vom Ufer,
+// d: Tiefe weiter draußen, open: 0 Fluss .. 1 Meer, foam: Deckung des Schaums. Ergebnis ist die fertige Bildschirmfarbe.
+vec3 sea(vec2 at, vec2 slope, vec3 bed, float k, float d, float open, float foam, float bank, float grain, float afar) {
+	const vec3 TO_EYE = vec3(0.0, 0.866, 0.5);
+	vec2 s = vec2(dot(slope, view_dir(vec2(0.7071, -0.7071))), dot(slope, view_dir(vec2(0.7071)))) * 0.62;
+	vec3 n = normalize(vec3(-s, 1.0));
+	vec4 l = textureLod(light_map, at, 0.0);
+	vec3 light = l.rgb * l.rgb * LIGHT_RANGE;
+	float seen = clamp((1.0 - l.a) * 1.25, 0.0, 1.0);          // steht die Sonne auf dieser Stelle?
+	float height_of_sun = max(to_sun.z, 0.15);
+
+	// Licht geht zweimal durchs Wasser; Rot ist zuerst weg, danach bleibt die Farbe der Schwebstoffe
+	float thick = mix(0.22, 0.10, open) + mix(1.9, 0.62, open) * k * k + 5.5 * d;
+	vec3 through = exp(-thick * mix(vec3(1.55, 0.80, 0.86), vec3(1.80, 0.80, 0.46), open));
+	vec3 haze = mix(vec3(0.010, 0.036, 0.040), mix(vec3(0.008, 0.033, 0.058), vec3(0.006, 0.026, 0.056), smoothstep(0.0, 0.40, d)), open);
+	bed = mix(vec3(dot(bed, vec3(0.3, 0.55, 0.15))), bed, 0.75);
+	vec3 below = to_linear(min(bed, vec3(0.85))) * mix(0.60, mix(0.52, 0.80, smoothstep(0.0, 0.45, k)), open) * through + haze * (1.0 - through) * (1.0 + 0.9 * dot(n.xy, to_sun.xy) / height_of_sun * seen);
+	below *= light;
+
+	// Der Himmel spiegelt sich, steil gestellte Wellen zeigen mehr davon; am Horizont ist er heller
+	float cosine = clamp(dot(n, TO_EYE), 0.0, 1.0);
+	float mirror = 0.03 + 0.80 * pow(1.0 - cosine, 4.4);
+	vec3 up = reflect(-TO_EYE, n);
+	vec3 heaven = sky_color * mix(vec3(1.18, 1.14, 1.06), vec3(0.62, 0.78, 1.04), smoothstep(0.30, 0.95, up.z)) + sun_color * 0.05;
+	heaven = mix(heaven, light * vec3(0.05, 0.065, 0.03), bank * 0.8);
+	// Unter Regenwolken ist das Meer stumpf und grau: Der Himmel spiegelt sich matt, das Blau verliert sich
+	heaven = mix(heaven, vec3(dot(heaven, vec3(0.3, 0.5, 0.2))) * vec3(0.25, 0.275, 0.30), rain);
+	below = mix(below, vec3(dot(below, vec3(0.3, 0.5, 0.2))) * vec3(0.62, 0.78, 0.80), rain * 0.55);
+	vec3 c = mix(below, heaven, mirror * (0.35 + 0.65 * k));
+
+	// Glitzern: einzelne Wellen stehen genau so, dass sie die Sonne zeigen; je tiefer die Sonne, desto breiter die Bahn
+	vec3 h = normalize(to_sun + TO_EYE);
+	vec2 miss = -s - h.xy / h.z * 0.30;
+	float narrow = exp(-dot(miss, miss) * 70.0);
+	float wide = exp(-dot(miss, miss) * 16.0);
+	c += sun_color * seen * k * (1.0 - bank) * (narrow * smoothstep(0.42, 0.95, grain) * 0.55 + wide * 0.016) * (1.0 - 0.88 * afar);      // aus der Ferne mitteln sich die Funken weg
+
+	c = mix(c, light * vec3(0.80, 0.83, 0.82), foam);
+	return to_screen(film(c * EXPOSURE));
+}
+#endif
+
 // Gedrehtes Raster: zwei Lagen derselben Textur wiederholen sich so nie an derselben Stelle
 const mat2 TILT = mat2(vec2(0.7986, 0.6018), vec2(-0.6018, 0.7986));
 
@@ -679,57 +752,90 @@ void fragment() {
 	float yield_here = mb.b + n3 * 0.10 + n1 * 0.08;
 	float fert = smoothstep(0.42, 0.76, yield_here);
 	float poor = smoothstep(0.43, 0.25, yield_here) * (1.0 - mb.g);
-	vec4 g = soil_at(L_GRASS, uv, dx, dy, vary);
+	vec3 soil_form = vec3(0.5, 0.933, 0.88);
+#ifdef RELIT
+	vec3 form = EVEN;
+#endif
+	vec4 g = soil_at(L_GRASS, uv, dx, dy, vary, soil_form);
+	FORM(1.0);
 	if (fert > FAINT) {
-		vec4 md = soil_at(L_MEADOW, uv, dx, dy, vary);
+		vec4 md = soil_at(L_MEADOW, uv, dx, dy, vary, soil_form);
 		g = mix(g, md, over(fert, md.a));
+		FORM(over(fert, md.a));
 	}
 	// etwas beruhigt, damit Gebäude und Wege sich klar abheben
 	vec3 col = mix(mix(vec3(0.440, 0.468, 0.222), vec3(0.392, 0.468, 0.200), fert), g.rgb, 0.80);
+
+#ifdef RELIT
+	// Halmspitzen fangen Licht, am Grund ist es dunkel; dazu Büschel und kleine Blüten, die nur von nah zu sehen sind
+	float tuft = smoothstep(0.36, 0.64, texture(noise_tex, p * 0.47).g * 0.6 + texture(noise_tex, p * 1.7 + 0.3).r * 0.4);
+	float step_wide = (abs(dFdx(p.x)) + abs(dFdy(p.x))) * 26.0;
+	float close = 1.0 - smoothstep(0.25, 0.60, step_wide);
+	// Aus der Ferne verschwimmen die Büschel zu Flecken: Dort wird die Wiese ebener und bekommt dafür feines Korn
+	float afar = smoothstep(0.20, 0.55, step_wide);
+	float grain = afar > 0.0 ? blades(p * 15.0) * 0.6 + blades(p.yx * 31.0 + 17.0) * 0.4 - 0.5 : 0.0;
+	col *= mix(mix(0.70, 1.26, g.a), 1.04 + 0.16 * (g.a - 0.5) + 0.62 * grain * (1.0 - 0.6 * smoothstep(0.8, 2.0, step_wide)), afar) * mix(vec3(1.0), mix(vec3(0.88, 0.92, 0.94), vec3(1.07, 1.03, 0.94), tuft), 1.0 - 0.7 * afar);
+	col = mix(vec3(dot(col, vec3(0.3, 0.55, 0.15))), col, 0.90);
+	form = mix(form, EVEN, afar * 0.6);
+	if (close > 0.0) {
+		vec2 fc = floor(p * 26.0);
+		float pick = hash12(fc);
+		float bloom = smoothstep(0.52, 0.70, texture(noise_tex, p * 0.13 + 0.6).b * 0.7 + 0.3 * tuft);
+		vec2 off = fract(p * 26.0) - 0.5 - (vec2(hash12(fc + 7.3), hash12(fc + 2.9)) - 0.5) * 0.5;
+		float dot_w = smoothstep(0.17, 0.10, length(off)) * step(pick, 0.05 + 0.13 * bloom) * close;
+		col = mix(col, pick < 0.02 ? vec3(0.80, 0.68, 0.24) : (pick < 0.03 ? vec3(0.62, 0.45, 0.68) : vec3(0.86, 0.85, 0.76)), dot_w * 0.85);
+	}
+#endif
 
 	// satter Boden trägt dichtes, dunkles Grün
 	col *= mix(vec3(1.0), vec3(0.80, 0.93, 0.78), fert);
 	// karger Boden: ausgeblichenes, schütteres Gras, dazwischen blanke Erde
 	if (poor > FAINT) {
-		vec4 t = soil_at(L_DRY, uv, dx, dy, vary);
+		vec4 t = soil_at(L_DRY, uv, dx, dy, vary, soil_form);
 		col = mix(col, col * vec3(1.22, 1.06, 0.86), poor);
 		col = mix(col, mix(t.rgb, vec3(0.55, 0.51, 0.32), 0.62), over(poor * 0.72 + n2 * 0.5, t.a) * 0.70 * poor);
+		FORM(over(poor * 0.72 + n2 * 0.5, t.a) * 0.70 * poor);
 	}
 
 	// trockene Erde (fruchtbare Stellen bleiben grünlich)
 	float dry_w = mb.g + n1 * 0.5;
 	if (dry_w > FAINT) {
-		vec4 t = soil_at(L_DRY, uv, dx, dy, vary);
+		vec4 t = soil_at(L_DRY, uv, dx, dy, vary, soil_form);
 		col = mix(col, t.rgb, over(dry_w, t.a) * (1.0 - 0.85 * smoothstep(0.28, 0.72, yield_here)));
+		FORM(over(dry_w, t.a) * (1.0 - 0.85 * smoothstep(0.28, 0.72, yield_here)));
 	}
 	// Waldboden
 	float forest_w = ma.a + n2 * 0.5;
 	if (forest_w > FAINT) {
-		vec4 t = soil_at(L_FOREST, uv, dx, dy, vary);
+		vec4 t = soil_at(L_FOREST, uv, dx, dy, vary, soil_form);
 		col = mix(col, t.rgb, over(forest_w, t.a) * 0.9);
+		FORM(over(forest_w, t.a) * 0.9);
 	}
 	// Sand
 	float sand_w = ma.b + n1 * 0.45;
 	if (sand_w > FAINT) {
-		vec4 t = soil_at(L_SAND, uv, dx, dy, vary);
+		vec4 t = soil_at(L_SAND, uv, dx, dy, vary, soil_form);
 		col = mix(col, t.rgb, over(sand_w, t.a));
+		FORM(over(sand_w, t.a));
 	}
 	// Fels
 	float rock_w = mb.r + n2 * 0.4;
 	if (rock_w > FAINT) {
-		vec4 t = soil_at(L_ROCK, uv, dx, dy, vary);
+		vec4 t = soil_at(L_ROCK, uv, dx, dy, vary, soil_form);
 		float tint = mb.a - 0.5;
 		vec3 rock = mix(t.rgb, t.rgb * vec3(1.04, 0.84, 0.72), smoothstep(0.0, -0.3, tint));
 		rock = mix(rock, mix(rock * 1.25, vec3(0.88, 0.86, 0.82), 0.45), smoothstep(0.0, 0.3, tint));
 		col = mix(col, rock, over(rock_w, t.a));
+		FORM(over(rock_w, t.a));
 	}
 
 	// Hänge trocknen aus: helles, dürres Gras an den steilen Stellen
 	float steep = length(incline) / (rise * UNIT);
 	float worn = (steep * 0.50 + n1 * 0.75 + n3 * 0.45 - ma.a * 0.3) * (1.0 - mb.r) * smoothstep(0.1, 0.5, steep);
 	if (worn * 0.8 > FAINT) {
-		vec4 t = soil_at(mb.g > 0.5 ? L_SAND : L_DRY, uv, dx, dy, vary);
+		vec4 t = soil_at(mb.g > 0.5 ? L_SAND : L_DRY, uv, dx, dy, vary, soil_form);
 		col = mix(col, mix(t.rgb, vec3(0.50, 0.44, 0.26), 0.35), over(worn * 0.8, t.a) * 0.55);
+		FORM(over(worn * 0.8, t.a) * 0.55);
 	}
 
 	// Unter Bäumen liegt Schatten, auch schon am Waldrand
@@ -752,20 +858,40 @@ void fragment() {
 #endif
 
 	// Wasser
+	float flood = 0.0;
+	float moist = 0.0;               // nasser Sand, auf dem sich der Himmel spiegelt
+	vec3 water_lit = vec3(0.0);
 	float ww = ma.r + (n1 * 0.13 + n2 * 0.07) * smoothstep(0.1, 0.4, ma.r);
 	if (ww > 0.12) {
 		float tm = TIME * water_time_scale;
 		float open = texture(mask_c, muv).r;
 		float beach = smoothstep(0.02, 0.25, ma.b);
 		// Uferstreifen aus Kies und feuchter Erde; die Böschung fällt zum Wasser hin ab
-		vec4 gravel = soil_at(L_BED, uv, dx, dy, vary);
+		vec4 gravel = soil_at(L_BED, uv, dx, dy, vary, soil_form);
 		col = mix(col, gravel.rgb * vec3(0.95, 0.90, 0.80), over(smoothstep(0.24, 0.46, ww) * (1.0 - beach), gravel.a) * 0.85);
+		FORM(over(smoothstep(0.24, 0.46, ww) * (1.0 - beach), gravel.a) * 0.85);
 		float bank = texture(mask_a, (p + sun * 0.45) / map_size).r - full;
 		col *= 1.0 + clamp(bank * 0.6, -0.14, 0.12) * smoothstep(0.12, 0.3, ww);
 		// Wellen schwappen an den Strand, der Sand dahinter bleibt nass
 		float lap = open * 0.022 * sin(tm * 0.8 + nz.b * 14.0);
 		float line = 0.5 + lap;
+#ifdef RELIT
+		// Jede Welle läuft als dünner Film den Strand hinauf und zieht sich langsamer zurück, überall zu anderer Zeit
+		float beat = tm * 0.60 + (nz.b + nz.r) * 9.0;
+		float surge = 0.5 + 0.5 * sin(beat + 0.7 * sin(beat));
+		float ragged = (nz_fine.b - 0.5) * 0.035 * open;
+		float reach = 0.5 - 0.075 * open + ragged;                  // so weit kommt die höchste Welle
+		line = mix(0.5, mix(0.525, reach, surge), open) + ragged * (1.0 - open);
+		moist = smoothstep(reach - mix(0.12, 0.17, open), reach + 0.02, ww);
+		col *= mix(vec3(1.0), vec3(0.74, 0.70, 0.65), moist);
+		SMOOTH(moist * 0.55);
+		// Schaumreste, wo die letzte Welle umgekehrt ist
+		float left = texture(water_tex, p * 0.80 + 0.21).b;
+		float dregs = smoothstep(reach - 0.012, reach + 0.004, ww) * smoothstep(reach + 0.055, reach + 0.008, ww);
+		col = mix(col, vec3(0.88, 0.87, 0.82), dregs * smoothstep(0.34, 0.62, left) * open * (0.65 - 0.45 * surge));
+#else
 		col *= mix(vec3(1.0), vec3(0.82, 0.78, 0.73), smoothstep(line - 0.20, line - 0.02, ww));
+#endif
 
 		// k: Weg vom Ufer (0..1 auf den ersten ein bis zwei Feldern), d: Tiefe weiter draußen
 		float k = clamp((ww - line) / 0.46, 0.0, 1.0);
@@ -842,9 +968,35 @@ void fragment() {
 		float rim = smoothstep(0.11, 0.0, k) * smoothstep(0.22, 0.50, lace);
 		float foam = (crest * (0.45 + 0.55 * smoothstep(0.15, 0.45, lace)) + wash * 0.62) * open + rim * (0.22 + 0.68 * open);
 		// Schaumkronen weit draußen
+#ifdef RELIT
+		// Drei Wellenzüge hintereinander: vorn die brechende Kante, dahinter ein Teppich aus Schaum, der löchrig wird
+		float mesh = texture(water_tex, p * 0.37 + slope_w * 0.04 - vec2(0.0, tm * 0.010)).b;
+		float bend = (nz.g - 0.5) * 1.5 + (nz_fine.g - 0.5) * 0.10;
+		float train = fract(k * 2.3 + tm * 0.075 + bend);
+		float power = smoothstep(0.98, 0.50, k) * smoothstep(0.0, 0.10, k) * smoothstep(0.12, 0.46, textureLod(noise_tex, p * 0.045 + tm * 0.004, 2.0).r);
+		float lip = smoothstep(0.0, 0.018, train) * smoothstep(0.19, 0.03, train);
+		float carpet = smoothstep(0.02, 0.06, train) * smoothstep(0.66, 0.08, train);
+		float holes = max(lace, mesh);
+		float surf = power * (lip * (0.60 + 0.40 * smoothstep(0.12, 0.40, holes)) + carpet * smoothstep(0.20 + 0.38 * train, 0.50 + 0.36 * train, holes) * 0.90);
+		// Saum des auslaufenden Films
+		float hem = smoothstep(0.050, 0.012, k) * smoothstep(0.0, 0.010, k) * (0.35 + 0.65 * smoothstep(0.20, 0.50, holes)) * (0.35 + 0.65 * surge);
+		float film = smoothstep(0.20, 0.03, k) * smoothstep(0.40, 0.66, holes) * 0.60;
+		foam = mix(foam * (0.55 + 0.45 * smoothstep(0.2, 0.7, lace)), clamp(surf + hem + film * smoothstep(0.0, 0.02, k), 0.0, 1.0), open);
+		// Am Rand ist das Wasser so dünn, dass der nasse Sand durchscheint
+		flood = max(smoothstep(line - 0.006, line + mix(0.050, 0.110, open), ww), foam * smoothstep(line - 0.004, line + 0.004, ww));
+		float veil_f = 0.0;
+		if (river > 0.01 && speed > 0.02) {
+			// in Schwaden, sonst fällt aus der Ferne auf, dass sich das Schaumbild wiederholt
+			float drifts = smoothstep(0.50, 0.72, nz.g * 0.6 + nz_fine.b * 0.4);
+			float remote = smoothstep(0.008, 0.024, abs(dFdx(p.x)) + abs(dFdy(p.x)));
+			veil_f = smoothstep(0.35, 0.8, lace) * smoothstep(0.15, 0.6, speed) * 0.35 * river * drifts * (1.0 - 0.8 * remote);
+		}
+		water_lit = sea(SCREEN_UV, slope_w, bed, k, d, open, clamp(foam + veil_f, 0.0, 0.92), shore, fine.b + rip.b * 0.6, smoothstep(0.010, 0.026, abs(dFdx(p.x)) + abs(dFdy(p.x))));
+#endif
 		foam += open * smoothstep(0.30, 0.8, d) * smoothstep(0.52, 0.80, lace + dot(swell, sun) * 1.4) * 0.35;
 		wc = mix(wc, vec3(0.94, 0.95, 0.91) * (0.90 + 0.14 * clamp(lit, -0.5, 0.5)), clamp(foam, 0.0, 0.90));
 		col = mix(col, wc, smoothstep(line - 0.012, line + 0.020, ww));
+		SMOOTH(smoothstep(line - 0.012, line + 0.020, ww));
 	}
 
 	// Straßen und Plätze im aktuellen Feld
@@ -918,7 +1070,7 @@ void fragment() {
 		// Festgetretene Erde: unter Gebäuden, am Straßenrand und um die Häuser
 		vec4 earth_s = vec4(0.0);
 		if (flags > 0.0 || near_way < 0.6 || near_lot < 0.6 || road_w + path_w > 0.0 || trail > 0.02) {
-			earth_s = soil_at(L_EARTH, uv, dx, dy, vary);
+			earth_s = soil_at(L_EARTH, uv, dx, dy, vary, soil_form);
 			fray += (earth_s.a - 0.5) * 0.10;
 		}
 		vec3 earth = earth_s.rgb;
@@ -938,19 +1090,49 @@ void fragment() {
 			earth_w = max(earth_w, 0.80 * smoothstep(0.38, 0.72, worn) * step(0.02, trail));
 		}
 		// auf Wasserfeldern nur, soweit das Ufer dort trocken liegt
-		col = mix(col, earth, water_here ? earth_w * smoothstep(0.44, 0.30, ww) : earth_w);
+		earth_w *= water_here ? smoothstep(0.44, 0.30, ww) : 1.0;
+		col = mix(col, earth, earth_w);
+		FORM(earth_w);
 		// Straße: Die Steine reichen in die Nachbarfelder hinein und verlieren sich dort, zur Wiese hin in ausgefranster
 		// Erde, vor den Häusern im festgetretenen Boden
 		if (road_w > 0.02 && !water_here && flags != 6.0 && !(kind == 8.0 && flags != 4.0 && flags != 1.0)) {
 			float body = kerb - 0.09 + fray * 0.80;
-			vec4 stones = textureGrad(ground, vec3(uv, L_PAVING), dx, dy) * vec4(0.98, 0.91, 0.82, 1.0);
+			vec4 stones = textureGrad(ground, vec3(uv, L_PAVING), dx, dy);
+#ifndef RELIT
+			stones.rgb *= vec3(0.98, 0.91, 0.82);
+#endif
+#ifdef RELIT
+			vec3 stone_form = textureGrad(ground_form, vec3(uv, L_PAVING), dx, dy).rgb;
+			// In Flecken ist mit kleineren Steinen nachgepflastert, so fällt die Wiederholung nicht auf
+			float mended = texture(noise_tex, p * 0.093 + 0.41).g + (texture(noise_tex, p * 0.71).r - 0.5) * 0.22;
+			mended = smoothstep(0.50, 0.53, mended);
+			if (mended > 0.0) {
+				const vec2 SMALL = vec2(-1.3, 1.3);
+				vec3 at_small = vec3(uv * SMALL + 0.37, L_PAVING);
+				stones = mix(stones, textureGrad(ground, at_small, dx * SMALL, dy * SMALL), mended);
+				vec3 small_form = textureGrad(ground_form, at_small, dx * SMALL, dy * SMALL).rgb;
+				stone_form = mix(stone_form, vec3(1.0 - small_form.r, small_form.gb), mended);      // gespiegelt verlegt
+			}
+			// Begangene Stellen sind hell getreten, stille Winkel dunkel, in deren Fugen wächst Gras
+			float trodden = texture(noise_tex, p * 0.061 + 0.17).b * 0.6 + texture(noise_tex, p * 0.19).r * 0.4 + 0.22 * smoothstep(0.15, 0.55, kerb) - 0.08;
+			stones.rgb = mix(vec3(dot(stones.rgb, vec3(0.3, 0.55, 0.15))), stones.rgb, 0.80) * vec3(1.03, 1.0, 0.955);
+			stones.rgb *= mix(vec3(0.80, 0.78, 0.76), vec3(1.08, 1.05, 1.00), smoothstep(0.34, 0.66, trodden));
+			stones.rgb = mix(stones.rgb, vec3(0.20, 0.25, 0.09) * (0.8 + 0.5 * nz_fine.g), smoothstep(0.42, 0.22, stones.a) * smoothstep(0.52, 0.40, trodden) * 0.75);
+#endif
 			// stellenweise liegt Erde über den Steinen
-			vec3 road = mix(stones.rgb, earth, 0.75 * smoothstep(0.56, 0.74, nz_fine.r * 0.55 + nz.g * 0.45 + (earth_s.a - 0.5) * 0.12));
+			float silt = 0.75 * smoothstep(0.56, 0.74, nz_fine.r * 0.55 + nz.g * 0.45 + (earth_s.a - 0.5) * 0.12);
+			vec3 road = mix(stones.rgb, earth, silt);
 			// ausgefahrene Mitte etwas heller, Rand staubig
 			road *= 0.93 + 0.09 * smoothstep(0.1, 0.45, min(kerb, 0.5));
 			float laid = smoothstep(0.0, 0.05, body - stones.a * 0.16) * smoothstep(0.24, 0.40, road_w + fray * 0.45 + (stones.a - 0.5) * 0.10);
-			col = mix(col, earth, smoothstep(-0.12, 0.02, body) * smoothstep(0.02, 0.16, road_w));
+			float bare = smoothstep(-0.12, 0.02, body) * smoothstep(0.02, 0.16, road_w);
+			col = mix(col, earth, bare);
+			FORM(bare);
 			col = mix(col, road, laid);
+#ifdef RELIT
+			soil_form = mix(stone_form, soil_form, silt);
+			FORM(laid);
+#endif
 		}
 		if (plaza_w > 0.02 && !water_here && flags != 6.0 && !(kind == 8.0 && is_open(flags))) {
 			// Der Rand folgt ebenfalls der weichen Deckung; Häuser zählen mit, damit die Platten bis an sie heranreichen
@@ -974,8 +1156,13 @@ void fragment() {
 			ivec2 k = ivec2(floor(p + 0.5));
 			float medal = 1.0;
 			if ((k.x + k.y) % 2 == 0 && is_plaza(k) && is_plaza(k - ivec2(1, 0)) && is_plaza(k - ivec2(0, 1)) && is_plaza(k - ivec2(1, 1))) {
+				// und nicht so nah am Rand, dass das umlaufende Band sie anschnitte
+				bool whole = true;
+				for (int i = -1; i <= 0; i++) {
+					whole = whole && is_plaza(k + ivec2(i, 1)) && is_plaza(k + ivec2(i, -2)) && is_plaza(k + ivec2(1, i)) && is_plaza(k + ivec2(-2, i));
+				}
 				vec2 q = abs(p - vec2(k));
-				medal = max(q.x, q.y);
+				medal = whole ? max(q.x, q.y) : 1.0;
 			}
 			float weather = nz_fine.a * 0.6 + nz.g * 0.4;
 			vec3 slab;
@@ -1013,12 +1200,19 @@ void fragment() {
 				slab = mix(slab, g.rgb * 0.92, 0.80 * weed);
 			}
 			float worn_edge = border + 0.015 + fray * 0.30 + (hash12(floor(p * 3.0)) - 0.5) * 0.10 * step(edge, 0.6);
-			col = mix(col, slab, smoothstep(0.0, 0.10, worn_edge) * smoothstep(0.26, 0.38, plaza_w + fray * 0.35));
+#ifdef RELIT
+			// die Wärme bringt hier schon das Sonnenlicht mit
+			slab = mix(vec3(dot(slab, vec3(0.3, 0.55, 0.15))), slab, 0.79) * vec3(1.01, 0.99, 0.985);
+#endif
+			float set = smoothstep(0.0, 0.10, worn_edge) * smoothstep(0.26, 0.38, plaza_w + fray * 0.35);
+			col = mix(col, slab, set);
+			SMOOTH(set);
 		}
 		if (flags == 6.0) {
 			float d = rim_distance(l, is_pool(cell + ivec2(1, 0)), is_pool(cell - ivec2(1, 0)), is_pool(cell + ivec2(0, 1)), is_pool(cell - ivec2(0, 1)),
 					is_pool(cell + ivec2(1, 1)), is_pool(cell + ivec2(-1, 1)), is_pool(cell + ivec2(1, -1)), is_pool(cell + ivec2(-1, -1)));
 			col = basin(p, d, sun, nz_fine.a * 0.6 + nz.g * 0.4);
+			SMOOTH(1.0);
 		} else if (kind == 8.0 && flags != 4.0 && steep > 0.05) {
 			col = mix(col, retaining(p, nz_fine.a * 0.6 + nz.g * 0.4, col), smoothstep(0.05, 0.20, steep));
 		}
@@ -1049,6 +1243,9 @@ void fragment() {
 		float on_water = smoothstep(0.42, 0.55, ma.r);
 		col *= 1.0 - wet * (1.0 - on_water) * (way_here ? 0.30 : 0.13);
 		vec3 heaven = mix(vec3(0.36, 0.41, 0.47), vec3(0.62, 0.68, 0.74), nz.r);
+#ifdef RELIT
+		heaven *= vec3(0.86, 0.76, 0.62);      // das Himmelslicht färbt sie später noch blau
+#endif
 		col = mix(col, heaven, puddle * 0.62);
 		col += vec3(0.05, 0.055, 0.065) * wet * smoothstep(0.45, 0.75, nz_fine.g) * float(way_here);
 		if (rain > 0.01) {
@@ -1075,7 +1272,14 @@ void fragment() {
 	}
 
 #ifdef RELIT
-	col = lit(light_map, SCREEN_UV, col);
+	col = lit_ground(light_map, SCREEN_UV, clamp(col, 0.0, 0.93), form, to_sun);
+	col += sky_color * 0.045 * moist * (1.0 - flood);
+	if (flood > 0.0) {
+		if (rain > 0.01) {
+			water_lit += sky_color * 0.16 * drops(p, 0.75 * rain);
+		}
+		col = mix(col, water_lit, flood);
+	}
 #endif
 
 	// Overlay

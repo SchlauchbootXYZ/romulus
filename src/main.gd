@@ -68,12 +68,15 @@ func _start_scripted() -> void:
 			for p in c.trade.routes.keys().slice(0, 4):
 				c.trade.open_route(p)
 	# Schaustücke: Garten mit allem Zierrat, Regierungsviertel, Hafen
-	var shows := {"garden": DemoBuilder.garden, "hillside": DemoBuilder.hillside, "monuments": DemoBuilder.monuments, "harbour": DemoBuilder.harbour, "oldtown": DemoBuilder.oldtown, "sacred": DemoBuilder.sacred_way}
+	var shows := {"garden": DemoBuilder.garden, "parterre": DemoBuilder.parterre, "hillside": DemoBuilder.hillside, "monuments": DemoBuilder.monuments, "harbour": DemoBuilder.harbour, "oldtown": func(town: City) -> Vector2i: return DemoBuilder.oldtown(town), "quarter": DemoBuilder.quarter, "mole": func(town: City) -> Vector2i: return DemoBuilder.mole(town, DemoBuilder.harbour(town)), "sacred": DemoBuilder.sacred_way, "village": DemoBuilder.village, "country": DemoBuilder.country, "arenas": DemoBuilder.arenas}
 	for part: String in shows:
 		if Game.args.has(part):
 			var at: Vector2i = shows[part].call(c)
 			if not Game.args.has("camera"):
-				Game.args["camera"] = "%d,%d" % [at.x, at.y]
+				var pan := Game.arg("pan", "0,0").split(",")
+				Game.args["camera"] = "%d,%d" % [at.x + int(pan[0]), at.y + int(pan[1])]
+	for i in int(Game.arg("ticks", "0")):      # Leben in der Stadt, bevor das Bild entsteht
+		c.step()
 	if Game.args.has("place"):       # einzelne Gebäude: --place=stadium:40:52,farm_wheat:46:52
 		for item in Game.arg("place").split(","):
 			var part := item.split(":")

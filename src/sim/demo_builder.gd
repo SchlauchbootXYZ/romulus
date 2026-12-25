@@ -4,6 +4,9 @@ extends RefCounted
 
 const BLOCK := 6
 const GAP := BLOCK + 1
+## Was in der gewachsenen Altstadt steht, von der Mitte nach außen
+const OLDTOWN := ["capitolium", "temple_vesta", "forum", "market", "baths", "theater", "temple_diana", "well", "school", "doctor", "prefecture", "engineer", "market", "well",
+		"temple_ceres", "prefecture", "pond_garden", "grotto", "rose_garden", "orchard", "copse", "copse", "copse", "park", "altar_peace"]
 ## Womit 1×1-Zellen aufgefüllt werden
 const GREEN := ["garden", "plant_cypress", "flowerbed", "garden", "plant_almond", "plant_oak", "garden", "plant_pine"]
 
@@ -56,6 +59,41 @@ static func build(city: City, blocks := 3, rich := false) -> Rect2i:
 	city.reserve = reserve
 	city.treasury = maxi(city.treasury, 2000)
 	return area
+
+
+## Ziergarten: Ziermauer mit Torbogen, darin eine Zierhecke mit Eingängen für Feldwege, Beete und Fackeln
+static func parterre(city: City) -> Vector2i:
+	const N := 13
+	const MID := 6
+	var o := _open_ground(city, Vector2i(N, N + 4))
+	if o.x < 0:
+		return o
+	var was := city.creative
+	city.creative = true
+	for x in N:
+		city.place_road(o.x + x, o.y + N + 1)
+	for y in [N - 1, N]:
+		city.place_road(o.x + MID, o.y + y)
+	for i in range(1, N - 1):
+		city.place_path(o.x + MID, o.y + i)
+		city.place_path(o.x + i, o.y + MID)
+	city.decor.place(Decor.ARCH, o.x + MID, o.y + N - 1)
+	for i in N:
+		for t: Vector2i in [Vector2i(i, 0), Vector2i(0, i), Vector2i(N - 1, i), Vector2i(i, N - 1)]:
+			city.decor.place("garden_wall", o.x + t.x, o.y + t.y)
+	for i in range(3, N - 3):
+		for t: Vector2i in [Vector2i(i, 3), Vector2i(3, i), Vector2i(N - 4, i), Vector2i(i, N - 4)]:
+			city.decor.place("box_hedge", o.x + t.x, o.y + t.y)
+	for y in range(MID - 1, MID + 2):
+		for x in range(MID - 1, MID + 2):
+			city.decor.pave("paving_garden", o.x + x, o.y + y)
+	for side: Vector2i in [Vector2i(4, 4), Vector2i(8, 4), Vector2i(4, 8), Vector2i(8, 8)]:
+		city.place("flowerbed", o.x + side.x, o.y + side.y, true)
+	for e: Array in [["deco_torch", 5.75, 2.6], ["deco_torch", 7.25, 2.6], ["deco_torch", 5.75, 10.4], ["deco_torch", 7.25, 10.4], ["deco_torch", 10.4, 5.75], ["deco_torch", 10.4, 7.25], ["deco_torch", 2.6, 5.75], ["deco_torch", 2.6, 7.25],
+			["deco_torch", 5.6, 13.6], ["deco_torch", 7.4, 13.6], ["deco_nymph", 6.5, 6.5], ["deco_bench", 5.3, 6.5], ["deco_tree_cypress", 1.6, 1.6], ["deco_tree_cypress", 11.4, 1.6], ["deco_tree_cypress", 1.6, 11.4], ["deco_tree_cypress", 11.4, 11.4]]:
+		city.decor.put(e[0], Vector2(o) + Vector2(e[1], e[2]), 0)
+	city.creative = was
+	return o + Vector2i(MID, MID + 1)
 
 
 ## Schaugarten: Platz mit Mosaik, Becken und Kanal, umgeben von Säulengang, Hecke und Mauer. Für Bildschirmfotos und Tests.
@@ -221,10 +259,11 @@ static func sacred_way(city: City) -> Vector2i:
 
 ## Gewachsene Altstadt: krumme Gassen laufen auf einen Markt zu, Häuser füllen die Zwickel, Alleen führen hinaus.
 ## Für Bildschirmfotos und Tests; gibt die Mitte zurück.
-static func oldtown(city: City) -> Vector2i:
+static func oldtown(city: City, mid := Vector2i(-1, -1), wanted: Array = OLDTOWN, lowest := 2) -> Vector2i:
 	const REACH := 25
 	var m := city.map
-	var mid := _mildest(city, REACH)
+	if mid.x < 0:
+		mid = _mildest(city, REACH)
 	var was := city.creative
 	city.creative = true
 	var rng := RandomNumberGenerator.new()
@@ -252,23 +291,21 @@ static func oldtown(city: City) -> Vector2i:
 		lanes.append(lane)
 	for lane: Array in lanes:
 		for t: Vector2i in trace(lane):
-			city.place_road(t.x, t.y)
+			if not m.is_water(t.x, t.y):       # sonst entstünden Brücken aufs offene Meer
+				city.place_road(t.x, t.y)
 	# Markt in der Mitte, unregelmäßig rund
 	for y in range(-5, 6):
 		for x in range(-5, 6):
 			if Vector2(x * 0.92, y * 1.08).length() < 4.1 + 0.6 * sin(atan2(y, x) * 3.0 + 1.0):
 				city.decor.pave("paving_fan" if Vector2(x, y).length() > 2.6 else "plaza", mid.x + x, mid.y + y)
 	for t: Vector2i in trace(lanes[0]):
-		_connect_to_via(city, t)
+		_lay_road(city, t, false, false)       # lieber ohne Anschluss als mit einer Brücke quer durch den Hafen
 		break
-	city.decor.make_avenue("avenue_cypress", trace(lanes[1]).slice(6))
-	city.decor.make_avenue("avenue_plane", trace(lanes[4]).slice(6))
-	city.decor.make_avenue("avenue_blossom", trace(lanes[6]).slice(6))
+	for e: Array in [["avenue_cypress", 1], ["avenue_plane", 4], ["avenue_blossom", 6]]:
+		city.decor.make_avenue(e[0], trace(lanes[e[1]]).slice(6).filter(func(t: Vector2i): return not m.is_water(t.x, t.y)))
 	city._recompute_roads()
 	for e: Array in [["deco_obelisk", 0.5, 0.5], ["deco_birdbath", -1.6, 1.4], ["deco_cart", 2.7, -1.2], ["deco_stall", -2.4, -1.5], ["deco_lararium", 1.8, 2.6]]:
 		city.decor.put(e[0], Vector2(mid) + Vector2(e[1], e[2]), 0)
-	var wanted := ["capitolium", "temple_vesta", "forum", "market", "baths", "theater", "temple_diana", "well", "school", "doctor", "prefecture", "engineer", "market", "well",
-			"temple_ceres", "prefecture", "pond_garden", "grotto", "rose_garden", "orchard", "copse", "copse", "copse", "park", "altar_peace"]
 	for type: String in wanted:
 		var s := int(Defs.building(type).size)
 		var best := Vector2i(-1, -1)
@@ -298,7 +335,7 @@ static func oldtown(city: City) -> Vector2i:
 				city.place(["meadow", "flowerbed", "hedge", "plant_olive", "garden"][pick % 5], x, y, true)
 	for b: Building in city.buildings.values():
 		if b.is_house() and b.level == 0:
-			b.level = clampi(7 - int(b.center().distance_to(mid) / 3.6) + int(hash(b.id) % 3) - 1, 2, 7)
+			b.level = clampi(7 - int(b.center().distance_to(mid) / 3.6) + int(hash(b.id) % 3) - 1, lowest, 3 if b.type == "villa" else 7)
 			b.pop = int(b.capacity() * 0.9)
 			for g: String in Defs.HOUSE_SERVICES:
 				b.services[g] = 900
@@ -396,6 +433,100 @@ static func harbour(city: City) -> Vector2i:
 			left += 7
 	city.creative = was
 	return mid
+
+
+## Musterviertel der Grafikstufe Ultra: Hafen, dahinter eine gewachsene Stadt mit Märkten und Tempeln am Hang.
+static func quarter(city: City) -> Vector2i:
+	const WANTED := ["temple_jupiter", "market", "temple_venus", "pond_garden", "market", "well", "temple_jupiter", "well", "copse", "orchard", "copse", "market", "well", "copse", "copse"]
+	var port := harbour(city)
+	var land := _mainland(city.map)
+	# Stadtmitte: trockener Baugrund so nah am Hafen wie möglich
+	var best := port
+	var most := -INF
+	for y in range(maxi(port.y - 22, 26), mini(port.y + 23, city.map.size - 26), 2):
+		for x in range(maxi(port.x - 22, 26), mini(port.x + 23, city.map.size - 26), 2):
+			var score := 0.0
+			for dy in range(-16, 17, 2):
+				for dx in range(-16, 17, 2):
+					var t := Vector2i(x + dx, y + dy)
+					score += float(land.has(t) and not city.map.is_rock(t.x, t.y) and city.map.is_flat(t.x, t.y))
+			score -= Vector2(x, y).distance_to(port) * 3.0
+			if score > most:
+				most = score
+				best = Vector2i(x, y)
+	oldtown(city, best, WANTED, 5)
+	mole(city, port)
+	return best
+
+
+## Junge Siedlung: alle Wohnstufen vom Zelt bis zum Steinhaus, dazwischen Villen
+static func village(city: City) -> Vector2i:
+	const WANTED := ["villa", "well", "villa", "market", "villa", "temple_ceres", "villa", "well", "doctor", "villa", "school", "villa", "granary"]
+	var mid := oldtown(city, Vector2i(-1, -1), WANTED, 1)
+	for b: Building in city.buildings.values():
+		if b.is_house():
+			var far := int(b.center().distance_to(mid))
+			b.level = 1 + b.id % 3 if b.type == "villa" else clampi(5 - far / 4 + absi(hash(b.id)) % 3 - 1, 1, 4)
+			b.pop = int(b.capacity() * 0.9)
+			city.building_updated.emit(b)
+	return mid
+
+
+## Stadt der Spiele: alle Schauplätze um einen Markt
+static func arenas(city: City) -> Vector2i:
+	return oldtown(city, Vector2i(-1, -1), ["amphitheater", "circus", "theater", "stadium", "palaestra", "ball_court", "market", "baths", "well"], 5)
+
+
+## Felder, Höfe und Werkstätten vor der Stadt
+static func country(city: City) -> Vector2i:
+	const WANTED := ["farm_wheat", "mill", "farm_vines", "winery", "bakery", "farm_olives", "oil_press", "pottery", "farm_vegetables", "smithy", "sheep_farm", "weaver", "carpenter", "pig_farm", "fullery", "smelter",
+			"charcoal_kiln", "farm_wheat", "farm_vines", "warehouse", "farm_olives"]
+	var mid := oldtown(city, Vector2i(-1, -1), WANTED, 2)
+	for b: Building in city.buildings.values():
+		if b.kind == "farm":
+			b.progress = 45.0 + 12.0 * float(b.id % 5)
+			city.building_updated.emit(b)
+	return mid
+
+
+## Eine Straße ins offene Meer, am Ende abgewinkelt, so nah am Hafen wie möglich. Liefert ihre Mitte.
+static func mole(city: City, port: Vector2i) -> Vector2i:
+	const OUT := 9
+	const ALONG := 6
+	var m := city.map
+	var land := _mainland(m)
+	var best: Array[Vector2i] = []
+	var near := INF
+	for y in range(20, m.size - 20):
+		for x in range(20, m.size - 20):
+			var from := Vector2i(x, y)
+			var far := Vector2(from).distance_to(port)
+			if far >= near or not land.has(from) or m.occupant[m.idx(x, y)] != 0 or m.is_rock(x, y):
+				continue
+			for d: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]:
+				for turn: int in [1, -1]:
+					var side := Vector2i(d.y, d.x) * turn
+					var way: Array[Vector2i] = [from]
+					var free := true
+					for k in range(1, OUT + ALONG + 1):
+						var t := from + d * mini(k, OUT) + side * maxi(k - OUT, 0)
+						for e: Vector2i in [Vector2i.ZERO, d, side, -side] if k > 1 else [Vector2i.ZERO]:
+							free = free and m.is_water(t.x + e.x, t.y + e.y) and m.occupant[m.idx(t.x + e.x, t.y + e.y)] == 0
+						if not free:
+							break
+						way.append(t)
+					if free:
+						near = far
+						best = way
+	if best.is_empty():
+		return port
+	for t in best:
+		if m.trees[m.idx(t.x, t.y)] != 0:
+			city.demolish(t.x, t.y)
+		if not m.has_road(t.x, t.y):
+			city.place_road(t.x, t.y)
+	_lay_road(city, best[0], false, false)
+	return best[OUT / 2]
 
 
 ## Alles Land, das ohne Brücke von der Via aus erreichbar ist (keine Inseln)
@@ -547,7 +678,12 @@ static func _find_area(city: City, size: int) -> Rect2i:
 
 
 static func _connect_to_via(city: City, from: Vector2i, as_path := false) -> bool:
-	## Legt eine Straße (oder einen Feldweg) von from zum nächsten Straßenfeld mit Anschluss an die Via.
+	## Legt eine Straße (oder einen Feldweg) von from zum nächsten Straßenfeld mit Anschluss an die Via, über Brücken nur,
+	## wenn es trockenen Fußes nicht geht.
+	return _lay_road(city, from, as_path, false) or _lay_road(city, from, as_path, true)
+
+
+static func _lay_road(city: City, from: Vector2i, as_path: bool, bridges: bool) -> bool:
 	var m := city.map
 	var n := m.size
 	var prev := {}
@@ -566,7 +702,7 @@ static func _connect_to_via(city: City, from: Vector2i, as_path := false) -> boo
 			if q.x < 0 or q.y < 0 or q.x >= n or q.y >= n or prev.has(q):
 				continue
 			var i := m.idx(q.x, q.y)
-			if m.is_rock(q.x, q.y) or m.occupant[i] != 0:
+			if m.is_rock(q.x, q.y) or m.occupant[i] != 0 or not bridges and m.is_water(q.x, q.y) and not m.has_road(q.x, q.y):
 				continue
 			prev[q] = p
 			queue.append(q)

@@ -79,8 +79,15 @@ func light_texture() -> Texture2D:
 	return _light.get_texture()
 
 
+var _served: Array = []
+var _to_sun := Vector3(-0.49, 0.09, 0.87)
+
+
 ## Meldet Werkstoffe an, die das Licht empfangen. Bei neuem Gelände oder gedrehter Ansicht erneut aufrufen.
 func serve(materials: Array) -> void:
+	_served = materials
+	for m: ShaderMaterial in _served:
+		m.set_shader_parameter("to_sun", _to_sun)
 	for m: ShaderMaterial in materials + [_lamp_mat, _fire_mat]:
 		if m != _lamp_mat and m != _fire_mat:
 			m.set_shader_parameter("light_map", _light.get_texture())
@@ -88,6 +95,9 @@ func serve(materials: Array) -> void:
 		m.set_shader_parameter("map_size", float(view.city.map.size))
 		m.set_shader_parameter("rise", Defs.RISE)
 		m.set_shader_parameter("view_turn", Defs.view_turn)
+	var heights := view.city.map.heights.duplicate()
+	heights.sort()
+	view.grade_material().set_shader_parameter("lowest", heights[0] * Defs.RISE)
 
 
 ## Angaben, die auch die Spiegelung in grade.gdshader braucht
@@ -116,23 +126,48 @@ func set_glow(k: float) -> void:
 	_lamp_mat.set_shader_parameter("glow", k)
 
 
-## hour: Uhrzeit; tint: Tageslicht wie im CanvasModulate; rain: 0..1
-func set_sky(hour: float, tint: Color, rain: float) -> void:
-	var day := CastShadows.visibility(hour)
+## Uhrzeit -> Farbe und Stärke der Sonne (nachts des Mondes), Licht des Himmels
+const SKY := [
+	[0.0, Vector3(0.31, 0.42, 0.70), Vector3(0.155, 0.212, 0.375)], [4.2, Vector3(0.31, 0.42, 0.70), Vector3(0.16, 0.217, 0.38)],
+	[5.2, Vector3(0.0, 0.0, 0.0), Vector3(0.20, 0.23, 0.38)], [6.2, Vector3(1.7, 0.78, 0.36), Vector3(0.36, 0.38, 0.56)],
+	[7.5, Vector3(2.9, 1.95, 1.12), Vector3(0.47, 0.55, 0.76)], [10.0, Vector3(3.30, 2.92, 2.42), Vector3(0.58, 0.69, 0.92)],
+	[14.0, Vector3(3.35, 3.00, 2.52), Vector3(0.58, 0.69, 0.92)], [16.5, Vector3(3.45, 2.60, 1.70), Vector3(0.54, 0.62, 0.84)],
+	[18.3, Vector3(3.40, 1.80, 0.80), Vector3(0.45, 0.46, 0.68)], [19.4, Vector3(1.9, 0.70, 0.28), Vector3(0.34, 0.34, 0.56)],
+	[20.0, Vector3(0.0, 0.0, 0.0), Vector3(0.23, 0.25, 0.44)], [21.5, Vector3(0.31, 0.42, 0.70), Vector3(0.155, 0.212, 0.375)],
+	[24.0, Vector3(0.31, 0.42, 0.70), Vector3(0.155, 0.212, 0.375)],
+]
+
+
+## hour: Uhrzeit; rain: 0..1
+func set_sky(hour: float, rain: float) -> void:
 	var night := smoothstep(20.0, 21.5, hour) + 1.0 - smoothstep(4.0, 5.2, hour)
 	var cast := sun_cast(hour) if night <= 0.0 else Vector2(0.62, 0.22)
-	var strength := maxf(day, night * 0.75) * (1.0 - 0.9 * rain)
+	var sun: Vector3 = SKY[0][1]
+	var sky: Vector3 = SKY[0][2]
+	for i in range(1, SKY.size()):
+		if hour <= SKY[i][0]:
+			var t := smoothstep(SKY[i - 1][0], SKY[i][0], hour)
+			sun = SKY[i - 1][1].lerp(SKY[i][1], t)
+			sky = SKY[i - 1][2].lerp(SKY[i][2], t)
+			break
+	# Was der Sonne im Regen fehlt, gibt der bedeckte Himmel zum Teil dazu: Es wird flacher und grauer
+	sky += Vector3.ONE * (sun.x * 0.25 + sun.y * 0.60 + sun.z * 0.15) * 0.17 * rain
+	sun *= 1.0 - 0.92 * rain
 	_shade_mat.set_shader_parameter("cast", cast)
-	_shade_mat.set_shader_parameter("sun", strength)
-	_light_mat.set_shader_parameter("to_sun", Vector3(-cast.x, -2.0 * cast.y, 1.0 / 0.866).normalized())
-	# tief stehende Sonne: warmes Licht, blaue Schatten
-	var low := smoothstep(0.35, 1.0, absf((hour - 6.0) / 13.5 * 2.0 - 1.0)) * float(night <= 0.0)
-	var warm := Vector3(1.02, 1.0, 0.96).lerp(Vector3(1.30, 1.0, 0.70), low)
-	var cool := Vector3(0.92, 0.98, 1.10).lerp(Vector3(0.88, 0.96, 1.26), low)
-	# Was der Sonne fehlt, gibt der bedeckte Himmel dazu: Es wird flacher, nicht dunkler
-	_light_mat.set_shader_parameter("sun_color", warm * strength * 1.16)
-	_light_mat.set_shader_parameter("sky_color", cool * (1.0 + 1.35 * (1.0 - strength)))
-	_light_mat.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
+	_shade_mat.set_shader_parameter("sun", sun.length())
+	var to_sun := Vector3(-cast.x, -2.0 * cast.y, 1.0 / 0.866).normalized()
+	_to_sun = to_sun
+	for m: ShaderMaterial in _served:
+		m.set_shader_parameter("to_sun", to_sun)
+	for m: ShaderMaterial in [_light_mat, view.terrain.material_ref, view.grade_material()]:
+		m.set_shader_parameter("to_sun", to_sun)
+		m.set_shader_parameter("sun_color", sun)
+		m.set_shader_parameter("sky_color", sky)
+	# Frühnebel über dem Wasser und in den Senken; Lichtbahnen, solange die Sonne tief steht
+	var fog := smoothstep(4.6, 6.4, hour) * (1.0 - smoothstep(7.4, 9.6, hour))
+	view.grade_material().set_shader_parameter("mist", maxf(fog, 0.30 * rain))
+	var low := maxf(smoothstep(5.9, 7.0, hour) * (1.0 - smoothstep(8.6, 10.0, hour)), smoothstep(16.2, 18.0, hour) * (1.0 - smoothstep(19.0, 19.8, hour)))
+	view.grade_material().set_shader_parameter("shafts", low * (1.0 - rain))
 
 
 ## Wie CastShadows.direction, aber morgens und abends deutlich länger: Hier dürfen Schatten auf Hauswände fallen

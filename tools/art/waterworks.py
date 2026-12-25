@@ -325,6 +325,157 @@ def bridge(part, along_y, M):
             lib.mesh("cutwater", v, [(0, 1, 4, 3), (1, 2, 5, 4), (2, 0, 3, 5), (3, 4, 6), (4, 5, 6), (5, 3, 6)], M["stone"])
 
 
+# ------------------------------------------------------------------ Kaimauern
+QUAY_TOP = 0.10         # Höhe der Fläche; object_layer.gd hebt Figuren um denselben Betrag an
+
+
+def quay(mask, variant, M):
+    """Ein Feld Kaimauer. mask: an welchen Seiten es weitergeht (1 +x, 2 +y, 4 -x, 8 -y); an den übrigen steht die Mauer im
+    Wasser. Unterschiede zwischen den Fassungen: Poller auf der Krone oder eine Steinschüttung vor der Wand."""
+    rng = random.Random(100 * variant + mask)
+    inset = 0.05
+    go = [bool(mask >> k & 1) for k in range(4)]
+    x0, y0 = (0.0 if go[2] else inset), (0.0 if go[3] else inset)
+    x1, y1 = (1.0 if go[0] else 1.0 - inset), (1.0 if go[1] else 1.0 - inset)
+    # Der Kern endet knapp vor der Nahtstelle, der Belag reicht etwas darüber: So stoßen Nachbarfelder ohne dunkle Fuge aneinander
+    lib.box(x0 + 0.01 * go[2], y0 + 0.01 * go[3], -0.09, x1 - 0.01 * go[0], y1 - 0.01 * go[1], QUAY_TOP - 0.012, M["stone"], bevel=0.0)
+    # Belag aus Platten in versetzten Reihen, an den Fugen leicht verschieden hoch; über Feldgrenzen läuft das Raster weiter
+    rows = 4
+    for i in range(rows):
+        a, b = max(x0, i / rows), min(x1, (i + 1) / rows)
+        cuts = sorted({y0, y1} | {c for c in ((0.17, 0.50, 0.83) if i % 2 else (0.33, 0.67)) if y0 < c < y1})
+        if i % 2 == 0:
+            cuts = sorted(set(cuts) | {0.0 if go[3] else y0, 1.0 if go[1] else y1})
+        for c, d in zip(cuts, cuts[1:]):
+            up = rng.uniform(-0.003, 0.003)
+            over = [0.006 if t in (0.0, 1.0) else -0.004 for t in (a, c, b, d)]
+            lib.box(a - over[0], c - over[1], QUAY_TOP - 0.03, b + over[2], d + over[3], QUAY_TOP + up, M["travertine" if rng.random() < 0.72 else "stone"], bevel=0.004)
+    # Decksteine auf der Mauerkrone, darunter ein Sims und eine Lage grober Quader knapp über dem Wasser
+    w = 0.115
+    for k in range(4):
+        if go[k]:
+            continue
+        n = 4
+        along_x = k in (1, 3)
+        lo, hi = (x0, x1) if along_x else (y0, y1)
+        edge = {0: x1, 1: y1, 2: x0, 3: y0}[k]
+        inner = edge - w if k < 2 else edge + w
+        lip = edge + (0.014 if k < 2 else -0.014)
+        foot = edge + (0.030 if k < 2 else -0.030)
+
+        def put(p0, p1, q0, q1, z0, z1, mat, bevel):
+            q0, q1 = min(q0, q1), max(q0, q1)
+            if along_x:
+                lib.box(p0, q0, z0, p1, q1, z1, mat, bevel=bevel)
+            else:
+                lib.box(q0, p0, z0, q1, p1, z1, mat, bevel=bevel)
+        for i in range(n):
+            a, b = lo + (hi - lo) * i / n, lo + (hi - lo) * (i + 1) / n
+            a, b = a - 0.008 * (a == 0.0), b + 0.008 * (b == 1.0)
+            put(a + 0.003, b - 0.003, inner, lip, QUAY_TOP - 0.018, QUAY_TOP + 0.022 + rng.uniform(-0.003, 0.003), M["travertine"], 0.007)
+            put(a + 0.004, b - 0.004, edge, foot, -0.09, 0.022 + rng.uniform(-0.006, 0.006), M["stone_dark" if rng.random() < 0.3 else "stone"], 0.008)
+        mid = (lo + hi) / 2
+        at = (lambda p, q: (p, q)) if along_x else (lambda p, q: (q, p))
+        sign = 1 if k < 2 else -1
+        if variant % 2 == 0:
+            # Poller auf der Krone
+            px, py = at(mid, edge - sign * 0.058)
+            lib.cylinder(px, py, QUAY_TOP + 0.02, QUAY_TOP + 0.095, 0.026, M["stone_dark"], seg=14, r_top=0.022)
+            lib.cylinder(px, py, QUAY_TOP + 0.092, QUAY_TOP + 0.115, 0.036, M["stone_dark"], seg=14)
+        else:
+            # Schüttung aus groben Steinen vor der Wand, unregelmäßig verteilt
+            for i in range(7):
+                px, py = at(lo + (hi - lo) * (i + 0.5 + rng.uniform(-0.25, 0.25)) / 7, edge + sign * 0.05)
+                boulder(rng, px, py, -0.012 + rng.uniform(-0.015, 0.012), rng.uniform(0.045, 0.075), M["rock"], planes=13)
+
+
+def _loose_slab(q, u0, u1, w0, w1, rise, M, rng, mat=None, jitter=0.012):
+    """Eine Platte mit leicht schiefem Umriss, die der Schräge rise(u) folgt"""
+    c = [(u, w) for u, w in ((u0, w0), (u1, w0), (u1, w1), (u0, w1))]
+    c = [(u + rng.uniform(-jitter, jitter), w + rng.uniform(-jitter, jitter)) for u, w in c]
+    mid = (sum(u for u, _ in c) / 4, sum(w for _, w in c) / 4)
+    up = rng.uniform(-0.002, 0.003)
+    v = [(*q(u, w), rise(u) - 0.05) for u, w in c]
+    v += [(*q(u, w), rise(u) + up - 0.005) for u, w in c]
+    v += [(*q(u + (mid[0] - u) * 0.07, w + (mid[1] - w) * 0.07), rise(u) + up) for u, w in c]
+    f = [(i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i) for i in range(4)] + [(4 + i, 4 + (i + 1) % 4, 8 + (i + 1) % 4, 8 + i) for i in range(4)] + [(8, 9, 10, 11)]
+    area = sum(v[i][0] * v[(i + 1) % 4][1] - v[(i + 1) % 4][0] * v[i][1] for i in range(4))
+    if area < 0:
+        f = [tuple(reversed(t)) for t in f]
+    lib.mesh("slab", v, f, mat or M["travertine" if rng.random() < 0.6 else "stone"])
+
+
+def quay_end(kind, k, variant, M):
+    """Übergang vom Kai auf das Nachbarfeld in Richtung k; u läuft vom Kai weg, w quer dazu.
+    land: Pflaster, das sich auf die Straße neigt und in einzelne Platten auflöst. bank: Steine und Gras am bloßen Ufer.
+    step: niedrige Stufen auf ein Grundstück an Land. join: verzahnte Platten zum Kai eines Hafengebäudes."""
+    rng = random.Random(1000 * len(kind) + 10 * k + variant)
+    q = {0: lambda u, w: (u, w + 0.5), 1: lambda u, w: (w + 0.5, u), 2: lambda u, w: (1 - u, w + 0.5), 3: lambda u, w: (w + 0.5, 1 - u)}[k]
+    flat = lambda u: QUAY_TOP + 0.003
+
+    def ramp(u):
+        t = min(max(u / 0.46, 0.0), 1.0)
+        return 0.008 + (QUAY_TOP - 0.005) * (1 - t * t * (3 - 2 * t))
+
+    def row(u0, depth, width, keep, rise, ragged=0.0, half=0.5):
+        w = -half + rng.uniform(-0.6, 0.0) * width
+        while w < half:
+            b = w + width * rng.uniform(0.75, 1.3)
+            lo, hi = max(w, -half), min(b, half)
+            if hi - lo > 0.035 and rng.random() < keep:
+                _loose_slab(q, u0 + 0.004, u0 + depth - 0.004 + rng.uniform(0, ragged), lo + 0.004, hi - 0.004, rise, M, rng, jitter=0.004 + ragged * 0.12)
+            w = b
+
+    def stones(n, u0, u1, r0, r1, side=None):
+        for i in range(n):
+            w = rng.uniform(-0.46, 0.46) if side is None else side * rng.uniform(0.42, 0.52)
+            x, y = q(rng.uniform(u0, u1), w)
+            r = rng.uniform(r0, r1)
+            boulder(rng, x, y, r * 0.25, r, M["rock"], planes=13)
+
+    def tufts(n, u0, u1):
+        for i in range(n):
+            x, y = q(rng.uniform(u0, u1), rng.choice((-1, 1)) * rng.uniform(0.30, 0.49))
+            for j in range(4):
+                lib.blob(x + rng.uniform(-0.02, 0.02), y + rng.uniform(-0.02, 0.02), 0.014, 0.017, M["foliage_light" if j % 2 else "foliage"], disp=0.35, subdiv=2, seed=j)
+
+    if kind == "land":
+        # fester Kern unter der Schräge, damit zwischen den Fugen kein Boden durchscheint
+        for i in range(6):
+            a, b = i * 0.055, (i + 1) * 0.055 + 0.002
+            c, d = q(a, -0.49), q(b, 0.49)
+            lib.box(min(c[0], d[0]), min(c[1], d[1]), -0.03, max(c[0], d[0]), max(c[1], d[1]), ramp(b) - 0.012, M["stone_dark"], bevel=0.0)
+        row(-0.05, 0.16, 0.24, 1.0, ramp)
+        row(0.11, 0.13, 0.20, 1.0, ramp)
+        row(0.24, 0.12, 0.19, 1.0, ramp, 0.03)
+        row(0.37, 0.12, 0.17, 0.80, ramp, 0.05)
+        row(0.51, 0.11, 0.15, 0.50, ramp, 0.05, 0.44)
+        row(0.65, 0.10, 0.13, 0.24, ramp, 0.05, 0.38)
+        stones(3, 0.02, 0.35, 0.022, 0.050, 1)
+        stones(3, 0.02, 0.35, 0.022, 0.050, -1)
+        stones(7, 0.45, 0.75, 0.010, 0.020)
+        tufts(4, 0.10, 0.60)
+    elif kind == "bank":
+        row(-0.05, 0.13, 0.20, 1.0, lambda u: QUAY_TOP - 0.2 * max(u, 0.0), 0.05)
+        stones(15, 0.05, 0.20, 0.030, 0.062)
+        stones(10, 0.16, 0.36, 0.012, 0.032)
+        tufts(6, 0.12, 0.34)
+    elif kind == "step":
+        for i, (u0, depth, z) in enumerate(((-0.05, 0.12, QUAY_TOP + 0.002), (0.06, 0.09, 0.066), (0.14, 0.09, 0.034))):
+            row(u0, depth, 0.26, 1.0, lambda u, z=z: z, 0.012)
+        stones(4, 0.16, 0.28, 0.010, 0.020)
+    else:
+        c, d = q(-0.09, -0.49), q(0.10, 0.49)
+        lib.box(min(c[0], d[0]), min(c[1], d[1]), QUAY_TOP - 0.001, max(c[0], d[0]), max(c[1], d[1]), QUAY_TOP + 0.0005, M["stone_dark"], bevel=0.0)
+        row(-0.10, 0.12, 0.20, 1.0, flat, 0.0)
+        row(0.02, 0.09, 0.15, 1.0, flat, 0.09)
+    # Was unter dem Boden oder unter der Fläche des Kais läge, würde im Spiel darüber gezeichnet
+    low = QUAY_TOP - 0.001 if kind == "join" else 0.0
+    for ob in bpy.data.collections[lib.ASSET_COLLECTION].objects:
+        for v in ob.data.vertices:
+            v.co.z = max(v.co.z, low)
+
+
 def render_all(out_dir, manifest, only=None):
     lib.set_resolution(3)
     lib.set_variant(0)
@@ -354,6 +505,25 @@ def render_all(out_dir, manifest, only=None):
             bridge(part, axis == "y", M)
             anchor, sz = lib.render(out_dir + key + ".webp", (1, 1), shade=0.45)
             manifest.add(key, key + ".webp", anchor, sz, [1, 1])
+    for mask in range(0 if lib.LIGHTS else 16):
+        for variant in range(2):
+            key = "quay_%d_%d" % (mask, variant)
+            if only and not key.startswith(only):
+                continue
+            lib.clear()
+            quay(mask, variant, M)
+            anchor, sz = lib.render(out_dir + key + ".webp", (1, 1), shade=0.45)
+            manifest.add(key, key + ".webp", anchor, sz, [1, 1])
+    for kind in () if lib.LIGHTS else ("land", "bank", "step", "join"):
+        for k in range(4):
+            for variant in range(2):
+                key = "quay_%s_%d_%d" % (kind, k, variant)
+                if only and not key.startswith(only):
+                    continue
+                lib.clear()
+                quay_end(kind, k, variant, M)
+                anchor, sz = lib.render(out_dir + key + ".webp", (1, 1), shadow=False)
+                manifest.add(key, key + ".webp", anchor, sz, [1, 1])
     lib.set_resolution(3)
     for key, fn in (("waterwheel", waterwheel), ("nymphaeum", nymphaeum), ("spring_house", spring_house)):
         if only and not key.startswith(only):

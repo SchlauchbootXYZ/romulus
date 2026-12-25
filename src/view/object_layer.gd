@@ -30,11 +30,17 @@ var _fires: Dictionary = {}        ## id -> Node2D
 var _work: Dictionary = {}         ## id -> {sig, nodes, actors} (Arbeiter, Stapel, Rauch)
 var _work_timer := 0.0
 var _fire_tex: Texture2D
+var _torch_mats: Array[ShaderMaterial] = []
 var _flame_canvas: Texture2D          ## leere Fläche, auf die flame.gdshader zeichnet
 var _smoke_tex: Texture2D
 var _smoke_tex_light: Texture2D
 
 
+const QUAY_JOINT := 36.0             ## Sortierung der Platten, die auf den Boden eines Hafengebäudes übergreifen
+const CLEAR_EDGES := ["dock"]        ## Hafengebäude mit freiem Rand, auf den die Platten einer Kaimauer übergreifen dürfen
+const QUAY_RAMP := 0.46              ## so weit reicht die Schräge auf das Straßenfeld (quay_end in waterworks.py)
+const QUAY_LIFT := 0.10 * 39.2       ## Höhe der Kaimauern (QUAY_TOP in waterworks.py)
+const NARROWS := 9                   ## so breit darf Wasser höchstens sein, damit eine Straße es als Brücke quert
 const BRIDGE_LIFT := 0.22 * 39.2     ## Scheitelhöhe der Brücken in Pixeln (BRIDGE_TOP in waterworks.py)
 
 var _crags: Array = []             ## Scenery-Streifen der Bergstöcke
@@ -44,6 +50,7 @@ var _nature: ShaderMaterial        ## ihr gemeinsamer Werkstoff, siehe nature.gd
 var _paints: Dictionary = {}        ## umgefärbte Abkömmlinge von _solid
 var relight: Relight                ## Echtzeitlicht, nur in der Grafikstufe Ultra
 var _figures: ShaderMaterial       ## Figuren und alles, dessen mitgemalter Schatten bleiben soll; nur in Ultra
+var _people: ShaderMaterial        ## wie _figures, für alles, was um PEOPLE_SCALE verkleinert ist
 var _channel: ShaderMaterial       ## Aquädukte: wie _figures, dazu fließt das Wasser in der Rinne
 var _pool: ShaderMaterial          ## Schöpfwerk, Quellfassung und Nymphäum mit bewegtem Wasser: wie _solid
 var _wheels: Dictionary = {}       ## Bild des Schöpfwerks -> seine Bilder je Stellung des Rades
@@ -56,7 +63,9 @@ var _glow_now := 0.0
 var _lamp_tex: Texture2D
 var _lamp_glow: ShaderMaterial
 var _lights: Dictionary = {}       ## Gebäude-ID -> Streifen des Nachtlichts
-var _bridges: Dictionary = {}      ## Feldindex -> Sprite2D
+var _bridges: Dictionary = {}      ## Feldindex -> Sprite2D, Brücken und Kaimauern
+var _quay_ends: Dictionary = {}    ## Feldindex der Kaimauer -> Übergänge auf die Nachbarfelder (Array von Sprite2D)
+var _wet_roads: Dictionary = {}    ## Straßenfelder im Wasser: Feldindex -> true für Kaimauer, false für Brücke
 var lifted_id := 0                 ## Gebäude, das gerade versetzt wird: durchscheinend
 var boats := Boats.new()           ## Boote auf dem Wasser, nur Darstellung
 var _boats: Dictionary = {}
@@ -81,6 +90,8 @@ func setup(c: City) -> void:
 	_solid = ShaderMaterial.new()
 	_solid.shader = Settings.shader("res://src/view/solid.gdshader")
 	_figures = _solid.duplicate()
+	_people = _solid.duplicate()
+	_people.set_shader_parameter("grow", PEOPLE_SCALE)
 	_pool = _solid.duplicate()
 	_pool.set_shader_parameter("pools", true)
 	_channel = _solid.duplicate()
@@ -108,6 +119,7 @@ func setup(c: City) -> void:
 
 func _use_nature() -> void:
 	_nature.set_shader_parameter("bands", Vector3(nature.bands[0], nature.bands[1], nature.bands[2]))
+	_nature.set_shader_parameter("detail", Vector4(nature.detail[0], nature.detail[1], nature.detail[2], nature.detail[3]))
 	if casts:
 		casts.nature = nature.texture
 
@@ -115,7 +127,7 @@ func _use_nature() -> void:
 ## Wechsel in die Grafikstufe Ultra oder zurück: andere Bilder und Werkstoffe für alles, was steht und läuft
 func set_relight(r: Relight) -> void:
 	relight = r
-	for m: ShaderMaterial in [_solid, _pool, _figures, _channel] + _paints.values():
+	for m: ShaderMaterial in [_solid, _pool, _figures, _people, _channel] + _paints.values():
 		m.shader = Settings.shader("res://src/view/solid.gdshader")
 	_nature.shader = Settings.shader("res://src/view/nature.gdshader")
 	nature = NatureAtlas.for_map(city.map)
@@ -131,7 +143,7 @@ func set_relight(r: Relight) -> void:
 
 func serve_light() -> void:
 	if relight:
-		relight.serve([_solid, _pool, _figures, _channel, _nature] + _paints.values())
+		relight.serve([_solid, _pool, _figures, _people, _channel, _nature] + _paints.values())
 		relight.set_glow(_glow_now)
 
 
@@ -149,6 +161,11 @@ func rebuild() -> void:
 	for sp: Node in _bridges.values():
 		sp.queue_free()
 	_bridges.clear()
+	for list: Array in _quay_ends.values():
+		for sp: Node in list:
+			sp.queue_free()
+	_quay_ends.clear()
+	_wet_roads.clear()
 	_place_crags()
 	for id in _buildings.keys():
 		_remove_building(id)
@@ -196,8 +213,9 @@ func _wheel_frames(key: String) -> Array:
 	if not _wheels.has(key):
 		var out := [Sprites.lit(key)]
 		for i in range(1, WHEEL_FRAMES):
-			var tex := Sprites.texture(key.replace("waterwheel", "waterwheel_f%d" % i))
-			if out[0] is CanvasTexture:     # Ultra: ein Formbild für alle Stellungen
+			var turned := key.replace("waterwheel", "waterwheel_f%d" % i)
+			var tex := Sprites.lit(turned) if Sprites.is_fine(turned) else Sprites.texture(turned)
+			if out[0] is CanvasTexture and not tex is CanvasTexture:     # ein Formbild für alle Stellungen
 				var c := CanvasTexture.new()
 				c.diffuse_texture = tex
 				c.normal_texture = out[0].normal_texture
@@ -687,13 +705,13 @@ func _build_work(b: Building, sig: int) -> Dictionary:
 		var ck := WorkScenes.crowd_key(b)
 		if ck != "":
 			crowd_width = Sprites.entry(ck).frame[0]
-			crowd = make_strips(Sprites.texture(ck), Sprites.anchor(ck), Sprites.scale_of(ck), Vector2i(b.x, b.y), b.size, crowd_width)
+			crowd = make_strips(Sprites.lit(ck), Sprites.anchor(ck), Sprites.scale_of(ck), Vector2i(b.x, b.y), b.size, crowd_width)
 			for sp: Sprite2D in crowd:
 				sp.modulate = tint
 				sp.set_meta("x0", sp.region_rect.position.x)
 				sp.material = figure_material()
-				if relight:
-					_shapeless(sp)      # die Ränge darunter geben die Form vor
+				if relight and not Sprites.is_fine(ck):
+					_shapeless(sp)      # ohne eigenes Formbild geben die Ränge darunter die Form vor
 				add_child(sp)
 				nodes.append(sp)
 		var n := 0
@@ -726,17 +744,21 @@ func _build_work(b: Building, sig: int) -> Dictionary:
 
 ## Maßstab von Figuren und Stapeln; Schiffe und Waren behalten ihre Größe
 static func _figure_scale(key: String) -> float:
-	var small := key.begins_with("walker_") and not key.begins_with("walker_ship") or key.begins_with("worker_")
-	return Sprites.scale_of(key) * (PEOPLE_SCALE if small else 1.0)
+	return Sprites.scale_of(key) * (PEOPLE_SCALE if _is_small(key) else 1.0)
+
+
+static func _is_small(key: String) -> bool:
+	return key.begins_with("walker_") and not key.begins_with("walker_ship") or key.begins_with("worker_")
 
 
 func _sheet_sprite(key: String) -> Sprite2D:
-	var tex := Sprites.texture(key)
+	var tex := Sprites.lit(key)
 	if tex == null:
 		return null
 	var sp := Sprite2D.new()
 	sp.texture = tex
-	sp.material = figure_material()
+	if relight:
+		sp.material = _people if _is_small(key) else _figures
 	sp.centered = false
 	sp.scale = Vector2.ONE * _figure_scale(key)
 	sp.offset = -Sprites.anchor(key)
@@ -817,7 +839,8 @@ func _animate_actor(b: Building, a: Dictionary, t: float, solids: Array) -> void
 			depth = o.x + o.y + (p.x + p.y) * 0.02
 		_put_on(b, sp, p, z, depth)
 	sp.modulate = Color(a.tint, pose.alpha)
-	if a.has("sparks") and frame == 6 and a.frame != 6:
+	var blow := int(e.frames) * 3 / 4          # hier trifft der Hammer
+	if a.has("sparks") and frame == blow and a.frame != blow:
 		var ahead := v.normalized() * 0.27
 		_put_on(b, a.sparks, p + ahead, 0.23)
 		(a.sparks.get_child(0) as CPUParticles2D).restart()
@@ -986,7 +1009,7 @@ func set_surface(painted: float, wet: float) -> void:
 	for m: ShaderMaterial in [_solid, _pool, _nature] + _paints.values():
 		m.set_shader_parameter("painted", painted)
 		m.set_shader_parameter("wet", wet)
-	for m: ShaderMaterial in [_figures, _channel]:
+	for m: ShaderMaterial in [_figures, _people, _channel]:
 		m.set_shader_parameter("painted", minf(painted * 1.5, 1.0))
 		m.set_shader_parameter("wet", wet)
 	if relight:
@@ -1145,6 +1168,22 @@ func add_lamp_glow(post: Node2D, at: Vector2, strength: float) -> void:
 		g.add_to_group("lamps")
 		_shapeless(g)
 		post.add_child(g)
+
+
+## Kleine Flamme auf einer Fackel. Vier Werkstoffe reichen, damit benachbarte nicht im Gleichtakt flackern.
+func add_flame(post: Node2D, at: Vector2, size: Vector2) -> void:
+	while _torch_mats.size() < 4:
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://src/view/flame.gdshader")
+		mat.set_shader_parameter("seed", 0.13 + 0.24 * _torch_mats.size())
+		_torch_mats.append(mat)
+	var fire := Sprite2D.new()
+	fire.texture = _flame_canvas
+	fire.material = _torch_mats[hash(Vector2i(post.position)) % 4]
+	fire.scale = size / _flame_canvas.get_size() / post.scale.x
+	fire.position = (at - Vector2(0.0, size.y * 0.5)) / post.scale.x
+	_shapeless(fire)
+	post.add_child(fire)
 
 
 ## Zufallszahl 0..1, fest je Feld
@@ -1311,26 +1350,150 @@ func _bridge_part(x: int, y: int) -> Array:
 	return [along_y, 2 if after and before else 1 if after else 3 if before else 0]
 
 
+## Straßen im Wasser: Flüsse und schmale Buchten überspannt eine Brücke, im Meer wird aus der Straße eine Kaimauer.
+## Zusammenhängende Felder sind immer dasselbe, damit eine Mole nicht mit einem Brückenbogen beginnt.
+func is_quay(x: int, y: int) -> bool:
+	return _wet_roads.get(city.map.idx(x, y), false) and is_bridge(x, y)
+
+
+## Offenes Wasser: in beiden Richtungen ist das Ufer weit weg oder erst jenseits der Karte
+func _open_sea(x: int, y: int) -> bool:
+	var m := city.map
+	for d: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]:
+		var wide := 1
+		for s: int in [1, -1]:
+			for k in range(1, NARROWS + 1):
+				var t := Vector2i(x, y) + d * s * k
+				if not m.in_bounds(t.x, t.y):
+					wide += NARROWS
+					break
+				if not m.is_water(t.x, t.y):
+					break
+				wide += 1
+		if wide <= NARROWS:
+			return false
+	return true
+
+
+## Alle Wasserstraßen, die mit diesem Feld zusammenhängen, neu einordnen; gibt sie zurück
+func _survey(from: Vector2i) -> Array[Vector2i]:
+	var run: Array[Vector2i] = [from]
+	var seen := {from: true}
+	var sea := false
+	var head := 0
+	while head < run.size():
+		var t := run[head]
+		head += 1
+		sea = sea or _open_sea(t.x, t.y)
+		for d: Vector2i in Walker.DIRS:
+			if not seen.has(t + d) and is_bridge(t.x + d.x, t.y + d.y):
+				seen[t + d] = true
+				run.append(t + d)
+	for t in run:
+		_wet_roads[city.map.idx(t.x, t.y)] = sea
+	return run
+
+
 func _refresh_bridge(x: int, y: int) -> void:
 	var i := city.map.idx(x, y)
-	if not is_bridge(x, y):
-		if _bridges.has(i):
-			_bridges[i].queue_free()
-			_bridges.erase(i)
+	var there := is_bridge(x, y)
+	if there == _wet_roads.has(i):
+		_show_bridge(x, y)
 		return
-	var part := _bridge_part(x, y)
-	var turn := Defs.view_turn
-	# gedreht zeigt die Achse in die andere Richtung; ab einer halben Drehung vertauschen sich Anfang und Ende
-	var along_y: bool = part[0] != (turn % 2 == 1)
-	var dir := posmod((1 if part[0] else 0) - turn, 4)
-	var k: int = part[1] if dir < 2 else [0, 3, 2, 1][part[1]]
-	var key := "bridge_%s_%d" % ["y" if along_y else "x", k]
+	var touched := {Vector2i(x, y): true}
+	if there:
+		for t in _survey(Vector2i(x, y)):
+			touched[t] = true
+	else:
+		_wet_roads.erase(i)
+		for d: Vector2i in Walker.DIRS:
+			if is_bridge(x + d.x, y + d.y):
+				for t in _survey(Vector2i(x, y) + d):
+					touched[t] = true
+	for t: Vector2i in touched:
+		_show_bridge(t.x, t.y)
+
+
+## Seiten, an denen eine Kaimauer weitergeht: 1 +x, 2 +y, 4 -x, 8 -y in Blickrichtung. Dort steht keine Wand im Wasser.
+func _quay_sides(x: int, y: int) -> int:
+	var m := city.map
+	var mask := 0
+	for k in 4:
+		var t: Vector2i = Vector2i(x, y) + Walker.DIRS[k]
+		if not m.in_bounds(t.x, t.y) or not m.is_water(t.x, t.y) or is_bridge(t.x, t.y) or m.occupant[m.idx(t.x, t.y)] != 0:
+			mask |= 1 << posmod(k - Defs.view_turn, 4)
+	return mask
+
+
+## Übergänge vom Kai auf seine Nachbarn: auf Straßen neigt sich das Pflaster und löst sich in einzelne Platten auf, am bloßen
+## Ufer liegen Steine, zu Grundstücken führen Stufen, und mit dem Kai eines Hafengebäudes verzahnt sich der Belag.
+func _show_quay_ends(x: int, y: int) -> void:
+	var m := city.map
+	var i := m.idx(x, y)
+	var ends := {}
+	if is_quay(x, y):
+		for k in 4:
+			var t: Vector2i = Vector2i(x, y) + Walker.DIRS[k]
+			if not m.in_bounds(t.x, t.y) or is_bridge(t.x, t.y):
+				continue
+			var built := m.occupant[m.idx(t.x, t.y)] != 0
+			if m.is_water(t.x, t.y) and not built:
+				continue
+			var kind := ("join" if m.is_water(t.x, t.y) else "step") if built else "land" if m.has_road(t.x, t.y) else "bank"
+			ends["quay_%s_%d_%d" % [kind, posmod(k - Defs.view_turn, 4), _hash(t.x * 5 + k, t.y * 3) % 2]] = t
+	var old: Array = _quay_ends.get(i, [])
+	if old.map(func(sp: Node) -> String: return sp.get_meta("key")) == ends.keys():
+		return
+	for sp: Node in old:
+		sp.queue_free()
+	_quay_ends.erase(i)
+	var list := []
+	for key: String in ends:
+		if not Sprites.has(key):
+			continue
+		var sc := Sprites.scale_of(key)
+		var sp := Sprite2D.new()
+		sp.texture = Sprites.lit(key)
+		sp.material = figure_material()
+		sp.centered = false
+		sp.scale = Vector2(sc, sc)
+		sp.position = Defs.site(Vector2(ends[key]), 1.0)
+		sp.offset = -Sprites.anchor(key)
+		sp.set_meta("key", key)
+		var lot: Vector2i = ends[key]
+		var b: Building = city.buildings.get(m.occupant[m.idx(lot.x, lot.y)])
+		# Vor dem Gebäude liegen die Platten immer obenauf. Dahinter nur, wo am Rand nichts steht, das sie verdecken könnten
+		if b != null and (int(key.get_slice("_", 2)) >= 2 or b.type in CLEAR_EDGES):
+			sp.position.y += QUAY_JOINT
+			sp.offset.y -= QUAY_JOINT / sc
+			add_child(sp)
+		else:
+			bridges.add_child(sp)
+		list.append(sp)
+	if not list.is_empty():
+		_quay_ends[i] = list
+
+
+func _show_bridge(x: int, y: int) -> void:
+	_show_quay_ends(x, y)
+	var i := city.map.idx(x, y)
+	var key := ""
+	if is_quay(x, y):
+		key = "quay_%d_%d" % [_quay_sides(x, y), 1 if _hash(x * 3 + 1, y * 7 + 5) % 100 < 40 else 0]
+	elif is_bridge(x, y):
+		var part := _bridge_part(x, y)
+		var turn := Defs.view_turn
+		# gedreht zeigt die Achse in die andere Richtung; ab einer halben Drehung vertauschen sich Anfang und Ende
+		var along_y: bool = part[0] != (turn % 2 == 1)
+		var dir := posmod((1 if part[0] else 0) - turn, 4)
+		var k: int = part[1] if dir < 2 else [0, 3, 2, 1][part[1]]
+		key = "bridge_%s_%d" % ["y" if along_y else "x", k]
 	if _bridges.has(i):
 		if _bridges[i].get_meta("key") == key:
 			return
 		_bridges[i].queue_free()
 		_bridges.erase(i)
-	if Sprites.texture(key) == null:
+	if key == "" or Sprites.texture(key) == null:
 		return
 	var sp := Sprite2D.new()
 	var sc := Sprites.scale_of(key)
@@ -1349,7 +1512,9 @@ func _refresh_bridge(x: int, y: int) -> void:
 func _bridge_lift(p: Vector2) -> float:
 	var t := Vector2i(p.floor())
 	if not is_bridge(t.x, t.y):
-		return 0.0
+		return 0.0 if _wet_roads.is_empty() else _ramp_lift(p, t)
+	if is_quay(t.x, t.y):
+		return QUAY_LIFT
 	var part := _bridge_part(t.x, t.y)
 	var u: float = p.y - t.y if part[0] else p.x - t.x
 	match part[1]:
@@ -1360,6 +1525,18 @@ func _bridge_lift(p: Vector2) -> float:
 		3:
 			return BRIDGE_LIFT * sin(PI * 0.5 * (1.0 - u))
 	return BRIDGE_LIFT
+
+
+## Auf dem Straßenfeld vor einer Kaimauer geht es die Schräge hinunter
+func _ramp_lift(p: Vector2, t: Vector2i) -> float:
+	var at := p - Vector2(t)
+	var lift := 0.0
+	for k in 4:
+		var d: Vector2i = Walker.DIRS[k]
+		var away := (1.0 - at.x if d.x > 0 else at.x) if d.x != 0 else (1.0 - at.y if d.y > 0 else at.y)
+		if away < QUAY_RAMP and city.map.in_bounds(t.x + d.x, t.y + d.y) and is_quay(t.x + d.x, t.y + d.y):
+			lift = maxf(lift, QUAY_LIFT * (1.0 - smoothstep(0.0, QUAY_RAMP, away)))
+	return lift
 
 
 ## Was Bewohner in die Winkel zwischen ihren Häusern stellen und pflanzen
@@ -1516,7 +1693,7 @@ func _process(delta: float) -> void:
 			sp.set_meta("key", key)
 			_walkers[w.id] = sp
 		elif sp.get_meta("key") != key:
-			sp.texture = Sprites.texture(key)
+			sp.texture = Sprites.lit(key)
 			sp.scale = Vector2.ONE * _figure_scale(key)
 			sp.offset = -Sprites.anchor(key)
 			sp.set_meta("key", key)
@@ -1620,6 +1797,16 @@ func _make_group(at: Vector2i) -> Array:
 	return out
 
 
+## Blickrichtung, die in Kurven weich herumschwenkt: So sieht man beim Abbiegen auch die schräge Ansicht.
+func _heading(sp: Sprite2D, to: Vector2) -> Vector2:
+	var old: Vector2 = sp.get_meta("heading", to)
+	if old.dot(to) < -0.5:
+		old = to.orthogonal()          # Kehrtwende über die Seite
+	var now := old.lerp(to, 1.0 - exp(-get_process_delta_time() * 7.0))
+	sp.set_meta("heading", now)
+	return now
+
+
 func _place_walker(sp: Sprite2D, w: Walker, key: String) -> void:
 	var moving := w.next != w.tile and w.state != Walker.State.WAIT
 	var prog := w.progress
@@ -1642,11 +1829,11 @@ func _place_walker(sp: Sprite2D, w: Walker, key: String) -> void:
 	var frames: int = e.frames
 	var frame := 0
 	if moving:
-		frame = int((w.anim + w.speed * w.pace * tick_frac) * 9.0 / PEOPLE_SCALE) % frames
+		frame = int((w.anim + w.speed * w.pace * tick_frac) * 9.0 / PEOPLE_SCALE * frames / 8.0) % frames
 	var dir := posmod(w.dir - Defs.view_turn, 4)
-	var row := 0 if dir == 0 or dir == 1 else 1
-	sp.flip_h = dir == 1 or dir == 2
-	sp.region_rect = Rect2(frame * fw, row * fh, fw, fh)
+	var row := facing_row(_heading(sp, Vector2(Walker.DIRS[dir])), e.dirs.size())
+	sp.flip_h = row[1]
+	sp.region_rect = Rect2(frame * fw, row[0] * fh, fw, fh)
 	if sp.flip_h:
 		sp.offset.x = -(fw - Sprites.anchor(key).x)
 	else:

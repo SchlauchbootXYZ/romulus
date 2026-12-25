@@ -3,6 +3,8 @@ Siegessäule, Koloss und Leuchtturm. Schauseite ist +y; alle vier Seiten sind au
 import math
 import random
 
+import bpy
+
 import buildings as bd
 import lib
 import ornaments as orn
@@ -172,7 +174,6 @@ def rider(x, y, M, s=1.0, m="bronze", h=0.34, facing=None):
     lib.box(x - 0.15 * s, y - 0.30 * s, 0, x + 0.15 * s, y + 0.30 * s, 0.05, M["travertine"], bevel=0.006)
     lib.box(x - 0.12 * s, y - 0.27 * s, 0.05, x + 0.12 * s, y + 0.27 * s, h, M["marble"], bevel=0.006)
     lib.box(x - 0.14 * s, y - 0.29 * s, h, x + 0.14 * s, y + 0.29 * s, h + 0.03, M["travertine"], bevel=0.006)
-    import bpy
     from mathutils import Matrix, Vector
     before = set(bpy.data.objects)
     bd.horse(x, y, h + 0.03, M[m], s=1.05 * s)
@@ -594,7 +595,6 @@ def temple_precinct(rng, M):
 
 def quadriga(cx, cy, top, M):
     """Vergoldetes Viergespann, Blick nach +y"""
-    import bpy
     from mathutils import Matrix, Vector
     before = set(bpy.data.objects)
     for k in range(4):

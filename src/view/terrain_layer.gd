@@ -23,6 +23,7 @@ var _mask_c_tex: ImageTexture
 const MASK_SCALE := 4
 var _reach_tex: ImageTexture
 var _overlay_dirty := false
+var _fine_ground := false
 const TRAIL_SCALE := 4
 var _trail_tex: ImageTexture
 var _trails_dirty := false
@@ -46,18 +47,12 @@ func setup(m: CityMap) -> void:
 	_mark_near(Rect2i(0, 0, n, n))
 	_near_tex = ImageTexture.create_from_image(_near_image)
 
-	var images: Array[Image] = []
-	for layer: String in GROUND_LAYERS:
-		images.append((load("res://assets/textures/ground_%s.webp" % layer) as Texture2D).get_image())
-	var arr := Texture2DArray.new()
-	arr.create_from_images(images)
-
 	var shader: Shader = Settings.shader("res://src/view/terrain.gdshader")
 	material_ref = ShaderMaterial.new()
 	material_ref.shader = shader
 	material_ref.set_shader_parameter("map_data", data_tex)
 	material_ref.set_shader_parameter("near_map", _near_tex)
-	material_ref.set_shader_parameter("ground", arr)
+	_load_ground()
 	material_ref.set_shader_parameter("noise_tex", load("res://assets/textures/noise.png"))
 	material_ref.set_shader_parameter("water_tex", load("res://assets/textures/water.png"))
 	material_ref.set_shader_parameter("flow_map", ImageTexture.create_from_image(flow_image(m)))
@@ -74,6 +69,25 @@ func setup(m: CityMap) -> void:
 	_poly.mesh = _grid(n)
 	_poly.material = material_ref
 	add_child(_poly)
+
+
+## Böden der Grafikstufe: für Ultra feiner, ohne eingemaltes Licht und mit Formbildern
+func _load_ground() -> void:
+	var fine := Settings.quality == Settings.Quality.ULTRA
+	if material_ref.get_shader_parameter("ground") and fine == _fine_ground:
+		return
+	_fine_ground = fine
+	material_ref.set_shader_parameter("ground", _stack("res://assets/hd/ground_%s.webp" if fine else "res://assets/textures/ground_%s.webp"))
+	material_ref.set_shader_parameter("ground_form", _stack("res://assets/hd/ground_%s_f.webp") if fine else null)
+
+
+static func _stack(path: String) -> Texture2DArray:
+	var images: Array[Image] = []
+	for layer: String in GROUND_LAYERS:
+		images.append((load(path % layer) as Texture2D).get_image())
+	var arr := Texture2DArray.new()
+	arr.create_from_images(images)
+	return arr
 
 
 func update_heights() -> void:
@@ -533,6 +547,7 @@ static func _tread(out: PackedByteArray, n: int, a: Vector2, b: Vector2, bend: f
 ## Übernimmt die Grafikstufe; alle Werte des Werkstoffs bleiben beim Tausch des Shaders erhalten.
 func apply_quality() -> void:
 	material_ref.shader = Settings.shader("res://src/view/terrain.gdshader")
+	_load_ground()
 	_scale = [0.5, 0.75, 1.0, 1.0][Settings.quality]
 	var coarse := _scale < 1.0
 	set_process(coarse)

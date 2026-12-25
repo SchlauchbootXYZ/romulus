@@ -19,6 +19,7 @@ static var _packed: Dictionary = {}    ## Bildauswahl und Auflösung -> NatureAt
 
 var texture: Texture2D             ## in der Grafikstufe Ultra mit den Formbildern als zweiter Lage
 var bands := PackedFloat32Array()      ## untere Grenze der Bänder ROCK, SOLID und WIND, 0..1
+var detail := PackedFloat32Array()     ## Bildpunkte je Spielpixel in jedem Band
 var _regions: Dictionary = {}          ## Bildname -> Rect2 in Bildpunkten
 var _parts: Dictionary = {}            ## Bildname -> AtlasTexture
 
@@ -48,7 +49,16 @@ func _init(wanted: Array[String]) -> void:
 	var by_kind: Array[Array] = [[], [], [], []]
 	for key: String in Sprites.entries:
 		if wanted.any(func(w: String) -> bool: return key.begins_with(w)):
-			by_kind[kind_of(key)].append([key, Sprites.image(key)])
+			by_kind[kind_of(key)].append(key)
+	# Ein Band hat nur eine Auflösung: Fehlt auch nur eines der feinen Bilder, zeigt es durchweg die älteren
+	Sprites.coarse.clear()
+	for keys: Array in by_kind:
+		if not keys.all(Sprites.is_fine):
+			for key: String in keys:
+				Sprites.coarse[key] = true
+		detail.append(1.0 / Sprites.scale_of(keys[0]) if keys else 4.0)
+		for i in keys.size():
+			keys[i] = [keys[i], Sprites.image(keys[i])]
 	# Regale: je Band nach Höhe sortiert in Zeilen gelegt
 	var y := 0
 	for list: Array in by_kind:
@@ -87,16 +97,16 @@ func _init(wanted: Array[String]) -> void:
 
 ## Die Formbilder in halber Größe an denselben Stellen. Was keines hat, behält den Wert, an dem der Shader das erkennt.
 func _shapes(size: Vector2i) -> ImageTexture:
-	var img := Image.create(size.x / 2, size.y / 2, false, Image.FORMAT_RGB8)
-	img.fill(Color8(128, 128, 255))
+	var img := Image.create(size.x / 2, size.y / 2, false, Image.FORMAT_RGBA8)
+	img.fill(Color8(128, 128, 255, 255))
 	for key: String in _regions:
-		if not Sprites.entry(key).get("relief", false):
+		if not Sprites.has_form(key):
 			continue
 		var part := (load(Sprites.relief_path(key)) as Texture2D).get_image()
 		if part.is_compressed():
 			part.decompress()
 		part.clear_mipmaps()
-		part.convert(Image.FORMAT_RGB8)
+		part.convert(Image.FORMAT_RGBA8)
 		img.blit_rect(part, Rect2i(Vector2i.ZERO, part.get_size()), Vector2i(_regions[key].position) / 2)
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)

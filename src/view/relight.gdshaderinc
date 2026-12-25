@@ -2,7 +2,13 @@
 // Alle Objekte und der Boden zeichnen sich zweimal: einmal als Form (Richtung und Höhe jeder Fläche) auf eine eigene
 // Leinwand, einmal farbig. Die Formleinwand steht auf dem Kopf, daran erkennt der Shader den Durchgang.
 
-const float LIGHT_RANGE = 3.2;      // hellster Wert der Lichtleinwand; sie speichert die Wurzel davon
+const float LIGHT_RANGE = 6.0;      // hellster Wert der Lichtleinwand; sie speichert die Wurzel davon
+const float EXPOSURE = 0.62;
+
+// Licht, das in den älteren Bildern schon steckt (Vormittag, Sonne links oben, siehe tools/art/lib.py)
+const vec3 BAKED = vec3(-0.49, 0.09, 0.867);
+const vec3 BAKED_SUN = vec3(3.30, 2.85, 2.25);
+const vec3 BAKED_SKY = vec3(0.60, 0.72, 0.95);
 
 bool is_shape_pass(mat4 canvas) {
 	return determinant(mat2(canvas[0].xy, canvas[1].xy)) < 0.0;
@@ -55,10 +61,100 @@ float ground_under(sampler2D heights, vec2 at, float size, int turn, float rise,
 	return h;
 }
 
-// Farbe unter dem Licht der Lichtleinwand; helle Stellen laufen weich aus, damit Marmor seine Zeichnung behält
-vec3 lit(sampler2D light_map, vec2 at, vec3 c) {
-	vec3 l = textureLod(light_map, at, 0.0).rgb;
-	c *= l * l * LIGHT_RANGE;
-	vec3 over = max(c - 0.78, 0.0);
-	return min(c, 0.78) + over / (1.0 + over * 2.6);
+// Offener Himmel über einer Fläche, ohne Rücksicht auf Nachbarn
+float dome(vec3 n) {
+	return 0.62 + 0.38 * n.z;
+}
+
+vec3 to_linear(vec3 c) {
+	return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878);
+}
+
+vec3 to_screen(vec3 c) {
+	return max(1.055 * pow(max(c, vec3(0.0)), vec3(0.416666667)) - 0.055, vec3(0.0));
+}
+
+// Filmkurve: Lichter laufen weich aus, Schatten behalten Farbe; dazu die Umkehrung
+vec3 film(vec3 x) {
+	return clamp(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+
+vec3 unfilm(vec3 y) {
+	y = min(y, vec3(0.93));
+	vec3 a = 2.51 - 2.43 * y;
+	vec3 b = 0.03 - 0.59 * y;
+	return (-b + sqrt(max(b * b + 4.0 * a * 0.14 * y, vec3(0.0)))) / (2.0 * a);
+}
+
+// Stoff ohne Licht aus einem Bild, in das der Vormittag schon eingemalt ist
+vec3 unlit(vec3 c, vec3 n) {
+	return unfilm(to_linear(c)) / (EXPOSURE * (BAKED_SKY * dome(n) + BAKED_SUN * max(dot(n, BAKED), 0.0)));
+}
+
+vec3 shine(sampler2D light_map, vec2 at, vec3 stuff, float open) {
+	vec4 l = textureLod(light_map, at, 0.0);
+	vec3 light = l.rgb * l.rgb * LIGHT_RANGE * mix(1.0, open, l.a);      // Alpha: Anteil des Himmelslichts
+	return to_screen(film(stuff * light * EXPOSURE));
+}
+
+// Farbe unter dem Licht der Lichtleinwand. form: Formbild an dieser Stelle; Alpha = offener Himmel bei Bildern ohne
+// eingemaltes Licht (tools/art/hd.py), 1 bei den älteren
+vec3 lit(sampler2D light_map, vec2 at, vec3 c, vec4 form) {
+	vec2 v = form.rg * 2.0 - 1.0;
+	if (form.b > 0.99 && abs(v.x) + abs(v.y) < 0.04) {
+		v = vec2(-0.05, 0.25);           // ohne Formbild, wie im Formdurchgang
+	}
+	float w = sqrt(max(1.0 - dot(v, v), 0.0));
+	vec3 n = normalize(vec3(v.x, w * 0.866 - v.y * 0.5, v.y * 0.866 + w * 0.5));
+	if (form.a < 0.992) {
+		// in der Kette aus Filmkurve und Farbstimmung gewinnen Farben an Kraft, das wird hier vorweggenommen
+		vec3 stuff = to_linear(c);
+		return shine(light_map, at, mix(vec3(dot(stuff, vec3(0.25, 0.6, 0.15))), stuff, 0.80) * 0.84, form.a / dome(n));
+	}
+	return shine(light_map, at, unlit(c, n), 1.0);
+}
+
+// Blankes Metall (tools/art/hd.py schreibt dafür überall denselben Himmelsanteil 0,8 ins Formbild): Bronze und Gold spiegeln
+// Himmel und Boden und blitzen in der Sonne. wide = Formbild aus einer gröberen Stufe, daran fallen einzelne Punkte auf,
+// deren Umgebungslicht nur zufällig passt.
+float metal_at(vec3 c, float open, float wide) {
+	float even = (1.0 - smoothstep(0.004, 0.012, abs(open - 0.8))) * (1.0 - smoothstep(0.02, 0.07, abs(wide - 0.8)));
+	float yellow = c.g / max(c.r, 0.02);
+	return even * smoothstep(1.62, 1.95, c.r / max(c.b, 0.02)) * smoothstep(0.52, 0.62, yellow) * smoothstep(0.85, 0.80, yellow);
+}
+
+vec3 lit_metal(sampler2D light_map, vec2 at, vec3 c, vec4 form, vec3 to_sun) {
+	vec2 v = form.rg * 2.0 - 1.0;
+	float w = sqrt(max(1.0 - dot(v, v), 0.0));
+	vec3 n = normalize(vec3(v.x, w * 0.866 - v.y * 0.5, v.y * 0.866 + w * 0.5));
+	const vec3 EYE = vec3(0.0, 0.866, 0.5);
+	vec4 l = textureLod(light_map, at, 0.0);
+	vec3 light = l.rgb * l.rgb * LIGHT_RANGE;
+	vec3 sky = light * l.a / dome(n);
+	vec3 sun = light * (1.0 - l.a) / max(dot(n, to_sun), 0.22);
+	vec3 r = reflect(-EYE, n);
+	float shiny = max(dot(n, normalize(to_sun + EYE)), 0.0);
+	vec3 around = mix(vec3(0.30, 0.24, 0.16), vec3(1.0), smoothstep(-0.35, 0.45, r.z)) * (sky + sun * 0.10) + sky * 0.9 * smoothstep(0.25, 0.0, abs(r.z - 0.12));
+	vec3 stuff = to_linear(c);
+	stuff = mix(vec3(dot(stuff, vec3(0.25, 0.6, 0.15))), stuff, 0.92);
+	vec3 seen = stuff * light * 0.50 + stuff * around * 0.75 + mix(stuff, vec3(0.55, 0.45, 0.30), 0.35) * sun * (pow(shiny, 14.0) * 0.9 + pow(shiny, 70.0) * 3.2);
+	return to_screen(film(seen * EXPOSURE));
+}
+
+// Flache Zeichnungen am Boden
+vec3 lit_flat(sampler2D light_map, vec2 at, vec3 c) {
+	return shine(light_map, at, unlit(c, vec3(0.0, 0.0, 1.0)), 1.0);
+}
+
+// Boden: form = feine Flächenrichtung im Bild (RG) und offener Himmel (B). Die Lichtleinwand kennt nur die große Form des
+// Geländes, darum verteilt sich das Sonnenlicht hier auf die einzelnen Steine und Halme.
+vec3 lit_ground(sampler2D light_map, vec2 at, vec3 c, vec3 form, vec3 to_sun) {
+	vec2 v = form.rg * 2.0 - 1.0;
+	float w = sqrt(max(1.0 - dot(v, v), 0.0));
+	vec3 n = normalize(vec3(v.x, w * 0.866 - v.y * 0.5, v.y * 0.866 + w * 0.5));
+	vec4 l = textureLod(light_map, at, 0.0);
+	float sun = min(max(dot(n, to_sun), 0.0) / max(to_sun.z, 0.22), 1.9);
+	float sky = form.b / 0.88;
+	vec3 light = l.rgb * l.rgb * LIGHT_RANGE * mix(sun * mix(0.6, 1.0, sky), sky, l.a);
+	return to_screen(film(unlit(c, vec3(0.0, 0.0, 1.0)) * light * EXPOSURE));
 }

@@ -56,16 +56,23 @@ uniform sampler2D height_map : filter_linear, repeat_disable;
 uniform float map_size = 128.0;
 uniform float rise = 11.0;
 uniform int view_turn = 0;
+uniform vec3 to_sun = vec3(-0.49, 0.09, 0.87);
 varying flat float shape_pass;
 varying flat float ground;
 instance uniform float foot_at = 0.0;   // Fußpunkt unter der Sortierposition des Knotens, siehe object_layer.gd
+uniform float grow = 1.0;               // Figuren sind kleiner gezeichnet, als sie gebaut wurden
 varying float tilt;             // geneigte Leitung am Hang: so viel höher liegt der Boden hier als in der Feldmitte
 varying float over_foot;        // Höhe über dem Fußpunkt, für Bilder ohne Formbild
 
-// Form statt Farbe; grow: Vergrößerung gegenüber dem Bild. Ohne Formbild steht das Bild wie ein Schild auf dem Boden.
-vec4 shape_of(vec3 g, float grow) {
+// Gespiegelte Figuren (flip_h): Dann zeigt auch die Flächenrichtung zur anderen Seite.
+vec4 mirrored(vec4 form, float step_x) {
+	return step_x < 0.0 ? vec4(1.0 - form.r, form.gba) : form;
+}
+
+// Form statt Farbe; size: Vergrößerung gegenüber dem Bild. Ohne Formbild steht das Bild wie ein Schild auf dem Boden.
+vec4 shape_of(vec3 g, float size) {
 	bool none = g.b > 0.99 && abs(g.r - 0.5) + abs(g.g - 0.5) < 0.02;
-	return none ? pack_shape(vec2(-0.05, 0.25), ground + tilt + max(over_foot, 0.0), K_THIN) : pack_shape(g.rg * 2.0 - 1.0, ground + tilt + g.b * 255.0 * grow, K_SOLID);
+	return none ? pack_shape(vec2(-0.05, 0.25), ground + tilt + max(over_foot, 0.0), K_THIN) : pack_shape(g.rg * 2.0 - 1.0, ground + tilt + g.b * 255.0 * size, K_SOLID);
 }
 #endif
 
@@ -115,7 +122,7 @@ void fragment() {
 		if (COLOR.a < 0.5 || max(COLOR.r, max(COLOR.g, COLOR.b)) < 0.03 && COLOR.a < 0.985) {
 			discard;
 		}
-		COLOR = shape_of(textureLod(NORMAL_TEXTURE, UV, 0.0).rgb, 1.0);
+		COLOR = shape_of(mirrored(textureLod(NORMAL_TEXTURE, UV, 0.0), dFdx(UV.x)).rgb, grow);
 	} else {
 #endif
 	if (flowing) {
@@ -134,7 +141,10 @@ void fragment() {
 	float l = dot(COLOR.rgb, vec3(0.3, 0.55, 0.15));
 	COLOR.rgb *= 1.0 - wet * (0.20 - 0.10 * smoothstep(0.55, 0.9, l));
 #ifdef RELIT
-		COLOR.rgb = lit(light_map, SCREEN_UV, COLOR.rgb);
+		vec4 form = mirrored(texture(NORMAL_TEXTURE, UV), dFdx(UV.x));
+		float metal = metal_at(COLOR.rgb, form.a, texture(NORMAL_TEXTURE, UV, 1.5).a);
+		vec3 plain = lit(light_map, SCREEN_UV, COLOR.rgb, form);
+		COLOR.rgb = metal > 0.01 ? mix(plain, lit_metal(light_map, SCREEN_UV, COLOR.rgb, form, to_sun), metal) : plain;
 	}
 #endif
 }

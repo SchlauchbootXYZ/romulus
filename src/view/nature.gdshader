@@ -8,6 +8,7 @@ render_mode unshaded;
 
 const float TALLEST = 4096.0;   // wie in nature_atlas.gd
 uniform vec3 bands = vec3(0.25, 0.5, 0.75);   // Grenzen der Bänder: Fels | Kleinkram | Wind | Wind mit Laub
+uniform vec4 detail = vec4(4.0, 3.0, 4.0, 4.0);   // Bildpunkte je Spielpixel in jedem Band
 uniform vec3 leaf_color = vec3(1.0);
 uniform float leaf_mix = 0.0;   // Anteil des verfärbten Laubs; bei immergrünen Arten 0
 varying flat float own;
@@ -50,7 +51,7 @@ void vertex() {
 		over_foot = foot.y - (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).y;
 	}
 	spot = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
-	enlarged = length(MODEL_MATRIX[0].xy) * (UV.y < bands.x || UV.y >= bands.y ? 4.0 : 3.0);
+	enlarged = length(MODEL_MATRIX[0].xy) * (UV.y < bands.x ? detail.x : (UV.y < bands.y ? detail.y : (UV.y < bands.z ? detail.z : detail.w)));
 #endif
 	kind = UV.y < bands.x ? 0 : (UV.y < bands.y ? 1 : (UV.y < bands.z ? 2 : 3));
 	own = 0.0;
@@ -101,7 +102,7 @@ void fragment() {
 		COLOR.rgb = mix(COLOR.rgb, light * tone, leaf * clamp(leaf_mix * (0.65 + 0.7 * fract(own * 7.0)), 0.0, 1.0));
 	}
 #ifdef RELIT
-		COLOR.rgb = lit(light_map, SCREEN_UV, COLOR.rgb);
+		COLOR.rgb = lit(light_map, SCREEN_UV, COLOR.rgb, texture(NORMAL_TEXTURE, UV));
 	}
 #endif
 }

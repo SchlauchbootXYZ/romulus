@@ -4,6 +4,7 @@ Jede Ausbaustufe hat sechs Grundrisse, ab der Hütte drei weitere mit Anbauten (
 reichen bis an den Rand der Grundfläche, damit sie ohne Lücke an der Straße stehen; Fenster haben alle vier Seiten."""
 import math
 import random
+import numpy as np
 import lib
 import materials as mt
 
@@ -24,7 +25,67 @@ def sign(x, y, M):
     lib.box(x - 0.015, y - 0.16, 0.26, x + 0.03, y + 0.16, 0.4, M["wood_light"])
 
 
+def pitched_tent(x, y, w, d, h, M, cloth, axis):
+    """Zelt aus durchhängenden Bahnen über zwei Stangen, mit Spannseilen, Heringen und aufgeschlagenem Eingang."""
+    import walkers
+    R = walkers.Rig(x, y)
+    L, B = (w, d) if axis == "x" else (d, w)      # Länge entlang des Firsts, Breite quer dazu
+    L, B = L / 2 - 0.05, B / 2 - 0.03
+
+    def at(u, v, z):      # u entlang des Firsts, v quer dazu
+        return (u, v, z) if axis == "x" else (v, u, z)
+
+    def side(k, t, q):
+        """k = -1/1 Seite, t = -1..1 entlang des Firsts, q = 0 First .. 1 Saum"""
+        ridge = h - 0.030 * (1 - t * t)
+        hang = 0.055 * h * math.sin(math.pi * q) * (1.15 - 0.4 * t * t)
+        pull = abs(math.sin((t + 1) * math.pi * 2))      # der Saum hängt zwischen den Heringen durch
+        fold = 0.006 * math.sin(t * 31 + q * 3) * q
+        z = ridge * (1 - q) - hang + 0.012 + 0.022 * pull * q
+        return at(t * L * (1 + 0.05 * q), k * (B * q + 0.004 + fold), max(z, 0.006))
+
+    n, m = 48, 14
+    for k in (-1, 1):
+        v = [R.p(*side(k, -1 + 2 * i / n, j / m)) for j in range(m + 1) for i in range(n + 1)]
+        f = [(j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i) for j in range(m) for i in range(n)]
+        lib.mesh("tent", v, f, M[cloth], smooth=True, recalc=False)
+        for i in range(1, 5):      # Nähte der Bahnen
+            t = -1 + 2 * i / 5
+            R.tube([tuple(np.add(side(k, t, q), at(0, k * 0.002, 0.003))) for q in np.linspace(0, 1, 9)], 0.0035, M[cloth], seg=5)
+        R.tube([tuple(np.add(side(k, t, 1.0), (0, 0, 0.002))) for t in np.linspace(-1, 1, 41)], 0.0055, M["canvas"], seg=5)
+        for i in range(5):      # Seile und Heringe
+            t = -1 + i / 2
+            a = side(k, t, 0.97)
+            b = at(t * L * 1.10, k * (B + 0.075), 0.0)
+            R.tube([a, b], 0.0032, M["canvas"], seg=5)
+            R.tube([tuple(np.add(b, at(0, k * 0.012, 0.028))), tuple(np.add(b, at(0, -k * 0.006, -0.01)))], 0.0055, M["wood"], seg=6)
+    R.tube([at(t * L * 1.02, 0, h - 0.030 * (1 - t * t) + 0.004) for t in np.linspace(-1, 1, 15)], 0.008, M[cloth], seg=8)
+    for e in (-1, 1):      # Stirnseiten: vorn offen mit aufgeschlagenen Bahnen, hinten geschlossen
+        R.tube([at(e * (L - 0.012), 0, 0), at(e * (L - 0.004), 0, h + 0.055)], 0.0115, M["wood"], seg=9)
+        R.tube([at(e * L, 0, h + 0.02), at(e * (L + 0.20), 0, 0.0)], 0.0032, M["canvas"], seg=5)
+        R.tube([at(e * (L + 0.215), 0, 0.030), at(e * (L + 0.195), 0, -0.01)], 0.0055, M["wood"], seg=6)
+        inner = [R.p(*at(e * (L - 0.05), v, z)) for v, z in ((-B * 0.93, 0.004), (B * 0.93, 0.004), (0, h * 0.95))]
+        lib.mesh("dark", inner, [(0, 1, 2)], M["black"], recalc=False)
+        for k in (-1, 1):
+            rows = []
+            for j in range(13):
+                q = j / 12
+                edge = B * q * 0.985
+                gap = (0.34 if e > 0 else 0.03) * q ** 0.8      # so weit steht der Eingang offen
+                hem = side(k, float(e), q)[2] - 0.004
+                rows.append([R.p(*at(e * (L - 0.006 + 0.010 * math.sin(i * 1.9) * q + (0.05 * (1 - i / 10) * q if e > 0 else 0)), k * (edge * (gap + (1 - gap) * i / 10)), hem)) for i in range(11)])
+            v = [c for r_ in rows for c in r_]
+            f = [(j * 11 + i, j * 11 + i + 1, (j + 1) * 11 + i + 1, (j + 1) * 11 + i) for j in range(12) for i in range(10)]
+            lib.mesh("tent", v, f, M[cloth], smooth=True, recalc=False)
+    # Flicken auf der Bahn
+    k = 1
+    patch = [tuple(np.add(side(k, t, q), at(0, 0.004, 0.004))) for t, q in ((-0.42, 0.42), (-0.20, 0.40), (-0.18, 0.62), (-0.40, 0.65))]
+    lib.mesh("patch", [R.p(*c) for c in patch], [(0, 1, 2, 3)], M["ochre_cloth" if cloth != "ochre_cloth" else "canvas"], recalc=False)
+
+
 def tent(x, y, w, d, h, M, cloth="canvas", axis="x"):
+    if lib.HD:
+        return pitched_tent(x, y, w, d, h, M, cloth, axis)
     if axis == "x":
         v = [(x - w / 2, y - d / 2, 0), (x + w / 2, y - d / 2, 0), (x + w / 2, y, h), (x - w / 2, y, h),
              (x - w / 2, y + d / 2, 0), (x + w / 2, y + d / 2, 0)]
@@ -43,6 +104,15 @@ def campfire(x, y, M):
     for i in range(7):
         a = i / 7 * math.tau
         lib.blob(x + math.cos(a) * 0.07, y + math.sin(a) * 0.07, 0.015, 0.025, M["stone"], disp=0.3, subdiv=1)
+    if lib.HD:
+        import walkers
+        R = walkers.Rig(x, y)
+        for i in range(5):      # angekohlte Scheite, dazwischen züngelt es
+            a = i * 1.257 + 0.3
+            R.tube([(math.cos(a) * 0.052, math.sin(a) * 0.052, 0.008), (-math.cos(a) * 0.006, -math.sin(a) * 0.006, 0.048)], 0.0095, M["wood_dark"], seg=7)
+        for i, (f, r, h, q) in enumerate(((0, 0, 0.105, 0.017), (0.016, 0.010, 0.075, 0.012), (-0.014, 0.012, 0.068, 0.012), (0.002, -0.017, 0.080, 0.013))):
+            R.tube([(f, r, 0.012), (f + 0.004, r, h * 0.35), (f - 0.004, r + 0.003, h * 0.7), (f + 0.003, r, h)], [q * 0.7, q, q * 0.55, 0.001], M["fire"], seg=8)
+        return
     lib.cone(x, y, 0.0, 0.09, 0.04, M["fire"], seg=6)
 
 
@@ -157,6 +227,13 @@ def block(L, x0, y0, x1, y1, floors=1, roof="gx", rh=None, wall=None, tiles=None
         for f in range(2, floors):
             z = f * FLOOR
             lib.box(x0 - 0.012, y0 - 0.012, z, x1 + 0.012, y1 + 0.012, z + 0.022, M[L.trim])
+    if lib.HD and h is None or lib.HD and H >= 0.48:
+        if not (floors >= 2 and shop):
+            # farbiger Sockel mit hellem Trennstrich, wie an pompejanischen Häusern
+            lib.box(x0 - 0.008, y0 - 0.008, 0.07, x1 + 0.008, y1 + 0.008, 0.155, M["plaster_red" if L.wall != "plaster_red" else "plaster_ochre"], bevel=0.002)
+            lib.box(x0 - 0.011, y0 - 0.011, 0.150, x1 + 0.011, y1 + 0.011, 0.162, M["plaster_white"], bevel=0.002)
+        if floors >= 2:
+            lib.cornice(x0, y0, x1, y1, H - 0.045, M[L.trim], out=0.034, h=0.045)
     if windows:
         for f in range(floors):
             if f == 0 and shop:

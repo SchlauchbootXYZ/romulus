@@ -343,6 +343,13 @@ func test_landscape() -> void:
 	for axis in ["x", "y"]:
 		for part in 4:
 			keys.append("bridge_%s_%d" % [axis, part])
+	for mask in 16:
+		for i in 2:
+			keys.append("quay_%d_%d" % [mask, i])
+	for kind: String in ["land", "bank", "step", "join"]:
+		for k in 4:
+			for i in 2:
+				keys.append("quay_%s_%d_%d" % [kind, k, i])
 	var props := {"reed": 3, "shore": 3, "dune": 2, "tall": 3, "shrub": 3, "blade": 6, "bloom": 12, "lantern": 1}
 	for kind: String in props:
 		for i: int in props[kind]:
@@ -1159,6 +1166,42 @@ func test_bridges_turn() -> void:
 	check(ok, "Brücken stehen in jeder Blickrichtung auf ihrem Feld")
 
 
+## Straßen im offenen Meer sind Kaimauern, über schmales Wasser führen Brücken.
+func test_quays_at_sea() -> void:
+	var c := City.create("campania")
+	var m := c.map
+	c.creative = true
+	m.trees.fill(0)
+	# ein Meer mit einer Küste bei y = 40 und ein Fluss von drei Feldern Breite
+	for y in range(20, 70):
+		for x in range(20, 70):
+			m.terrain[m.idx(x, y)] = CityMap.Terrain.DEEP if y >= 40 else CityMap.Terrain.GRASS
+			if x in [30, 31, 32]:
+				m.terrain[m.idx(x, y)] = CityMap.Terrain.DEEP
+	for y in range(40, 45):
+		m.roads[m.idx(50, y)] = 1
+	for x in range(29, 34):
+		m.roads[m.idx(x, 25)] = 1
+	var view := CityView.new()
+	add_child(view)
+	view.setup(c)
+	var o := view.objects
+	check(o.is_quay(50, 40) and o.is_quay(50, 44), "Eine Straße ins Meer wird zur Kaimauer, auch am Ufer")
+	check(o.is_bridge(31, 25) and not o.is_quay(31, 25), "Über den Fluss führt eine Brücke")
+	check(o._bridges[m.idx(50, 44)].get_meta("key").begins_with("quay_8_"), "Die Spitze der Mole hat an drei Seiten eine Wand")
+	check(o._bridge_lift(Vector2(50.5, 42.5)) == ObjectLayer.QUAY_LIFT, "Figuren gehen auf der Kaimauer")
+	var ends := func(y: int) -> Array: return o._quay_ends.get(m.idx(50, y), []).map(func(sp: Node) -> String: return sp.get_meta("key").left(11))
+	check(ends.call(40) == ["quay_bank_3"] and ends.call(42).is_empty(), "Am bloßen Ufer liegen Steine")
+	m.roads[m.idx(50, 39)] = 1
+	o._refresh_around(Rect2i(50, 39, 1, 1))
+	check(ends.call(40) == ["quay_land_3"], "Zur Straße hin neigt sich das Pflaster")
+	check(o._bridge_lift(Vector2(50.5, 39.99)) > 3.0 and o._bridge_lift(Vector2(50.5, 39.4)) == 0.0, "Figuren gehen die Schräge hinunter")
+	m.roads[m.idx(50, 44)] = 0
+	o._refresh_bridge(50, 44)
+	check(not o._bridges.has(m.idx(50, 44)) and o._bridges[m.idx(50, 43)].get_meta("key").begins_with("quay_8_"), "Nach dem Abriss schließt das nächste Feld die Mauer")
+	view.free()
+
+
 ## Jedes Gebäude hat in jeder Richtung ein Bild.
 func test_sprites_complete() -> void:
 	var missing := []
@@ -1219,6 +1262,26 @@ func test_barriers() -> void:
 	check(c.decor.barrier_at(o.x, o.y + 2) == "" and c.map.is_free(o.x, o.y + 2), "Hecke lässt sich abreißen")
 	c.demolish(o.x + 2, o.y + 2)
 	check(c.map.has_road(o.x + 2, o.y + 2) and c.decor.gate(o.x + 2, o.y + 2) == 0, "Abriss des Tors lässt die Straße stehen")
+
+
+## Ziermauern schließen an Torbögen an, Zierhecken öffnen sich für Feldwege.
+func test_garden_walls() -> void:
+	var s := _bare_city()
+	var c: City = s[0]
+	var o: Vector2i = s[1]
+	for i in 6:
+		c.place_path(o.x + 3, o.y + i)
+	for i in 7:
+		check(c.decor.place("box_hedge", o.x + i, o.y + 1), "Zierhecke lässt sich über den Feldweg ziehen")
+	check(c.decor.gate(o.x + 3, o.y + 1) == 5 and c.map.roads[c.map.idx(o.x + 3, o.y + 1)] == CityMap.PATH, "Der Feldweg führt durch einen Eingang")
+	c._recompute_roads()
+	check(c.connected(o + Vector2i(3, 0), o + Vector2i(3, 3)), "Durch den Eingang kommt man hindurch")
+	c.decor.place("archway", o.x + 3, o.y + 4)
+	for x: int in [1, 2, 4, 5]:
+		c.decor.place("garden_wall", o.x + x, o.y + 4)
+	check(c.decor.mask("garden_wall", o.x + 2, o.y + 4) == 5 and c.decor.mask("garden_wall", o.x + 4, o.y + 4) == 5, "Ziermauern gehen in den Torbogen über")
+	check(c.decor.barrier_at(o.x + 3, o.y + 4) == "archway" and not c.decor.can_place("garden_wall", o.x + 3, o.y + 4), "Die Mauer ersetzt den Torbogen nicht")
+	check(c.decor.put("deco_torch", Vector2(o) + Vector2(2.6, 2.5), 0), "Fackeln stehen auch einzeln am Wegrand")
 
 
 ## Zwei Häusergruppen beiderseits eines Torbogens auf einer langen Straße
@@ -1863,7 +1926,7 @@ func test_quality() -> void:
 		check((view.objects.nature.texture is CanvasTexture) == ultra, "Formbilder der Landschaft nur bei Ultra")
 		var b: Building = c.buildings.values()[0]
 		var strip: Sprite2D = view.objects._buildings[b.id][0]
-		check((strip.texture is CanvasTexture) == (ultra and Sprites.entry(b.sprite_key(0)).get("relief", false)), "Gebäude wechseln ihr Bild mit der Stufe")
+		check((strip.texture is CanvasTexture) == (ultra and Sprites.has_form(b.sprite_key(0))), "Gebäude wechseln ihr Bild mit der Stufe")
 	check(Passersby.target(1000, 0.0) < 1000 / Passersby.PER_CITIZENS, "Unter Hoch sind weniger Passanten unterwegs")
 	view.free()
 	Settings.quality = before
@@ -1881,8 +1944,15 @@ func test_relight_images() -> void:
 			continue
 		if not e.get("relief", false):
 			missing.append(key)
-		elif (load(Sprites.relief_path(key)) as Texture2D).get_size() != Vector2(ceilf(e.size[0] / 2.0), ceilf(e.size[1] / 2.0)):
+		elif (load("res://assets/sprites/%s_g.webp" % key) as Texture2D).get_size() != Vector2(ceilf(e.size[0] / 2.0), ceilf(e.size[1] / 2.0)):
 			wrong.append(key)
+	# die feinen Bilder der Grafikstufe Ultra (assets/hd)
+	for key: String in Sprites.fine:
+		var e: Dictionary = Sprites.fine[key]
+		if not Sprites.entries.has(key) or not ResourceLoader.exists("res://assets/hd/%s_f.webp" % key):
+			missing.append("hd/" + key)
+		elif (load("res://assets/hd/%s_f.webp" % key) as Texture2D).get_size() != Vector2(ceilf(e.size[0] / 2.0), ceilf(e.size[1] / 2.0)):
+			wrong.append("hd/" + key)
 	check(missing.is_empty(), "Alle stehenden Bilder haben ein Formbild %s" % [missing.slice(0, 5)])
 	check(wrong.is_empty(), "Formbilder sind genau halb so groß %s" % [wrong.slice(0, 5)])
 

@@ -6,5 +6,5 @@ render_mode unshaded;
 uniform sampler2D light_map : filter_linear, repeat_disable;
 
 void fragment() {
-	COLOR.rgb = lit(light_map, SCREEN_UV, COLOR.rgb);
+	COLOR.rgb = lit_flat(light_map, SCREEN_UV, COLOR.rgb);
 }

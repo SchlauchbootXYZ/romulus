@@ -1,7 +1,7 @@
 shader_type canvas_item;
 render_mode unshaded, blend_disabled;
-// Grafikstufe Ultra: Licht von Sonne, Mond und Himmel je Bildpunkt. In den Bildern steckt schon ein festes Licht von
-// links oben (tools/art/lib.py); gerechnet wird deshalb, um wie viel heller oder dunkler die Fläche jetzt wäre.
+// Grafikstufe Ultra: Licht von Sonne, Mond und Himmel je Bildpunkt, als Wurzel gespeichert. Alpha = Anteil des Himmels,
+// den Bilder mit eigener Umgebungsverdeckung danach noch dämpfen (lit() in relight.gdshaderinc).
 #include "res://src/view/relight.gdshaderinc"
 
 uniform sampler2D shape : filter_nearest, repeat_disable;
@@ -12,10 +12,6 @@ uniform float pad = 96.0;               // Rand der Formleinwand um den Bildschi
 uniform vec3 to_sun = vec3(-0.49, 0.09, 0.87);
 uniform vec3 sun_color = vec3(1.0);     // Farbe mal Stärke
 uniform vec3 sky_color = vec3(1.0);
-uniform vec3 tint = vec3(1.0);          // Helligkeit und Farbe der Tageszeit
-
-const vec3 BAKED = vec3(-0.49, 0.09, 0.867);
-const float SUN = 1.9;
 
 void fragment() {
 	vec2 uv = (UV * screen_size + pad) / shape_size;
@@ -44,11 +40,11 @@ void fragment() {
 	bool water = shape_kind(s) == K_WATER;
 	float seen = water ? mix(1.0, v.r, 0.45) : v.r;
 
-	float dome = 0.62 + 0.38 * n.z;
-	float before = dome + SUN * max(dot(n, BAKED), 0.0);
-	vec3 now = sky_color * dome * mix(0.45, 1.0, v.g) + SUN * sun_color * max(dot(n, to_sun), 0.0) * seen;
-	// Die Bilder sind bereits für den Bildschirm umgerechnet, darum wirkt der Unterschied gedämpft
-	vec3 l = pow(max(now / before, 0.0), vec3(0.70)) * mix(0.86, 1.0, v.g);
-	l = min(l, 1.75) * tint;
-	COLOR = vec4(sqrt(l / LIGHT_RANGE), 1.0);
+	vec3 sky = sky_color * dome(n) * mix(0.42, 1.0, v.g);
+	// Sonnenlicht, das von Boden und Wänden zurückkommt: hellt Schattenseiten warm auf
+	sky += sun_color * vec3(1.0, 0.82, 0.60) * 0.075 * (1.0 - 0.6 * n.z) * v.g;
+	vec3 sun = sun_color * max(dot(n, to_sun), 0.0) * seen;
+	vec3 l = sky + sun;
+	const vec3 LUM = vec3(0.25, 0.60, 0.15);
+	COLOR = vec4(sqrt(min(l / LIGHT_RANGE, vec3(1.0))), dot(sky, LUM) / max(dot(l, LUM), 0.001));
 }

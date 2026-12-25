@@ -7,6 +7,7 @@ Weltposition. Jede Oberfläche erhält Schmutz in Ecken (Umgebungsverdeckung) un
 import bpy
 
 _seed_nodes = []
+FINE = False        # Bilder der Grafikstufe Ultra (hd.py): ruhigere Ziegel, mehr Verwitterung
 
 
 def lin(c):
@@ -176,6 +177,12 @@ def plaster(color, name="plaster", damage=1.0):
     base = g.mix(g.rng(g.noise(g.pos, 3.2, 6.0), 0.3, 0.7), tuple(x * 0.80 for x in c), tuple(min(1.0, x * 1.10) for x in c))
     fine = g.noise(g.pos, 55.0, 4.0, 0.7)
     base = g.shade(base, g.rng(fine, 0.25, 0.75, 0.86, 1.08))
+    if FINE:
+        # ausgewaschene, wolkige Schichten: frischer Anstrich neben altem, unten vom Spritzwasser verfärbt
+        base = g.mix(g.rng(g.noise(g.pos, 1.5, 7.0, 0.65), 0.46, 0.60, 0.0, 0.42), base, tuple(min(1.0, x * 1.05 + 0.06) for x in c))
+        base = g.mix(g.rng(g.noise(g.scale(g.pos, (1.0, 1.0, 0.55)), 6.5, 7.0, 0.7), 0.54, 0.66, 0.0, 0.30), base, g.shade(base, 0.66))
+        splash = g.math("ADD", g.sep(g.raw_pos, 2), g.math("MULTIPLY", g.noise(g.pos, 7.0, 6.0), -0.42))
+        base = g.mix(g.rng(splash, -0.10, 0.08, 0.55, 0.0), base, lin((0.47, 0.38, 0.28)))
     # Haarrisse
     warp = g.mix(0.06, g.pos, g.noise(g.pos, 7.0), "ADD")
     crack = g.rng(g.voronoi(warp, 4.5, "DISTANCE_TO_EDGE"), 0.0, 0.022, 1.0, 0.0)
@@ -273,6 +280,9 @@ def cloth(color, name="cloth", stripes=False):
     c = lin(color)
     fold = g.noise(g.scale(g.uv, (9.0, 1.6, 1.0)), 1.0, 3.0)
     weave = g.noise(g.pos, 140.0, 2.0)
+    if FINE:        # Pflanzenfarben in der Sonne verblichen
+        grey = 0.3 * c[0] + 0.55 * c[1] + 0.15 * c[2]
+        c = tuple(0.68 * x + 0.32 * (0.6 * grey + 0.4 * k) * 1.05 for x, k in zip(c, (0.40, 0.33, 0.22)))
     base = c
     if stripes:
         s = g.math("FRACT", g.math("MULTIPLY", g.sep(g.uv, 0), 7.0))
@@ -311,6 +321,19 @@ def roof_tiles(color):
     g = Graph("roof_tiles")
     tv = g.attr("tv")
     c = lin(color)
+    if FINE:
+        # Farben wechseln von Fläche zu Fläche weich, einzelne Ziegel weichen ab; Flechten und Ruß in Bahnen
+        c = tuple(x * k for x, k in zip(c, (0.80, 0.98, 1.22)))
+        base = g.mix(g.rng(tv, 0.0, 0.9), tuple(x * 0.74 for x in c), tuple(x * 1.12 for x in c))
+        base = g.mix(g.rng(g.noise(g.pos, 1.9, 5.0), 0.38, 0.68, 0.0, 0.55), base, lin((0.72, 0.50, 0.37)))
+        base = g.mix(g.rng(tv, 0.90, 0.93, 0.0, 0.60), base, lin((0.79, 0.58, 0.42)))
+        base = g.mix(g.rng(tv, 0.05, 0.02, 0.0, 0.60), base, lin((0.36, 0.24, 0.19)))
+        base = g.shade(base, g.rng(g.noise(g.pos, 42.0, 4.0, 0.7), 0.25, 0.75, 0.80, 1.14))
+        run = g.noise(g.scale(g.uv, (9.0, 1.3, 1.0)), 1.0, 5.0, 0.6)
+        base = g.mix(g.rng(run, 0.50, 0.72, 0.0, 0.42), base, g.shade(base, 0.50))
+        lichen = g.math("MULTIPLY", g.rng(g.noise(g.pos, 13.0, 7.0, 0.7), 0.56, 0.64, 0.0, 0.55), g.rng(g.noise(g.pos, 2.1), 0.42, 0.60))
+        base = g.mix(lichen, base, lin((0.62, 0.60, 0.46)))
+        return g.finish(base, g.noise(g.pos, 60.0), 0.004, rough=0.85, grime=0.75, ground=0.0)
     base = g.mix(g.rng(tv, 0.0, 0.55), tuple(x * 0.66 for x in c), c)
     base = g.mix(g.rng(tv, 0.6, 1.0, 0.0, 0.75), base, lin((0.80, 0.50, 0.32)))
     base = g.shade(base, g.rng(g.noise(g.pos, 42.0, 4.0, 0.7), 0.25, 0.75, 0.80, 1.14))

@@ -65,12 +65,13 @@ func _apply() -> void:
 	var rain := weather.rain * clear
 	_tint.color = (Color.WHITE if day else light_at(hour)) * Color.WHITE.lerp(Color(0.74, 0.79, 0.86), rain)
 	if view.relight:
-		view.relight.set_sky(sun_hour(), _tint.color, rain)
+		view.relight.set_sky(sun_hour(), rain)
 	view.set_mood(0.0 if day else darkness(hour))
 	view.rain.visible = rain > 0.01
 	view.rain.material.set_shader_parameter("rain", rain)
 	view.terrain.set_wet(weather.wet * clear, rain)
-	view.sky.set_weather(weather.mist * clear, rain)
+	# In Ultra liegt der Frühnebel schon in der Luft (grade.gdshader), die Schwaden darüber bleiben dünn
+	view.sky.set_weather(weather.mist * clear * (0.35 if view.relight != null else 1.0), rain)
 	Audio.set_rain(rain)
 	# ohne Tageslauf steht die Sonne am frühen Nachmittag still
 	var sun := sun_hour()
