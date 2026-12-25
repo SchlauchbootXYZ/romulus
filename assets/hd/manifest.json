@@ -6269,6 +6269,1656 @@
    418
   ]
  },
+ "house_pleb_1_0": {
+  "anchor": [
+   390.0,
+   37.85
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   428
+  ]
+ },
+ "house_pleb_1_0_r1": {
+  "anchor": [
+   390.0,
+   7.24
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   398
+  ]
+ },
+ "house_pleb_1_0_r2": {
+  "anchor": [
+   390.0,
+   19.68
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   410
+  ]
+ },
+ "house_pleb_1_0_r3": {
+  "anchor": [
+   391.0,
+   7.24
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   782,
+   398
+  ]
+ },
+ "house_pleb_1_1": {
+  "anchor": [
+   390.0,
+   7.24
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   398
+  ]
+ },
+ "house_pleb_1_1_r1": {
+  "anchor": [
+   390.0,
+   35.9
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   426
+  ]
+ },
+ "house_pleb_1_1_r2": {
+  "anchor": [
+   390.0,
+   29.71
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   420
+  ]
+ },
+ "house_pleb_1_1_r3": {
+  "anchor": [
+   391.0,
+   43.82
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   782,
+   434
+  ]
+ },
+ "house_pleb_1_2": {
+  "anchor": [
+   390.0,
+   25.69
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   416
+  ]
+ },
+ "house_pleb_1_2_r1": {
+  "anchor": [
+   390.0,
+   19.02
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   410
+  ]
+ },
+ "house_pleb_1_2_r2": {
+  "anchor": [
+   390.0,
+   7.24
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   398
+  ]
+ },
+ "house_pleb_1_2_r3": {
+  "anchor": [
+   391.0,
+   7.24
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   782,
+   398
+  ]
+ },
+ "house_pleb_1_3": {
+  "anchor": [
+   390.0,
+   43.08
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   434
+  ]
+ },
+ "house_pleb_2_0": {
+  "anchor": [
+   390.0,
+   135.29
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   526
+  ]
+ },
+ "house_pleb_2_0_r1": {
+  "anchor": [
+   390.0,
+   67.73
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   458
+  ]
+ },
+ "house_pleb_2_0_r2": {
+  "anchor": [
+   390.0,
+   109.96
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   500
+  ]
+ },
+ "house_pleb_2_0_r3": {
+  "anchor": [
+   391.0,
+   43.96
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   782,
+   434
+  ]
+ },
+ "house_pleb_2_1": {
+  "anchor": [
+   390.0,
+   129.18
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   520
+  ]
+ },
+ "house_pleb_2_1_r1": {
+  "anchor": [
+   390.0,
+   69.33
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   460
+  ]
+ },
+ "house_pleb_2_1_r2": {
+  "anchor": [
+   390.0,
+   123.69
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   514
+  ]
+ },
+ "house_pleb_2_1_r3": {
+  "anchor": [
+   391.0,
+   59.2
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   782,
+   450
+  ]
+ },
+ "house_pleb_2_2": {
+  "anchor": [
+   390.0,
+   99.02
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   490
+  ]
+ },
+ "house_pleb_2_2_r1": {
+  "anchor": [
+   390.0,
+   93.01
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   484
+  ]
+ },
+ "house_pleb_2_2_r2": {
+  "anchor": [
+   390.0,
+   55.95
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   446
+  ]
+ },
+ "house_pleb_2_2_r3": {
+  "anchor": [
+   391.0,
+   61.72
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   782,
+   452
+  ]
+ },
+ "house_pleb_2_3": {
+  "anchor": [
+   390.0,
+   107.98
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   498
+  ]
+ },
+ "house_pleb_2_3_r1": {
+  "anchor": [
+   390.0,
+   39.34
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   430
+  ]
+ },
+ "house_pleb_2_3_r2": {
+  "anchor": [
+   390.0,
+   47.47
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   438
+  ]
+ },
+ "house_pleb_2_3_r3": {
+  "anchor": [
+   391.0,
+   103.91
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   782,
+   494
+  ]
+ },
+ "house_pleb_2_4": {
+  "anchor": [
+   390.0,
+   69.85
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   460
+  ]
+ },
+ "house_pleb_2_4_r1": {
+  "anchor": [
+   390.0,
+   127.29
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   518
+  ]
+ },
+ "house_pleb_2_4_r2": {
+  "anchor": [
+   390.0,
+   112.0
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   502
+  ]
+ },
+ "house_pleb_2_4_r3": {
+  "anchor": [
+   391.0,
+   121.71
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   782,
+   512
+  ]
+ },
+ "house_pleb_2_5": {
+  "anchor": [
+   390.0,
+   81.8
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   472
+  ]
+ },
+ "house_pleb_2_5_r1": {
+  "anchor": [
+   390.0,
+   131.92
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   522
+  ]
+ },
+ "house_pleb_2_5_r2": {
+  "anchor": [
+   390.0,
+   67.09
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   458
+  ]
+ },
+ "house_pleb_2_5_r3": {
+  "anchor": [
+   391.0,
+   131.92
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   782,
+   522
+  ]
+ },
+ "house_pleb_2_6": {
+  "anchor": [
+   390.0,
+   139.55
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   530
+  ]
+ },
+ "house_pleb_3_0": {
+  "anchor": [
+   390.0,
+   175.45
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   566
+  ]
+ },
+ "house_pleb_3_0_r1": {
+  "anchor": [
+   390.0,
+   151.58
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   542
+  ]
+ },
+ "house_pleb_3_0_r2": {
+  "anchor": [
+   390.0,
+   81.68
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   472
+  ]
+ },
+ "house_pleb_3_0_r3": {
+  "anchor": [
+   391.0,
+   91.57
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   782,
+   482
+  ]
+ },
+ "house_pleb_3_1": {
+  "anchor": [
+   390.0,
+   153.93
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   544
+  ]
+ },
+ "house_pleb_3_1_r1": {
+  "anchor": [
+   390.0,
+   159.13
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   550
+  ]
+ },
+ "house_pleb_3_1_r2": {
+  "anchor": [
+   390.0,
+   105.34
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   496
+  ]
+ },
+ "house_pleb_3_1_r3": {
+  "anchor": [
+   391.0,
+   177.66
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   782,
+   568
+  ]
+ },
+ "house_pleb_3_2": {
+  "anchor": [
+   390.0,
+   89.06
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   480
+  ]
+ },
+ "house_pleb_3_2_r1": {
+  "anchor": [
+   390.0,
+   75.08
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   466
+  ]
+ },
+ "house_pleb_3_2_r2": {
+  "anchor": [
+   390.0,
+   161.14
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   552
+  ]
+ },
+ "house_pleb_3_2_r3": {
+  "anchor": [
+   391.0,
+   161.2
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   782,
+   552
+  ]
+ },
+ "house_pleb_3_3": {
+  "anchor": [
+   390.0,
+   175.2
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   566
+  ]
+ },
+ "house_pleb_3_3_r1": {
+  "anchor": [
+   390.0,
+   97.74
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   488
+  ]
+ },
+ "house_pleb_3_3_r2": {
+  "anchor": [
+   390.0,
+   169.59
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   560
+  ]
+ },
+ "house_pleb_3_3_r3": {
+  "anchor": [
+   391.0,
+   105.08
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   782,
+   496
+  ]
+ },
+ "house_pleb_3_4": {
+  "anchor": [
+   390.0,
+   87.79
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   478
+  ]
+ },
+ "house_pleb_3_4_r1": {
+  "anchor": [
+   390.0,
+   161.25
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   552
+  ]
+ },
+ "house_pleb_3_4_r2": {
+  "anchor": [
+   390.0,
+   161.24
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   552
+  ]
+ },
+ "house_pleb_3_4_r3": {
+  "anchor": [
+   391.0,
+   135.64
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   782,
+   526
+  ]
+ },
+ "house_pleb_3_5": {
+  "anchor": [
+   390.0,
+   177.68
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   568
+  ]
+ },
+ "house_pleb_3_5_r1": {
+  "anchor": [
+   390.0,
+   165.12
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   556
+  ]
+ },
+ "house_pleb_3_5_r2": {
+  "anchor": [
+   390.0,
+   87.99
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   478
+  ]
+ },
+ "house_pleb_3_5_r3": {
+  "anchor": [
+   391.0,
+   115.8
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   782,
+   506
+  ]
+ },
+ "house_pleb_3_6": {
+  "anchor": [
+   390.0,
+   165.67
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   556
+  ]
+ },
+ "house_pleb_3_6_r1": {
+  "anchor": [
+   390.0,
+   105.92
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   496
+  ]
+ },
+ "house_pleb_3_6_r2": {
+  "anchor": [
+   390.0,
+   51.16
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   442
+  ]
+ },
+ "house_pleb_3_6_r3": {
+  "anchor": [
+   391.0,
+   103.51
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   782,
+   494
+  ]
+ },
+ "house_pleb_3_7": {
+  "anchor": [
+   390.0,
+   143.03
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   534
+  ]
+ },
+ "house_pleb_3_7_r1": {
+  "anchor": [
+   390.0,
+   185.51
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   576
+  ]
+ },
+ "house_pleb_3_7_r2": {
+  "anchor": [
+   390.0,
+   177.24
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   568
+  ]
+ },
+ "house_pleb_3_7_r3": {
+  "anchor": [
+   391.0,
+   139.56
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   782,
+   530
+  ]
+ },
+ "house_pleb_3_8": {
+  "anchor": [
+   390.0,
+   145.6
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   536
+  ]
+ },
+ "house_pleb_3_8_r1": {
+  "anchor": [
+   390.0,
+   145.6
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   536
+  ]
+ },
+ "house_pleb_3_8_r2": {
+  "anchor": [
+   390.0,
+   47.98
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   438
+  ]
+ },
+ "house_pleb_3_8_r3": {
+  "anchor": [
+   391.0,
+   129.69
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   782,
+   520
+  ]
+ },
+ "house_pleb_4_0": {
+  "anchor": [
+   390.0,
+   213.31
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   604
+  ]
+ },
+ "house_pleb_4_0_r1": {
+  "anchor": [
+   390.0,
+   169.4
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   560
+  ]
+ },
+ "house_pleb_4_0_r2": {
+  "anchor": [
+   390.0,
+   129.08
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   520
+  ]
+ },
+ "house_pleb_4_0_r3": {
+  "anchor": [
+   391.0,
+   211.73
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   782,
+   602
+  ]
+ },
+ "house_pleb_4_1": {
+  "anchor": [
+   390.0,
+   171.69
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   562
+  ]
+ },
+ "house_pleb_4_1_r1": {
+  "anchor": [
+   390.0,
+   157.07
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   548
+  ]
+ },
+ "house_pleb_4_1_r2": {
+  "anchor": [
+   390.0,
+   145.96
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   536
+  ]
+ },
+ "house_pleb_4_1_r3": {
+  "anchor": [
+   391.0,
+   171.33
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   782,
+   562
+  ]
+ },
+ "house_pleb_4_2": {
+  "anchor": [
+   390.0,
+   163.69
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   554
+  ]
+ },
+ "house_pleb_4_2_r1": {
+  "anchor": [
+   390.0,
+   127.86
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   518
+  ]
+ },
+ "house_pleb_4_2_r2": {
+  "anchor": [
+   390.0,
+   205.98
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   596
+  ]
+ },
+ "house_pleb_4_2_r3": {
+  "anchor": [
+   391.0,
+   207.04
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   782,
+   598
+  ]
+ },
+ "house_pleb_4_3": {
+  "anchor": [
+   390.0,
+   277.8
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   668
+  ]
+ },
+ "house_pleb_4_3_r1": {
+  "anchor": [
+   390.0,
+   183.74
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   574
+  ]
+ },
+ "house_pleb_4_3_r2": {
+  "anchor": [
+   390.0,
+   143.72
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   534
+  ]
+ },
+ "house_pleb_4_3_r3": {
+  "anchor": [
+   391.0,
+   229.9
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   782,
+   620
+  ]
+ },
+ "house_pleb_4_4": {
+  "anchor": [
+   390.0,
+   141.26
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   532
+  ]
+ },
+ "house_pleb_4_4_r1": {
+  "anchor": [
+   390.0,
+   211.91
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   602
+  ]
+ },
+ "house_pleb_4_4_r2": {
+  "anchor": [
+   390.0,
+   211.84
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   602
+  ]
+ },
+ "house_pleb_4_4_r3": {
+  "anchor": [
+   391.0,
+   143.51
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   782,
+   534
+  ]
+ },
+ "house_pleb_4_5": {
+  "anchor": [
+   390.0,
+   179.07
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   570
+  ]
+ },
+ "house_pleb_4_5_r1": {
+  "anchor": [
+   390.0,
+   179.08
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   570
+  ]
+ },
+ "house_pleb_4_5_r2": {
+  "anchor": [
+   390.0,
+   89.6
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   480
+  ]
+ },
+ "house_pleb_4_5_r3": {
+  "anchor": [
+   391.0,
+   137.75
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   782,
+   528
+  ]
+ },
+ "house_pleb_4_6": {
+  "anchor": [
+   390.0,
+   199.1
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   590
+  ]
+ },
+ "house_pleb_4_6_r1": {
+  "anchor": [
+   390.0,
+   139.31
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   530
+  ]
+ },
+ "house_pleb_4_6_r2": {
+  "anchor": [
+   390.0,
+   73.75
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   464
+  ]
+ },
+ "house_pleb_4_6_r3": {
+  "anchor": [
+   391.0,
+   135.87
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   782,
+   526
+  ]
+ },
+ "house_pleb_4_7": {
+  "anchor": [
+   390.0,
+   215.57
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   606
+  ]
+ },
+ "house_pleb_4_7_r1": {
+  "anchor": [
+   390.0,
+   165.41
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   556
+  ]
+ },
+ "house_pleb_4_7_r2": {
+  "anchor": [
+   390.0,
+   145.51
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   536
+  ]
+ },
+ "house_pleb_4_7_r3": {
+  "anchor": [
+   391.0,
+   205.13
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   782,
+   596
+  ]
+ },
+ "house_pleb_4_8": {
+  "anchor": [
+   390.0,
+   177.97
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   568
+  ]
+ },
+ "house_pleb_4_8_r1": {
+  "anchor": [
+   390.0,
+   177.96
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   568
+  ]
+ },
+ "house_pleb_4_8_r2": {
+  "anchor": [
+   390.0,
+   63.66
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   454
+  ]
+ },
+ "house_pleb_4_8_r3": {
+  "anchor": [
+   391.0,
+   151.88
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   782,
+   542
+  ]
+ },
  "house_pleb_5_0": {
   "anchor": [
    390.0,
@@ -10949,6 +12599,330 @@
    490
   ]
  },
+ "walker_cart_wheat": {
+  "anchor": [
+   104,
+   176
+  ],
+  "dirs": [
+   "se",
+   "ne",
+   "s",
+   "n",
+   "e"
+  ],
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   242,
+   226
+  ],
+  "frames": 2,
+  "res": 5,
+  "size": [
+   484,
+   1130
+  ]
+ },
+ "walker_child_0": {
+  "anchor": [
+   38,
+   88
+  ],
+  "dirs": [
+   "se",
+   "ne",
+   "s",
+   "n",
+   "e"
+  ],
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   74,
+   106
+  ],
+  "frames": 16,
+  "res": 5,
+  "size": [
+   1184,
+   530
+  ]
+ },
+ "walker_child_1": {
+  "anchor": [
+   38,
+   88
+  ],
+  "dirs": [
+   "se",
+   "ne",
+   "s",
+   "n",
+   "e"
+  ],
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   74,
+   106
+  ],
+  "frames": 16,
+  "res": 5,
+  "size": [
+   1184,
+   530
+  ]
+ },
+ "walker_child_2": {
+  "anchor": [
+   28,
+   90
+  ],
+  "dirs": [
+   "se",
+   "ne",
+   "s",
+   "n",
+   "e"
+  ],
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   56,
+   102
+  ],
+  "frames": 16,
+  "res": 5,
+  "size": [
+   896,
+   510
+  ]
+ },
+ "walker_citizen_0": {
+  "anchor": [
+   42,
+   128
+  ],
+  "dirs": [
+   "se",
+   "ne",
+   "s",
+   "n",
+   "e"
+  ],
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   82,
+   144
+  ],
+  "frames": 16,
+  "res": 5,
+  "size": [
+   1312,
+   720
+  ]
+ },
+ "walker_citizen_1": {
+  "anchor": [
+   44,
+   128
+  ],
+  "dirs": [
+   "se",
+   "ne",
+   "s",
+   "n",
+   "e"
+  ],
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   86,
+   148
+  ],
+  "frames": 16,
+  "res": 5,
+  "size": [
+   1376,
+   740
+  ]
+ },
+ "walker_citizen_2": {
+  "anchor": [
+   40,
+   128
+  ],
+  "dirs": [
+   "se",
+   "ne",
+   "s",
+   "n",
+   "e"
+  ],
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   80,
+   144
+  ],
+  "frames": 16,
+  "res": 5,
+  "size": [
+   1280,
+   720
+  ]
+ },
+ "walker_citizen_3": {
+  "anchor": [
+   40,
+   128
+  ],
+  "dirs": [
+   "se",
+   "ne",
+   "s",
+   "n",
+   "e"
+  ],
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   80,
+   144
+  ],
+  "frames": 16,
+  "res": 5,
+  "size": [
+   1280,
+   720
+  ]
+ },
+ "walker_citizen_4": {
+  "anchor": [
+   44,
+   132
+  ],
+  "dirs": [
+   "se",
+   "ne",
+   "s",
+   "n",
+   "e"
+  ],
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   92,
+   152
+  ],
+  "frames": 16,
+  "res": 5,
+  "size": [
+   1472,
+   760
+  ]
+ },
+ "walker_market_lady": {
+  "anchor": [
+   38,
+   148
+  ],
+  "dirs": [
+   "se",
+   "ne",
+   "s",
+   "n",
+   "e"
+  ],
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   76,
+   160
+  ],
+  "frames": 2,
+  "res": 5,
+  "size": [
+   152,
+   800
+  ]
+ },
+ "walker_ship": {
+  "anchor": [
+   246,
+   320
+  ],
+  "dirs": [
+   "se",
+   "ne",
+   "s",
+   "n",
+   "e"
+  ],
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   484,
+   450
+  ],
+  "frames": 4,
+  "res": 6,
+  "size": [
+   1936,
+   2250
+  ]
+ },
+ "walker_soldier": {
+  "anchor": [
+   38,
+   182
+  ],
+  "dirs": [
+   "se",
+   "ne",
+   "s",
+   "n",
+   "e"
+  ],
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   80,
+   192
+  ],
+  "frames": 2,
+  "res": 5,
+  "size": [
+   160,
+   960
+  ]
+ },
  "warehouse": {
   "anchor": [
    582.0,
@@ -11067,6 +13041,195 @@
   "size": [
    398,
    352
+  ]
+ },
+ "worker_customer": {
+  "anchor": [
+   38,
+   148
+  ],
+  "dirs": [
+   "se",
+   "ne",
+   "s",
+   "n",
+   "e"
+  ],
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   76,
+   160
+  ],
+  "frames": 2,
+  "res": 5,
+  "size": [
+   152,
+   800
+  ]
+ },
+ "worker_guard": {
+  "anchor": [
+   38,
+   182
+  ],
+  "dirs": [
+   "se",
+   "ne",
+   "s",
+   "n",
+   "e"
+  ],
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   80,
+   192
+  ],
+  "frames": 2,
+  "res": 5,
+  "size": [
+   160,
+   960
+  ]
+ },
+ "worker_talker_0": {
+  "anchor": [
+   36,
+   128
+  ],
+  "dirs": [
+   "se",
+   "ne",
+   "s",
+   "n",
+   "e"
+  ],
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   72,
+   138
+  ],
+  "frames": 2,
+  "res": 5,
+  "size": [
+   144,
+   690
+  ]
+ },
+ "worker_talker_1": {
+  "anchor": [
+   36,
+   128
+  ],
+  "dirs": [
+   "se",
+   "ne",
+   "s",
+   "n",
+   "e"
+  ],
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   72,
+   138
+  ],
+  "frames": 2,
+  "res": 5,
+  "size": [
+   144,
+   690
+  ]
+ },
+ "worker_talker_2": {
+  "anchor": [
+   38,
+   148
+  ],
+  "dirs": [
+   "se",
+   "ne",
+   "s",
+   "n",
+   "e"
+  ],
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   76,
+   160
+  ],
+  "frames": 2,
+  "res": 5,
+  "size": [
+   152,
+   800
+  ]
+ },
+ "worker_water_girl": {
+  "anchor": [
+   38,
+   148
+  ],
+  "dirs": [
+   "se",
+   "ne",
+   "s",
+   "n",
+   "e"
+  ],
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   76,
+   160
+  ],
+  "frames": 2,
+  "res": 5,
+  "size": [
+   152,
+   800
+  ]
+ },
+ "worker_worshipper": {
+  "anchor": [
+   36,
+   128
+  ],
+  "dirs": [
+   "se",
+   "ne",
+   "s",
+   "n",
+   "e"
+  ],
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   72,
+   138
+  ],
+  "frames": 2,
+  "res": 5,
+  "size": [
+   144,
+   690
   ]
  }
 }

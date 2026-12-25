@@ -645,8 +645,8 @@ vec3 sea(vec2 at, vec2 slope, vec3 bed, float k, float d, float open, float foam
 	float height_of_sun = max(to_sun.z, 0.15);
 
 	// Licht geht zweimal durchs Wasser; Rot ist zuerst weg, danach bleibt die Farbe der Schwebstoffe
-	float thick = 0.10 + mix(1.0, 0.44, open) * k * k + 5.5 * d;
-	vec3 through = exp(-thick * mix(vec3(1.30, 0.80, 1.35), vec3(2.05, 0.60, 0.42), open));
+	float thick = 0.10 + mix(1.0, 0.62, open) * k * k + 5.5 * d;
+	vec3 through = exp(-thick * mix(vec3(1.30, 0.80, 1.35), vec3(1.80, 0.80, 0.46), open));
 	vec3 haze = mix(vec3(0.020, 0.040, 0.020), mix(vec3(0.008, 0.033, 0.058), vec3(0.006, 0.026, 0.056), smoothstep(0.0, 0.40, d)), open);
 	bed = mix(vec3(dot(bed, vec3(0.3, 0.55, 0.15))), bed, 0.75);
 	vec3 below = to_linear(min(bed, vec3(0.85))) * mix(0.60, mix(0.52, 0.80, smoothstep(0.0, 0.45, k)), open) * through + haze * (1.0 - through) * (1.0 + 0.9 * dot(n.xy, to_sun.xy) / height_of_sun * seen);
@@ -1069,6 +1069,24 @@ void fragment() {
 #ifndef RELIT
 			stones.rgb *= vec3(0.98, 0.91, 0.82);
 #endif
+#ifdef RELIT
+			vec3 stone_form = textureGrad(ground_form, vec3(uv, L_PAVING), dx, dy).rgb;
+			// In Flecken ist mit kleineren Steinen nachgepflastert, so fällt die Wiederholung nicht auf
+			float mended = texture(noise_tex, p * 0.093 + 0.41).g + (texture(noise_tex, p * 0.71).r - 0.5) * 0.22;
+			mended = smoothstep(0.50, 0.53, mended);
+			if (mended > 0.0) {
+				const vec2 SMALL = vec2(-1.3, 1.3);
+				vec3 at_small = vec3(uv * SMALL + 0.37, L_PAVING);
+				stones = mix(stones, textureGrad(ground, at_small, dx * SMALL, dy * SMALL), mended);
+				vec3 small_form = textureGrad(ground_form, at_small, dx * SMALL, dy * SMALL).rgb;
+				stone_form = mix(stone_form, vec3(1.0 - small_form.r, small_form.gb), mended);      // gespiegelt verlegt
+			}
+			// Begangene Stellen sind hell getreten, stille Winkel dunkel, in deren Fugen wächst Gras
+			float trodden = texture(noise_tex, p * 0.061 + 0.17).b * 0.6 + texture(noise_tex, p * 0.19).r * 0.4 + 0.22 * smoothstep(0.15, 0.55, kerb) - 0.08;
+			stones.rgb = mix(vec3(dot(stones.rgb, vec3(0.3, 0.55, 0.15))), stones.rgb, 0.72) * vec3(1.0, 1.0, 0.99);
+			stones.rgb *= mix(vec3(0.76, 0.77, 0.80), vec3(1.07, 1.05, 1.02), smoothstep(0.34, 0.66, trodden));
+			stones.rgb = mix(stones.rgb, vec3(0.20, 0.25, 0.09) * (0.8 + 0.5 * nz_fine.g), smoothstep(0.42, 0.22, stones.a) * smoothstep(0.52, 0.40, trodden) * 0.75);
+#endif
 			// stellenweise liegt Erde über den Steinen
 			float silt = 0.75 * smoothstep(0.56, 0.74, nz_fine.r * 0.55 + nz.g * 0.45 + (earth_s.a - 0.5) * 0.12);
 			vec3 road = mix(stones.rgb, earth, silt);
@@ -1080,7 +1098,7 @@ void fragment() {
 			FORM(bare);
 			col = mix(col, road, laid);
 #ifdef RELIT
-			soil_form = mix(textureGrad(ground_form, vec3(uv, L_PAVING), dx, dy).rgb, soil_form, silt);
+			soil_form = mix(stone_form, soil_form, silt);
 			FORM(laid);
 #endif
 		}
