@@ -68,7 +68,7 @@ func _start_scripted() -> void:
 			for p in c.trade.routes.keys().slice(0, 4):
 				c.trade.open_route(p)
 	# Schaustücke: Garten mit allem Zierrat, Regierungsviertel, Hafen
-	var shows := {"garden": DemoBuilder.garden, "parterre": DemoBuilder.parterre, "hillside": DemoBuilder.hillside, "monuments": DemoBuilder.monuments, "harbour": DemoBuilder.harbour, "oldtown": func(town: City) -> Vector2i: return DemoBuilder.oldtown(town), "quarter": DemoBuilder.quarter, "mole": func(town: City) -> Vector2i: return DemoBuilder.mole(town, DemoBuilder.harbour(town)), "sacred": DemoBuilder.sacred_way}
+	var shows := {"garden": DemoBuilder.garden, "parterre": DemoBuilder.parterre, "hillside": DemoBuilder.hillside, "monuments": DemoBuilder.monuments, "harbour": DemoBuilder.harbour, "oldtown": func(town: City) -> Vector2i: return DemoBuilder.oldtown(town), "quarter": DemoBuilder.quarter, "mole": func(town: City) -> Vector2i: return DemoBuilder.mole(town, DemoBuilder.harbour(town)), "sacred": DemoBuilder.sacred_way, "village": DemoBuilder.village, "country": DemoBuilder.country}
 	for part: String in shows:
 		if Game.args.has(part):
 			var at: Vector2i = shows[part].call(c)

@@ -335,7 +335,7 @@ static func oldtown(city: City, mid := Vector2i(-1, -1), wanted: Array = OLDTOWN
 				city.place(["meadow", "flowerbed", "hedge", "plant_olive", "garden"][pick % 5], x, y, true)
 	for b: Building in city.buildings.values():
 		if b.is_house() and b.level == 0:
-			b.level = clampi(7 - int(b.center().distance_to(mid) / 3.6) + int(hash(b.id) % 3) - 1, lowest, 7)
+			b.level = clampi(7 - int(b.center().distance_to(mid) / 3.6) + int(hash(b.id) % 3) - 1, lowest, 3 if b.type == "villa" else 7)
 			b.pop = int(b.capacity() * 0.9)
 			for g: String in Defs.HOUSE_SERVICES:
 				b.services[g] = 900
@@ -457,6 +457,31 @@ static func quarter(city: City) -> Vector2i:
 	oldtown(city, best, WANTED, 5)
 	mole(city, port)
 	return best
+
+
+## Junge Siedlung: alle Wohnstufen vom Zelt bis zum Steinhaus, dazwischen Villen
+static func village(city: City) -> Vector2i:
+	const WANTED := ["villa", "well", "villa", "market", "villa", "temple_ceres", "villa", "well", "doctor", "villa", "school", "villa", "granary"]
+	var mid := oldtown(city, Vector2i(-1, -1), WANTED, 1)
+	for b: Building in city.buildings.values():
+		if b.is_house():
+			var far := int(b.center().distance_to(mid))
+			b.level = 1 + b.id % 3 if b.type == "villa" else clampi(5 - far / 4 + absi(hash(b.id)) % 3 - 1, 1, 4)
+			b.pop = int(b.capacity() * 0.9)
+			city.building_updated.emit(b)
+	return mid
+
+
+## Felder, Höfe und Werkstätten vor der Stadt
+static func country(city: City) -> Vector2i:
+	const WANTED := ["farm_wheat", "mill", "farm_vines", "winery", "bakery", "farm_olives", "oil_press", "pottery", "farm_vegetables", "smithy", "sheep_farm", "weaver", "carpenter", "pig_farm", "fullery", "smelter",
+			"charcoal_kiln", "farm_wheat", "farm_vines", "warehouse", "farm_olives"]
+	var mid := oldtown(city, Vector2i(-1, -1), WANTED, 2)
+	for b: Building in city.buildings.values():
+		if b.kind == "farm":
+			b.progress = 45.0 + 12.0 * float(b.id % 5)
+			city.building_updated.emit(b)
+	return mid
 
 
 ## Eine Straße ins offene Meer, am Ende abgewinkelt, so nah am Hafen wie möglich. Liefert ihre Mitte.
