@@ -758,6 +758,22 @@ void fragment() {
 	// etwas beruhigt, damit Gebäude und Wege sich klar abheben
 	vec3 col = mix(mix(vec3(0.440, 0.468, 0.222), vec3(0.392, 0.468, 0.200), fert), g.rgb, 0.80);
 
+#ifdef RELIT
+	// Halmspitzen fangen Licht, am Grund ist es dunkel; dazu Büschel und kleine Blüten, die nur von nah zu sehen sind
+	float tuft = smoothstep(0.36, 0.64, texture(noise_tex, p * 0.47).g * 0.6 + texture(noise_tex, p * 1.7 + 0.3).r * 0.4);
+	col *= mix(0.70, 1.26, g.a) * mix(vec3(0.88, 0.92, 0.94), vec3(1.07, 1.03, 0.94), tuft);
+	col = mix(vec3(dot(col, vec3(0.3, 0.55, 0.15))), col, 0.90);
+	float close = 1.0 - smoothstep(0.25, 0.60, (abs(dFdx(p.x)) + abs(dFdy(p.x))) * 26.0);
+	if (close > 0.0) {
+		vec2 fc = floor(p * 26.0);
+		float pick = hash12(fc);
+		float bloom = smoothstep(0.52, 0.70, texture(noise_tex, p * 0.13 + 0.6).b * 0.7 + 0.3 * tuft);
+		vec2 off = fract(p * 26.0) - 0.5 - (vec2(hash12(fc + 7.3), hash12(fc + 2.9)) - 0.5) * 0.5;
+		float dot_w = smoothstep(0.17, 0.10, length(off)) * step(pick, 0.05 + 0.13 * bloom) * close;
+		col = mix(col, pick < 0.02 ? vec3(0.80, 0.68, 0.24) : (pick < 0.03 ? vec3(0.62, 0.45, 0.68) : vec3(0.86, 0.85, 0.76)), dot_w * 0.85);
+	}
+#endif
+
 	// satter Boden trägt dichtes, dunkles Grün
 	col *= mix(vec3(1.0), vec3(0.80, 0.93, 0.78), fert);
 	// karger Boden: ausgeblichenes, schütteres Gras, dazwischen blanke Erde

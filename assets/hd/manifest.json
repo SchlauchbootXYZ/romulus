@@ -14039,6 +14039,33 @@
    1180
   ]
  },
+ "walker_cart_clothes": {
+  "anchor": [
+   104,
+   176
+  ],
+  "dirs": [
+   "se",
+   "ne",
+   "s",
+   "n",
+   "e"
+  ],
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   242,
+   236
+  ],
+  "frames": 16,
+  "res": 5,
+  "size": [
+   3872,
+   1180
+  ]
+ },
  "walker_cart_wheat": {
   "anchor": [
    104,
