@@ -73,7 +73,8 @@ func _start_scripted() -> void:
 		if Game.args.has(part):
 			var at: Vector2i = shows[part].call(c)
 			if not Game.args.has("camera"):
-				Game.args["camera"] = "%d,%d" % [at.x, at.y]
+				var pan := Game.arg("pan", "0,0").split(",")
+				Game.args["camera"] = "%d,%d" % [at.x + int(pan[0]), at.y + int(pan[1])]
 	if Game.args.has("place"):       # einzelne Gebäude: --place=stadium:40:52,farm_wheat:46:52
 		for item in Game.arg("place").split(","):
 			var part := item.split(":")

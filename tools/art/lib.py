@@ -216,7 +216,7 @@ def M():
         "wood": mt.wood((0.46, 0.31, 0.18)),
         "wood_light": mt.wood((0.66, 0.49, 0.30), "wood_light"),
         "wood_dark": mt.wood((0.29, 0.19, 0.11), "wood_dark", plank=0.045),
-        "straw": mt.straw((0.74, 0.60, 0.36)),
+        "straw": mt.straw((0.62, 0.53, 0.37) if HD else (0.74, 0.60, 0.36)),
         "tiles": mt.roof_tiles((0.66, 0.35, 0.22)),
         "tiles_dark": mt.roof_tiles((0.55, 0.27, 0.18)),
         "bronze": mat("bronze", (0.55, 0.38, 0.18), rough=0.35, metallic=0.9, noise=0.35, scale=18),
