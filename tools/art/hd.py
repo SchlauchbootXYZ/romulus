@@ -12,6 +12,7 @@ Die Szenen kommen aus denselben Skripten wie die übrigen Bilder; ein einziger C
     HD_KEEP=1 python tools/art/hd.py …                           # lässt stehen, was im Verzeichnis schon verzeichnet ist
     python tools/art/hd.py --index                               # danach, vor dem Import in Godot
 """
+import json
 import os
 import re
 import sys
@@ -283,6 +284,31 @@ def import_rules(files):
                 out.write(IMPORT % (f, 0, "false" if form else "true"))
 
 
+def level():
+    """Alle Stellungen eines Schöpfrads bekommen dieselbe Bildgröße: Im Spiel wechselt nur das Bild, nicht sein Platz."""
+    with open(OUT + "manifest.json") as f:
+        data = json.load(f)
+    for suffix in ("", "_r1", "_r2", "_r3"):
+        keys = [k for k in ["waterwheel" + suffix] + ["waterwheel_f%d%s" % (i, suffix) for i in range(1, 8)] if k in data]
+        above = max((data[k]["anchor"][1] for k in keys), default=0)
+        tall = max((data[k]["size"][1] for k in keys), default=0)
+        for k in keys:
+            e = data[k]
+            top, more = int(round(above - e["anchor"][1])), tall - e["size"][1]
+            if more <= 0:
+                continue
+            for file, y, n in ((k + ".webp", top, more), (k + "_f.webp", top // 2, more // 2)):
+                with Image.open(OUT + file) as im:
+                    im = im.convert("RGBA")
+                big = Image.new("RGBA", (im.width, im.height + n), im.getpixel((0, 0)))
+                big.paste(im, (0, y))
+                big.save(OUT + file, lossless=True, quality=60, method=4, exact=True)
+            e["anchor"][1] = round(e["anchor"][1] + top, 2)
+            e["size"][1] = tall
+    with open(OUT + "manifest.json", "w") as f:
+        json.dump(data, f, indent=1, sort_keys=True)
+
+
 def index():
     """Einmal nach mehreren Läufen: Importregeln ergänzen und Himmelswerte begrenzen."""
     names = sorted(f for f in os.listdir(OUT) if f.endswith(".webp"))
@@ -293,6 +319,7 @@ def index():
             if a[..., 3].max() > 247:
                 a[..., 3] = np.minimum(a[..., 3], 247)
                 Image.fromarray(a, "RGBA").save(OUT + f, lossless=True, quality=60, method=4, exact=True)
+    level()
     import_rules(names)
     print(len(names), "Dateien,", sum(os.path.getsize(OUT + f) for f in names) // 1000000, "MB")
 

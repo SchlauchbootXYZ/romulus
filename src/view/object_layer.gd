@@ -213,8 +213,9 @@ func _wheel_frames(key: String) -> Array:
 	if not _wheels.has(key):
 		var out := [Sprites.lit(key)]
 		for i in range(1, WHEEL_FRAMES):
-			var tex := Sprites.texture(key.replace("waterwheel", "waterwheel_f%d" % i))
-			if out[0] is CanvasTexture:     # Ultra: ein Formbild für alle Stellungen
+			var turned := key.replace("waterwheel", "waterwheel_f%d" % i)
+			var tex := Sprites.lit(turned) if Sprites.is_fine(turned) else Sprites.texture(turned)
+			if out[0] is CanvasTexture and not tex is CanvasTexture:     # ein Formbild für alle Stellungen
 				var c := CanvasTexture.new()
 				c.diffuse_texture = tex
 				c.normal_texture = out[0].normal_texture
