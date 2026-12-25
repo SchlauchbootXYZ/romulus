@@ -75,6 +75,7 @@ func place(x: int, y: int) -> bool:
 	city.spend(cost, "construction")
 	city.use_materials(need)
 	map.aqueducts[map.idx(x, y)] = DRY
+	city.decor.clear_misfits(x, y)
 	city.tiles_changed.emit(Rect2i(x, y, 1, 1))
 	recompute()
 	return true

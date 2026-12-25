@@ -49,6 +49,8 @@ func open(tab: String) -> void:
 func _center() -> void:
 	var vs := get_parent_area_size()
 	position = ((vs - size) * 0.5).round()
+	# möglichst nicht über Übersichtskarte und Baumenü
+	position.x = clampf(position.x, 0.0, maxf(0.0, vs.x - Hud.SIDE_WIDTH - size.x))
 
 
 func _process(delta: float) -> void:
@@ -56,7 +58,8 @@ func _process(delta: float) -> void:
 		return
 	_center()
 	_timer -= delta
-	if _timer <= 0.0 and not get_global_rect().has_point(get_global_mouse_position()):
+	# nicht unter dem Mauszeiger und nicht, während ein Regler gezogen wird
+	if _timer <= 0.0 and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not get_global_rect().has_point(get_global_mouse_position()):
 		_timer = 1.0
 		_refresh()
 

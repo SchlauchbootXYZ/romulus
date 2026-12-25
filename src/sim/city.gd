@@ -394,7 +394,9 @@ func _shore_side(x: int, y: int, s: int) -> String:
 				if not map.in_bounds(tx, ty):
 					ok = false
 				elif on_edge:
-					if not map.is_water(tx, ty) or map.occupant[map.idx(tx, ty)] != 0:
+					# auch über Wasser kann schon etwas stehen: eine Brücke oder ein Aquädukt
+					var i := map.idx(tx, ty)
+					if not map.is_water(tx, ty) or map.occupant[i] != 0 or map.roads[i] != 0 or map.aqueducts[i] != 0:
 						ok = false
 				elif not map.is_free(tx, ty) or not map.is_flat(tx, ty):
 					ok = false
@@ -563,8 +565,10 @@ func restore_building(d: Dictionary) -> Building:
 	b.walker_ids.clear()
 	b.incoming = 0
 	b.pending_pop = 0
+	var rot := b.rot
 	_occupy(b)
 	_update_access(b)
+	b.rot = rot      # steht wieder genau so da wie vorher
 	buildings[b.id] = b
 	_desir_dirty = true
 	_labor_dirty = true
@@ -789,6 +793,8 @@ func _pave(x: int, y: int, surface: int, cost: int) -> bool:
 		road_grid.set_point_solid(Vector2i(x, y), false)
 		_roads_dirty = true
 		decor.open_kerbs(x, y)
+		for d: Vector2i in [Vector2i.ZERO] + Walker.DIRS:
+			decor.clear_misfits(x + d.x, y + d.y)
 	tiles_changed.emit(Rect2i(x - 1, y - 1, 3, 3))
 	return true
 

@@ -3,10 +3,12 @@ extends Control
 ## Fotomodus: blendet die Oberfläche aus. Eine schmale Leiste stellt Tageszeit und Wetter ein und speichert Bilder.
 
 const WEATHER := [["Klar", Vector3(0.0, 0.0, 0.0)], ["Nebel", Vector3(0.0, 0.2, 0.9)], ["Nach dem Regen", Vector3(0.0, 1.0, 0.15)], ["Regen", Vector3(1.0, 1.0, 0.2)]]
+const KEYS := ["cam_left", "cam_right", "cam_up", "cam_down", "view_left", "view_right", "rotate_left", "rotate_right", "toggle_pause", "speed_up", "speed_down"]
 
 var hud: Hud
 var _bar: PanelContainer
 var _hour: HSlider
+var _halt: CheckBox
 var _clock: Label
 var _note: Label
 var _hour_before := 0.0
@@ -51,17 +53,20 @@ func setup(h: Hud) -> void:
 		sky.add_item(w[0])
 	sky.item_selected.connect(func(i: int): hud.view.day.held_weather = WEATHER[i][1])
 	row.add_child(sky)
-	var play := CheckBox.new()
-	play.text = "Stadt anhalten"
-	play.focus_mode = Control.FOCUS_NONE
-	play.toggled.connect(func(on: bool): Game.set_speed(0 if on else maxi(_speed_before, 1)))
-	row.add_child(play)
+	_halt = CheckBox.new()
+	_halt.text = "Stadt anhalten"
+	_halt.focus_mode = Control.FOCUS_NONE
+	_halt.toggled.connect(func(on: bool): Game.set_speed(0 if on else maxi(_speed_before, 1)))
+	row.add_child(_halt)
 	row.add_child(UITheme.button("Bild speichern", save_picture))
 	row.add_child(UITheme.button("Beenden (Esc)", close))
 	_note = UITheme.label("", "Value")
 	_note.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	_note.add_theme_constant_override("outline_size", 5)
 	add_child(_note)
+	get_viewport().size_changed.connect(func() -> void:
+		if visible:
+			_arrange())
 
 
 func open() -> void:
@@ -77,6 +82,7 @@ func open() -> void:
 	var day := hud.view.day
 	_hour_before = day.hour
 	_speed_before = Game.speed_index
+	_halt.set_pressed_no_signal(_speed_before == 0)
 	day.held = true
 	_note.text = ""
 	_hour.set_value_no_signal(day.hour)
@@ -128,7 +134,14 @@ func save_picture() -> void:
 	Audio.play("click")
 
 
+## Solange der Fotomodus läuft, bleiben nur Kamera, Drehen und Tempo bedienbar; Klicks bauen oder wählen nichts aus.
 func _unhandled_input(event: InputEvent) -> void:
-	if visible and (event.is_action_pressed("cancel") or event.is_action_pressed("photo_mode")):
+	if not visible:
+		return
+	if event.is_action_pressed("cancel") or event.is_action_pressed("photo_mode"):
 		close()
-		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton:
+		hud.view.camera.handle_input(event)
+	elif not event is InputEventKey or KEYS.any(func(k: String) -> bool: return event.is_action(k)):
+		return
+	get_viewport().set_input_as_handled()

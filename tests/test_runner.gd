@@ -1452,6 +1452,11 @@ func test_terrace() -> void:
 					flat = flat and m.is_flat(tx, ty) and m.is_free(tx, ty)
 			check(flat, "Terrasse ist eben und bebaubar")
 			var w := m.size + 1
+			var corners := true
+			for q: Vector2i in [r.position, Vector2i(r.end.x, r.position.y), Vector2i(r.position.x, r.end.y), r.end]:
+				var away := Vector2i(-1 if q.x == r.position.x else 1, -1 if q.y == r.position.y else 1)
+				corners = corners and absi(m.heights[(q.y + away.y) * w + q.x + away.x] - level) <= Relief.UNIT
+			check(corners, "Auch schräg neben der Ecke nur ein Schritt")
 			var steep := 0
 			for hy in m.size:
 				for hx in m.size:
@@ -1512,6 +1517,100 @@ func test_history() -> void:
 	check(c.decor.props.size() == 1, "Deko kommt wieder")
 	h.begin("Nichts")
 	check(not h.commit(), "Ohne Änderung entsteht kein Eintrag")
+
+
+## Wer schon vor der eigenen Tür zu einem Brand gerufen wird, läuft hin, statt erst seinen Rundgang zu gehen
+func test_vigil_at_the_door() -> void:
+	var c := City.create("tiber")
+	DemoBuilder.build(c, 3)
+	run_months(c, 2)
+	var called := 0
+	for p: Building in c.buildings.values():
+		if p.type != "prefecture" or not c.has_access(p):
+			continue
+		var w := c.walker_ai._spawn("prefect", "roam", p, p.access)
+		w.service = "fire"
+		var near: Building = null
+		for id in c.walker_ai._served_from(c.map.idx(w.tile.x, w.tile.y)):
+			var b: Building = c.buildings[id]
+			if b != p and b.burning == 0 and c.has_access(b):
+				near = b
+		if near == null:
+			continue
+		near.burning = 100
+		c.walker_ai._start_tour(w)
+		var goal: Vector2i = w.path[-1] if not w.path.is_empty() else w.tile
+		check(w.role == "fire" and w.target == near.id and goal == near.access, "Der Vigil geht sofort zum Brand")
+		near.burning = 0
+		called += 1
+	check(called > 0, "Es gab einen Brand neben einer Wache")
+
+
+func test_shore_keeps_bridges() -> void:
+	var c := City.create("tiber")
+	var m := c.map
+	var tried := 0
+	for y in range(4, m.size - 6):
+		for x in range(4, m.size - 6):
+			var spot := c.can_place("jetty", x, y, true)
+			if tried >= 5 or not spot.ok:
+				continue
+			tried += 1
+			var at := Vector2i(x + (1 if spot.side == "px" else 0), y + (1 if spot.side == "py" else 0))
+			for layer: PackedByteArray in [m.roads, m.aqueducts]:
+				layer[m.idx(at.x, at.y)] = 1
+				check(not c.can_place("jetty", x, y, true).ok or c.can_place("jetty", x, y, true).side != spot.side, "Kein Steg auf einer Brücke")
+				layer[m.idx(at.x, at.y)] = 0
+	check(tried == 5, "Es gab Ufer zum Prüfen")
+
+
+## Deko weicht, wenn unter ihr gebaut wird
+func test_props_give_way() -> void:
+	var s := _bare_city()
+	var c: City = s[0]
+	var o: Vector2i = s[1]
+	for k in 3:
+		check(c.decor.put("deco_urn", Vector2(o) + Vector2(1.5 + k * 2, 1.5), 0), "Urne steht")
+	c.place_road(o.x + 1, o.y + 1)
+	check(c.decor.props.size() == 2, "Unter einer neuen Straße verschwindet die Urne")
+	check(c.decor.place("basin", o.x + 3, o.y + 1) and c.decor.props.size() == 1, "In einem neuen Becken steht keine Urne")
+	c.map.aqueducts[c.map.idx(o.x + 5, o.y + 1)] = Aqueducts.DRY
+	c.decor.clear_misfits(o.x + 5, o.y + 1)
+	check(c.decor.props.is_empty(), "Unter einem Aquädukt steht keine Urne")
+	c.decor.put("deco_urn", Vector2(o) + Vector2(3.9999, 4.5), 0)
+	check(c.decor.props.size() == 1 and Vector2i(floori(c.decor.props[0].x), floori(c.decor.props[0].y)) == o + Vector2i(4, 4), "Gespeichert wird der geprüfte Ort")
+
+
+func test_undo_after_fire() -> void:
+	var s := _bare_city()
+	var c: City = s[0]
+	var o: Vector2i = s[1]
+	c.history.begin("Häuser")
+	var a := c.place("house", o.x, o.y)
+	c.place("house", o.x + 4, o.y)
+	c.history.commit()
+	c.remove_building(a, true)
+	c.history.undo()
+	check(c.treasury == 5000 - int(a.def.cost), "Für Abgebranntes gibt es beim Rückgängigmachen nichts zurück (%d)" % c.treasury)
+
+
+func test_settings_apply_at_once() -> void:
+	var before := Settings.edge_scroll
+	var view := CityView.new()
+	add_child(view)
+	view.setup(City.create("tiber"))
+	for on: bool in [true, false, true]:
+		Settings.edge_scroll = on
+		Settings.changed.emit()
+		check(view.camera.edge_scroll == on, "Scrollen am Rand folgt jeder Änderung")
+	view.free()
+	Settings.edge_scroll = before
+	for e: Array in [["speed_up", KEY_PLUS], ["speed_down", KEY_MINUS]]:
+		var key := InputEventKey.new()
+		key.keycode = e[1]
+		key.physical_keycode = KEY_BRACKETRIGHT if e[1] == KEY_PLUS else KEY_SLASH      # deutsche Tastatur
+		key.pressed = true
+		check(key.is_action_pressed(e[0]), "Plus und Minus gelten nach ihrer Beschriftung")
 
 
 func test_blueprint() -> void:

@@ -106,9 +106,4 @@ func _load_page() -> void:
 
 
 func _settings_page() -> void:
-	var p := SettingsPanel.new()
-	Settings.changed.connect(func():
-		if is_instance_valid(hud):
-			hud.view.camera.edge_scroll = Settings.edge_scroll
-			hud.view.terrain.set_grid(Settings.show_grid), CONNECT_ONE_SHOT)
-	_sub_page(p)
+	_sub_page(SettingsPanel.new())

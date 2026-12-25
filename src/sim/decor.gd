@@ -159,6 +159,7 @@ func place(type: String, x: int, y: int) -> bool:
 		map.gates[i] = Defs.PASS_SERVICES if type == ARCH else 0
 		if type == ARCH:
 			city.gates_changed()
+	clear_misfits(x, y)
 	_touch(x, y)
 	return true
 
@@ -170,6 +171,7 @@ func remove(x: int, y: int) -> void:
 	if map.gates[i] != 0:
 		map.gates[i] = 0
 		city.gates_changed()
+	clear_misfits(x, y)
 	_touch(x, y)
 
 
@@ -237,6 +239,8 @@ func pave(type: String, x: int, y: int) -> bool:
 # ================================================================ Terrassen
 ## Höhe, auf die eine Terrasse gelegt wird: die des Feldes, an dem das Ziehen beginnt
 func level_at(x: int, y: int) -> int:
+	x = clampi(x, 0, map.size - 1)      # das Ziehen darf außerhalb der Karte beginnen
+	y = clampi(y, 0, map.size - 1)
 	var w := map.size + 1
 	var i := y * w + x
 	return mini(mini(map.heights[i], map.heights[i + 1]), mini(map.heights[i + w], map.heights[i + w + 1]))
@@ -281,7 +285,8 @@ func _grade(r: Rect2i, level: int, snap: int) -> Dictionary:
 			var off := map.heights[q.y * w + q.x] - level
 			if snap > 1:
 				off = signi(off) * ((absi(off) * 2 + snap - 1) / (2 * snap)) * snap
-			low[k] = level + clampi(off, -MOST * (dx + dy), MOST * (dx + dy))
+			# auch schräg gegenüber nur ein Schritt: Bei zweien stünde neben der Ecke der Mauer ein loses Stück
+			low[k] = level + clampi(off, -MOST * maxi(dx, dy), MOST * maxi(dx, dy))
 			high[k] = low[k]
 	for turn in 2:
 		for step in span.x * span.y:
@@ -399,8 +404,13 @@ func _is_edge(x: int, y: int) -> bool:
 
 # ================================================================ Frei gestellte Deko
 func can_put(type: String, at: Vector2) -> bool:
+	return props.size() < MAX_PROPS and _suits(type, at) and _spot_free(at)
+
+
+## Taugt der Boden an dieser Stelle für das Stück?
+func _suits(type: String, at: Vector2) -> bool:
 	var t := Vector2i(at.floor())
-	if not map.in_bounds(t.x, t.y) or props.size() >= MAX_PROPS:
+	if not map.in_bounds(t.x, t.y):
 		return false
 	var i := map.idx(t.x, t.y)
 	if map.occupant[i] != 0 or map.is_rock(t.x, t.y) or map.trees[i] != 0 or map.aqueducts[i] != 0:
@@ -410,14 +420,13 @@ func can_put(type: String, at: Vector2) -> bool:
 	if Defs.building(type).get("on_water", false):
 		return false
 	# auf der Fahrbahn stünde alles im Weg; am Straßenrand und auf Plätzen darf man stellen
-	if (map.roads[i] == CityMap.ROAD or map.roads[i] == CityMap.PATH) and not _on_kerb(at):
-		return false
-	return _spot_free(at)
+	return map.roads[i] != CityMap.ROAD and map.roads[i] != CityMap.PATH or _on_kerb(at)
 
 
 func _spot_free(at: Vector2) -> bool:
+	# 0,095 statt 0,10: Orte liegen auf Hundertsteln, so entscheidet nie ein Rundungsfehler
 	for p in props:
-		if absf(p.x - at.x) < 0.10 and absf(p.y - at.y) < 0.10:
+		if absf(p.x - at.x) < 0.095 and absf(p.y - at.y) < 0.095:
 			return false
 	return true
 
@@ -427,12 +436,13 @@ func _on_kerb(at: Vector2) -> bool:
 	var t := Vector2i(at.floor())
 	var p := at - Vector2(t) - Vector2(0.5, 0.5)
 	for d: Vector2i in Walker.DIRS:
-		if p.dot(Vector2(d)) >= KERB_FROM and not map.has_road(t.x + d.x, t.y + d.y):
+		if p.dot(Vector2(d)) > KERB_FROM - 0.005 and not map.has_road(t.x + d.x, t.y + d.y):
 			return true
 	return false
 
 
 func put(type: String, at: Vector2, rot: int) -> bool:
+	at = at.snappedf(0.01)       # erst runden, sonst rutscht das Stück womöglich ins Nachbarfeld
 	if not can_put(type, at) or not _stand(type, at, rot):
 		return false
 	city.mark_beauty()
@@ -526,6 +536,18 @@ func open_kerbs(x: int, y: int) -> void:
 		return
 	for p: Dictionary in gone:
 		props.erase(p)
+	props_changed.emit()
+
+
+## Räumt von einem Feld, was nach einer Baumaßnahme nicht mehr dort stehen kann: mitten auf der neuen Straße,
+## im frischen Becken, unter einem Aquädukt oder Seerosen auf dem Trockenen
+func clear_misfits(x: int, y: int) -> void:
+	var gone := props_in(Rect2i(x, y, 1, 1)).filter(func(p: Dictionary) -> bool: return not _suits(p.k, Vector2(p.x, p.y)))
+	if gone.is_empty():
+		return
+	for p: Dictionary in gone:
+		props.erase(p)
+	city.mark_beauty()
 	props_changed.emit()
 
 

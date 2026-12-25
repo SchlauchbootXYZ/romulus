@@ -479,11 +479,15 @@ func _ruin(b: Building) -> void:
 		_warn("Wiederaufbau nicht möglich: %s." % check.reason)
 	var h := UITheme.hbox(8)
 	var clear := UITheme.button("Trümmer räumen", func():
+		city.history.begin("Trümmer räumen")
 		city.clear_ruin(b)
+		city.history.commit()
 		close())
 	h.add_child(clear)
 	var again := UITheme.button("Wieder aufbauen", func():
+		city.history.begin("Wiederaufbau")
 		var built := city.rebuild_ruin(b)
+		city.history.commit()
 		if built:
 			hud.view.select(built)
 			show_building(built)
@@ -505,7 +509,11 @@ func _risks(b: Building) -> void:
 	_bar("Brandgefahr", b.fire_risk, Color(0.9, 0.45, 0.2))
 	_bar("Baufälligkeit", b.damage, Color(0.6, 0.55, 0.5))
 	var demolish := UITheme.button("Abreißen", func():
-		hud.city.remove_building(b)
+		if hud.city.buildings.has(b.id):
+			hud.city.history.begin("Abreißen")
+			hud.city.demolish(b.x, b.y)
+			hud.city.history.commit()
+			Audio.play("demolish")
 		close())
 	demolish.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_body.add_child(demolish)

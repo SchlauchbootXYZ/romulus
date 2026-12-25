@@ -35,6 +35,11 @@ func _register_inputs() -> void:
 	_add("toggle_pause", [KEY_SPACE, KEY_P])
 	_add("speed_up", [KEY_EQUAL, KEY_KP_ADD, KEY_PLUS])
 	_add("speed_down", [KEY_MINUS, KEY_KP_SUBTRACT])
+	# Plus und Minus zusätzlich nach Beschriftung: Auf deutschen Tastaturen liegen sie woanders als auf englischen
+	for e: Array in [["speed_up", KEY_PLUS], ["speed_down", KEY_MINUS]]:
+		var ev := InputEventKey.new()
+		ev.keycode = e[1]
+		InputMap.action_add_event(e[0], ev)
 	_add("cancel", [KEY_ESCAPE])
 	_add("toggle_grid", [KEY_G])
 	_add("tool_road", [KEY_R])
