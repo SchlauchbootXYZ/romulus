@@ -1881,8 +1881,15 @@ func test_relight_images() -> void:
 			continue
 		if not e.get("relief", false):
 			missing.append(key)
-		elif (load(Sprites.relief_path(key)) as Texture2D).get_size() != Vector2(ceilf(e.size[0] / 2.0), ceilf(e.size[1] / 2.0)):
+		elif (load("res://assets/sprites/%s_g.webp" % key) as Texture2D).get_size() != Vector2(ceilf(e.size[0] / 2.0), ceilf(e.size[1] / 2.0)):
 			wrong.append(key)
+	# die feinen Bilder der Grafikstufe Ultra (assets/hd)
+	for key: String in Sprites.fine:
+		var e: Dictionary = Sprites.fine[key]
+		if not Sprites.entries.has(key) or not ResourceLoader.exists("res://assets/hd/%s_f.webp" % key):
+			missing.append("hd/" + key)
+		elif (load("res://assets/hd/%s_f.webp" % key) as Texture2D).get_size() != Vector2(ceilf(e.size[0] / 2.0), ceilf(e.size[1] / 2.0)):
+			wrong.append("hd/" + key)
 	check(missing.is_empty(), "Alle stehenden Bilder haben ein Formbild %s" % [missing.slice(0, 5)])
 	check(wrong.is_empty(), "Formbilder sind genau halb so groß %s" % [wrong.slice(0, 5)])
 
