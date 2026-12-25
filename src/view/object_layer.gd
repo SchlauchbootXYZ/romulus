@@ -709,8 +709,8 @@ func _build_work(b: Building, sig: int) -> Dictionary:
 				sp.modulate = tint
 				sp.set_meta("x0", sp.region_rect.position.x)
 				sp.material = figure_material()
-				if relight:
-					_shapeless(sp)      # die Ränge darunter geben die Form vor
+				if relight and not Sprites.is_fine(ck):
+					_shapeless(sp)      # ohne eigenes Formbild geben die Ränge darunter die Form vor
 				add_child(sp)
 				nodes.append(sp)
 		var n := 0
