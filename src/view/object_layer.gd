@@ -37,6 +37,7 @@ var _smoke_tex_light: Texture2D
 
 
 const QUAY_JOINT := 36.0             ## Sortierung der Platten, die auf den Boden eines Hafengebäudes übergreifen
+const CLEAR_EDGES := ["dock"]        ## Hafengebäude mit freiem Rand, auf den die Platten einer Kaimauer übergreifen dürfen
 const QUAY_RAMP := 0.46              ## so weit reicht die Schräge auf das Straßenfeld (quay_end in waterworks.py)
 const QUAY_LIFT := 0.10 * 39.2       ## Höhe der Kaimauern (QUAY_TOP in waterworks.py)
 const NARROWS := 9                   ## so breit darf Wasser höchstens sein, damit eine Straße es als Brücke quert
@@ -1450,8 +1451,10 @@ func _show_quay_ends(x: int, y: int) -> void:
 		sp.position = Defs.site(Vector2(ends[key]), 1.0)
 		sp.offset = -Sprites.anchor(key)
 		sp.set_meta("key", key)
-		if key.begins_with("quay_join") or key.begins_with("quay_step"):
-			# über dem Gebäude, dessen Boden die Platten überdecken
+		var lot: Vector2i = ends[key]
+		var b: Building = city.buildings.get(m.occupant[m.idx(lot.x, lot.y)])
+		# Vor dem Gebäude liegen die Platten immer obenauf. Dahinter nur, wo am Rand nichts steht, das sie verdecken könnten
+		if b != null and (int(key.get_slice("_", 2)) >= 2 or b.type in CLEAR_EDGES):
 			sp.position.y += QUAY_JOINT
 			sp.offset.y -= QUAY_JOINT / sc
 			add_child(sp)

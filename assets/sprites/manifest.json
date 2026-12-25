@@ -9336,7 +9336,6 @@
    3,
    3
   ],
-  "relief": true,
   "res": 3,
   "size": [
    660,
@@ -9370,7 +9369,6 @@
    3,
    3
   ],
-  "relief": true,
   "res": 3,
   "size": [
    588,
@@ -9397,14 +9395,13 @@
  "dock_px": {
   "anchor": [
    294.0,
-   111.6
+   111.59
   ],
   "file": "dock_px.webp",
   "footprint": [
    3,
    3
   ],
-  "relief": true,
   "res": 3,
   "size": [
    588,
@@ -9415,14 +9412,13 @@
  "dock_py": {
   "anchor": [
    294.72,
-   111.6
+   111.59
   ],
   "file": "dock_py.webp",
   "footprint": [
    3,
    3
   ],
-  "relief": true,
   "res": 3,
   "size": [
    660,

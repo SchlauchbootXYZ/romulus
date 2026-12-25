@@ -647,7 +647,7 @@ vec3 sea(vec2 at, vec2 slope, vec3 bed, float k, float d, float open, float foam
 	// Licht geht zweimal durchs Wasser; Rot ist zuerst weg, danach bleibt die Farbe der Schwebstoffe
 	float thick = 0.10 + mix(1.0, 0.44, open) * k * k + 5.5 * d;
 	vec3 through = exp(-thick * mix(vec3(1.30, 0.80, 1.35), vec3(2.05, 0.60, 0.42), open));
-	vec3 haze = mix(vec3(0.020, 0.040, 0.020), mix(vec3(0.009, 0.040, 0.060), vec3(0.006, 0.026, 0.056), smoothstep(0.0, 0.40, d)), open);
+	vec3 haze = mix(vec3(0.020, 0.040, 0.020), mix(vec3(0.008, 0.033, 0.058), vec3(0.006, 0.026, 0.056), smoothstep(0.0, 0.40, d)), open);
 	bed = mix(vec3(dot(bed, vec3(0.3, 0.55, 0.15))), bed, 0.75);
 	vec3 below = to_linear(min(bed, vec3(0.85))) * mix(0.60, mix(0.52, 0.80, smoothstep(0.0, 0.45, k)), open) * through + haze * (1.0 - through) * (1.0 + 0.9 * dot(n.xy, to_sun.xy) / height_of_sun * seen);
 	below *= light;

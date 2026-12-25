@@ -493,8 +493,8 @@ def dock(rng, M):
             crate(2.12 + k * 0.17, y, M, 0.06)
     ind.logs(1.42, 1.80, 1.35, 3, 2, M, rng, 0.036, axis="x")
     for k in range(6):
-        ind.pot(2.16 + (k % 3) * 0.085, 0.30 + (k // 3) * 0.10, 0.10, 0.17, M["winejar"], 0.26)
-    for (x, y) in [(2.8, 0.3), (2.8, 2.7)]:
+        ind.pot(2.16 + (k % 3) * 0.085, 0.52 + (k // 3) * 0.10, 0.10, 0.17, M["winejar"], 0.26)
+    for (x, y) in [(2.8, 0.55), (2.8, 2.42)]:
         lib.cylinder(x, y, 0.1, 0.2, 0.04, M["stone_dark"], seg=8)
 
 
