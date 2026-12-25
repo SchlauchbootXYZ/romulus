@@ -9,6 +9,7 @@ Für jeden Schlüssel entstehen in assets/hd zwei Dateien:
 Die Szenen kommen aus denselben Skripten wie die übrigen Bilder; ein einziger Cycles-Lauf liefert alle Ebenen.
 
     python tools/art/hd.py house_pleb_6 temple_ tree_mixed_1     # Schlüssel mit diesen Präfixen, mehrere Aufrufe parallel möglich
+    HD_KEEP=1 python tools/art/hd.py …                           # lässt stehen, was im Verzeichnis schon verzeichnet ist
     python tools/art/hd.py --index                               # danach, vor dem Import in Godot
 """
 import os
@@ -26,7 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 OUT = os.path.normpath(os.path.join(HERE, "..", "..", "assets", "hd")) + "/"
 RES = 6                 # Bildpunkte je Spielpixel: Beim nächsten Zoom in 4K (Faktor 6) liegt ein Bildpunkt auf einem
-SAMPLES = int(os.environ.get("HD_SAMPLES", 48))
+SAMPLES = int(os.environ.get("HD_SAMPLES", 24))
 MODULES = ["nature", "houses", "buildings", "games", "waterworks", "ornaments"]
 LAWNS = ("garden_", "park", "rose_garden", "sacred_grove", "flowerbed_", "meadow_", "horti", "pond_garden", "orchard", "grotto", "copse", "temple_diana", "mausoleum")
 PLANTS = ("tree_", "plant_")
@@ -52,7 +53,7 @@ def prepare(scene):
     c = scene.cycles
     c.samples = SAMPLES
     c.use_adaptive_sampling = False
-    c.max_bounces, c.diffuse_bounces, c.glossy_bounces = 3, 3, 1
+    c.max_bounces, c.diffuse_bounces, c.glossy_bounces = 2, 2, 1
     v = scene.view_layers[0]
     v.use_pass_diffuse_color = v.use_pass_normal = v.use_pass_position = v.use_pass_object_index = v.use_pass_material_index = True
     s = scene.render.image_settings
@@ -233,7 +234,7 @@ def index():
     """Einmal nach mehreren Läufen: Importregeln ergänzen und Himmelswerte begrenzen."""
     names = sorted(f for f in os.listdir(OUT) if f.endswith(".webp"))
     for f in names:
-        if f.endswith("_f.webp"):
+        if f.endswith("_f.webp") and not f.startswith("ground_"):
             with Image.open(OUT + f) as im:
                 a = np.array(im.convert("RGBA"))
             if a[..., 3].max() > 247:
@@ -257,6 +258,13 @@ def main():
         bpy.context.scene.render.threads_mode = "FIXED"
         bpy.context.scene.render.threads = int(os.environ["HD_THREADS"])
     sink = Sink(lib, only)
+    if "HD_KEEP" in os.environ:
+        done, fresh = dict(sink.data), lib.render
+
+        def render(path, *args, **kw):
+            old = done.get(os.path.basename(path)[:-5])
+            return (None, None) if old else fresh(path, *args, **kw)
+        lib.render = render
     for name in MODULES:
         __import__(name).render_all("", sink, only)
 

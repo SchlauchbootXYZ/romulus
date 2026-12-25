@@ -264,11 +264,10 @@ static func oldtown(city: City, mid := Vector2i(-1, -1), wanted: Array = OLDTOWN
 			if Vector2(x * 0.92, y * 1.08).length() < 4.1 + 0.6 * sin(atan2(y, x) * 3.0 + 1.0):
 				city.decor.pave("paving_fan" if Vector2(x, y).length() > 2.6 else "plaza", mid.x + x, mid.y + y)
 	for t: Vector2i in trace(lanes[0]):
-		_connect_to_via(city, t)
+		_lay_road(city, t, false, false)       # lieber ohne Anschluss als mit einer Brücke quer durch den Hafen
 		break
-	city.decor.make_avenue("avenue_cypress", trace(lanes[1]).slice(6))
-	city.decor.make_avenue("avenue_plane", trace(lanes[4]).slice(6))
-	city.decor.make_avenue("avenue_blossom", trace(lanes[6]).slice(6))
+	for e: Array in [["avenue_cypress", 1], ["avenue_plane", 4], ["avenue_blossom", 6]]:
+		city.decor.make_avenue(e[0], trace(lanes[e[1]]).slice(6).filter(func(t: Vector2i): return not m.is_water(t.x, t.y)))
 	city._recompute_roads()
 	for e: Array in [["deco_obelisk", 0.5, 0.5], ["deco_birdbath", -1.6, 1.4], ["deco_cart", 2.7, -1.2], ["deco_stall", -2.4, -1.5], ["deco_lararium", 1.8, 2.6]]:
 		city.decor.put(e[0], Vector2(mid) + Vector2(e[1], e[2]), 0)
@@ -573,7 +572,12 @@ static func _find_area(city: City, size: int) -> Rect2i:
 
 
 static func _connect_to_via(city: City, from: Vector2i, as_path := false) -> bool:
-	## Legt eine Straße (oder einen Feldweg) von from zum nächsten Straßenfeld mit Anschluss an die Via.
+	## Legt eine Straße (oder einen Feldweg) von from zum nächsten Straßenfeld mit Anschluss an die Via, über Brücken nur,
+	## wenn es trockenen Fußes nicht geht.
+	return _lay_road(city, from, as_path, false) or _lay_road(city, from, as_path, true)
+
+
+static func _lay_road(city: City, from: Vector2i, as_path: bool, bridges: bool) -> bool:
 	var m := city.map
 	var n := m.size
 	var prev := {}
@@ -592,7 +596,7 @@ static func _connect_to_via(city: City, from: Vector2i, as_path := false) -> boo
 			if q.x < 0 or q.y < 0 or q.x >= n or q.y >= n or prev.has(q):
 				continue
 			var i := m.idx(q.x, q.y)
-			if m.is_rock(q.x, q.y) or m.occupant[i] != 0:
+			if m.is_rock(q.x, q.y) or m.occupant[i] != 0 or not bridges and m.is_water(q.x, q.y) and not m.has_road(q.x, q.y):
 				continue
 			prev[q] = p
 			queue.append(q)

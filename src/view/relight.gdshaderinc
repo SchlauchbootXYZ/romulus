@@ -112,7 +112,20 @@ vec3 lit(sampler2D light_map, vec2 at, vec3 c, vec4 form) {
 	return shine(light_map, at, unlit(c, n), 1.0);
 }
 
-// Boden und Bewuchs: Die Bilder zeigen waagerechte Flächen
-vec3 lit_ground(sampler2D light_map, vec2 at, vec3 c) {
+// Flache Zeichnungen am Boden
+vec3 lit_flat(sampler2D light_map, vec2 at, vec3 c) {
 	return shine(light_map, at, unlit(c, vec3(0.0, 0.0, 1.0)), 1.0);
+}
+
+// Boden: form = feine Flächenrichtung im Bild (RG) und offener Himmel (B). Die Lichtleinwand kennt nur die große Form des
+// Geländes, darum verteilt sich das Sonnenlicht hier auf die einzelnen Steine und Halme.
+vec3 lit_ground(sampler2D light_map, vec2 at, vec3 c, vec3 form, vec3 to_sun) {
+	vec2 v = form.rg * 2.0 - 1.0;
+	float w = sqrt(max(1.0 - dot(v, v), 0.0));
+	vec3 n = normalize(vec3(v.x, w * 0.866 - v.y * 0.5, v.y * 0.866 + w * 0.5));
+	vec4 l = textureLod(light_map, at, 0.0);
+	float sun = min(max(dot(n, to_sun), 0.0) / max(to_sun.z, 0.22), 1.9);
+	float sky = form.b / 0.88;
+	vec3 light = l.rgb * l.rgb * LIGHT_RANGE * mix(sun * mix(0.6, 1.0, sky), sky, l.a);
+	return to_screen(film(unlit(c, vec3(0.0, 0.0, 1.0)) * light * EXPOSURE));
 }

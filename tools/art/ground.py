@@ -6,6 +6,8 @@ von 512 × 256 Spielpixeln (Feldachsen: x = 8(u+v), y = 8(v-u)) in vierfacher Au
 die Höhe des Bodens (zum Überblenden) oder beim Pflaster ein Zufallswert je Stein.
 
 Aufruf: python tools/art/ground.py [name …]   (benötigt Blender als Python-Modul)
+        python tools/art/ground.py --hd [name …]   für die Grafikstufe Ultra: sechsfache Auflösung ohne eingemaltes Licht,
+        dazu assets/hd/ground_<name>_f.webp mit Flächenrichtung im Bild (Rot rechts, Grün oben) und offenem Himmel (Blau)
 """
 import math
 import os
@@ -21,7 +23,8 @@ import lib  # noqa: E402
 from PIL import Image  # noqa: E402
 
 OUT = os.path.normpath(os.path.join(HERE, "..", "..", "assets", "textures")) + "/"
-RES = 4
+HD = "--hd" in sys.argv
+RES = 6 if HD else 4
 W, H = 512 * RES, 256 * RES
 SPAN = 8.0          # Felder je Periode entlang u und v
 MARGIN = 0.05
@@ -461,6 +464,37 @@ LAYERS = {
     "bed": (bed, (0.580, 0.530, 0.400), False), "earth": (earth, (0.640, 0.525, 0.375), False), "paving": (paving, (0.665, 0.570, 0.445), True),
 }
 
+# In der Grafikstufe Ultra kommt die Wärme vom Licht, darum sind die Stoffe selbst kühler
+HD_MEANS = {
+    "grass": (0.425, 0.488, 0.215), "meadow": (0.372, 0.482, 0.190), "earth": (0.610, 0.525, 0.410), "paving": (0.660, 0.612, 0.530),
+    "bed": (0.560, 0.530, 0.430), "sand": (0.800, 0.722, 0.555), "dry": (0.610, 0.515, 0.360),
+}
+
+
+def save_hd(name, exr, mean, a, raw):
+    """Farbe ohne Licht (auf denselben Mittelwert gebracht wie sonst), Richtung und Umgebungsverdeckung aus einem Lauf."""
+    import hd
+    get = hd.layers(exr)
+    albedo = get("Diffuse Color", "RGB")
+    combined, normal = get("Combined", "RGB"), get("Normal", "XYZ")
+    lum = np.array([0.25, 0.6, 0.15], np.float32)
+    sky = np.clip((combined @ lum) / np.maximum(albedo @ lum, 0.004), 0, 1)
+    right, up, fwd = (np.array(v) for v in lib._cam_basis())
+    n = normal / np.maximum(np.linalg.norm(normal, axis=2, keepdims=True), 1e-4)
+    n = np.where((n @ fwd)[..., None] > 0, -n, n)
+    img = hd.srgb(albedo)
+    for _ in range(3):      # mehrmals, weil helle Stellen anstoßen
+        img = np.clip(img * (np.asarray(mean) / img.reshape(-1, 3).mean(0)), 0, 1)
+    if not raw:
+        a = np.clip(0.5 + a / 5.0, 0, 1)
+    alpha = np.asarray(Image.fromarray((a * 255).astype(np.uint8)).resize((W, H), Image.NEAREST if raw else Image.BICUBIC))
+    Image.fromarray(np.dstack([(img * 255 + 0.5).astype(np.uint8), np.maximum(alpha, 1)]), "RGBA").save(
+        hd.OUT + "ground_%s.webp" % name, quality=96, method=4, exact=True)
+    sky = np.clip(sky * 0.88 / sky.mean(), 0, 1)        # im Mittel wie freier Himmel über ebenem Grund, siehe EVEN in terrain.gdshader
+    form = hd.halve(np.dstack([(n @ right) * 0.5 + 0.5, (n @ up) * 0.5 + 0.5, sky]))
+    print(name, "Form Mittel", form.reshape(-1, 3).mean(0).round(3), flush=True)
+    Image.fromarray((np.clip(form, 0, 1) * 255 + 0.5).astype(np.uint8), "RGB").save(hd.OUT + "ground_%s_f.webp" % name, lossless=True, quality=60, method=4)
+
 
 def render(name):
     fn, mean, raw = LAYERS[name]
@@ -476,6 +510,19 @@ def render(name):
     cam.data.sensor_fit = "HORIZONTAL"
     back = cam.rotation_euler.to_matrix().col[2]
     cam.location = [SPAN + back[0] * 40, back[1] * 40, back[2] * 40]
+    if HD:
+        import hd
+        hd.prepare(sc)
+        # die Verdeckung wird danach auf halbe Kantenlänge gemittelt, das ersetzt Strahlen
+        sc.cycles.samples = 24
+        sc.cycles.max_bounces = sc.cycles.diffuse_bounces = 1
+        exr = "/tmp/ground_%s.exr" % name
+        sc.render.filepath = exr
+        bpy.ops.render.render(write_still=True)
+        save_hd(name, exr, HD_MEANS.get(name, mean), a, raw)
+        os.remove(exr)
+        print(name, "%.0f s" % (time.time() - start), flush=True)
+        return
     tmp = "/tmp/ground_%s.png" % name
     sc.render.filepath = tmp
     bpy.ops.render.render(write_still=True)
@@ -493,5 +540,5 @@ def render(name):
 if __name__ == "__main__":
     lib.init()
     lib.set_resolution(RES)
-    for key in sys.argv[1:] or LAYERS:
+    for key in [a for a in sys.argv[1:] if a != "--hd"] or LAYERS:
         render(key)

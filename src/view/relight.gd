@@ -88,6 +88,9 @@ func serve(materials: Array) -> void:
 		m.set_shader_parameter("map_size", float(view.city.map.size))
 		m.set_shader_parameter("rise", Defs.RISE)
 		m.set_shader_parameter("view_turn", Defs.view_turn)
+	var heights := view.city.map.heights.duplicate()
+	heights.sort()
+	view.grade_material().set_shader_parameter("lowest", heights[0] * Defs.RISE)
 
 
 ## Angaben, die auch die Spiegelung in grade.gdshader braucht
@@ -145,9 +148,16 @@ func set_sky(hour: float, rain: float) -> void:
 	sun *= 1.0 - 0.92 * rain
 	_shade_mat.set_shader_parameter("cast", cast)
 	_shade_mat.set_shader_parameter("sun", sun.length())
-	_light_mat.set_shader_parameter("to_sun", Vector3(-cast.x, -2.0 * cast.y, 1.0 / 0.866).normalized())
-	_light_mat.set_shader_parameter("sun_color", sun)
-	_light_mat.set_shader_parameter("sky_color", sky)
+	var to_sun := Vector3(-cast.x, -2.0 * cast.y, 1.0 / 0.866).normalized()
+	for m: ShaderMaterial in [_light_mat, view.terrain.material_ref, view.grade_material()]:
+		m.set_shader_parameter("to_sun", to_sun)
+		m.set_shader_parameter("sun_color", sun)
+		m.set_shader_parameter("sky_color", sky)
+	# Frühnebel über dem Wasser und in den Senken; Lichtbahnen, solange die Sonne tief steht
+	var fog := smoothstep(4.6, 6.4, hour) * (1.0 - smoothstep(7.4, 9.6, hour))
+	view.grade_material().set_shader_parameter("mist", maxf(fog, 0.30 * rain))
+	var low := maxf(smoothstep(5.9, 7.0, hour) * (1.0 - smoothstep(8.6, 10.0, hour)), smoothstep(16.2, 18.0, hour) * (1.0 - smoothstep(19.0, 19.8, hour)))
+	view.grade_material().set_shader_parameter("shafts", low * (1.0 - rain))
 
 
 ## Wie CastShadows.direction, aber morgens und abends deutlich länger: Hier dürfen Schatten auf Hauswände fallen
