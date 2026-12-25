@@ -1291,6 +1291,6 @@ class Manifest:
                 with open(self.path) as f:
                     data = json.load(f)
             data.update(self.fresh)
-            with open(self.path, "w") as f:
+            with open(self.path + ".neu", "w") as f:
                 json.dump(data, f, indent=1, sort_keys=True)
-        os.remove(self.path + ".lock")
+            os.replace(self.path + ".neu", self.path)      # wer gerade liest, sieht nie eine halbe Datei
