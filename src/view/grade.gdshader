@@ -108,7 +108,11 @@ void fragment() {
 	// Blasse Farben gewinnen mehr als solche, die schon kräftig sind
 	float top = max(c.r, max(c.g, c.b));
 	float sat = (top - min(c.r, min(c.g, c.b))) / max(top, 0.001);
+#ifdef RELIT
+	c = max(mix(vec3(l), c, 1.02 + 0.12 * (1.0 - sat) * smoothstep(0.05, 0.3, sat)), 0.0);
+#else
 	c = max(mix(vec3(l), c, 1.0 + (0.12 + 0.30 * (1.0 - sat) * smoothstep(0.05, 0.3, sat))), 0.0);
+#endif
 	c *= mix(vec3(0.95, 0.99, 1.07), vec3(1.05, 1.01, 0.94), smoothstep(0.10, 0.70, l));
 	c = min(c, 1.0);
 	c = mix(c, c * c * (3.0 - 2.0 * c), 0.20 * punch);

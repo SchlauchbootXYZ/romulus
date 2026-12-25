@@ -34,6 +34,8 @@ PLANTS = ("tree_", "plant_")
 HARD = ("tree_", "rock_", "crag_", "prop_", "aqueduct", "bridge_", "wall_stone", "hedge_row", "fence", "balustrade", "colonnade", "archway", "ruin_",
         "dock_", "fishing_wharf_", "jetty_", "lighthouse_", "naval_harbour_", "promenade_", "shipyard_", "deco_")
 
+SHORE = ("dock_", "fishing_wharf_", "jetty_", "lighthouse_", "naval_harbour_", "promenade_", "shipyard_")
+
 
 def prepare(scene):
     """Licht nur noch als gleichmäßiger Himmel mit warmem Rückwurf vom Boden; alle Ebenen in eine EXR-Datei."""
@@ -55,7 +57,7 @@ def prepare(scene):
     c.use_adaptive_sampling = False
     c.max_bounces, c.diffuse_bounces, c.glossy_bounces = 2, 2, 1
     v = scene.view_layers[0]
-    v.use_pass_diffuse_color = v.use_pass_normal = v.use_pass_position = v.use_pass_object_index = v.use_pass_material_index = True
+    v.use_pass_diffuse_color = v.use_pass_glossy_color = v.use_pass_normal = v.use_pass_position = v.use_pass_object_index = v.use_pass_material_index = True
     s = scene.render.image_settings
     if hasattr(s, "media_type"):
         s.media_type = "MULTI_LAYER_IMAGE"
@@ -129,9 +131,9 @@ def save(lib, exr, key, size):
     normal, pos = get("Normal", "XYZ"), get("Position", "XYZ")
     solid = alpha > 0.5
     ground = get("Object Index", "X")[..., 0] == 1
-    # Metall streut nicht: seine Farbe steckt nur im fertigen Bild
+    # Metall streut nicht: seine Farbe steckt im Glanz
     metal = (albedo.max(axis=2) < 0.02) & (combined[..., :3].max(axis=2) > 0.03)
-    albedo[metal] = combined[..., :3][metal] * 1.5
+    albedo[metal] = get("Glossy Color", "RGB")[metal] * 0.80
     lum = np.array([0.25, 0.6, 0.15], np.float32)
     sky = np.clip((combined[..., :3] @ lum) / np.maximum(albedo @ lum, 0.004), 0, 1)
     sky[metal] = 0.8
@@ -152,6 +154,9 @@ def save(lib, exr, key, size):
             n[crown] = m / np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-3)
 
     out = alpha.copy()
+    if key.startswith(SHORE):
+        # Was unter der Wasserlinie steht, verliert sich im Wasser
+        out *= np.where(solid, np.clip(1.0 + pos[..., 2] / 0.16, 0, 1) ** 1.5, 1.0)
     if not key.startswith(HARD) and size[0] >= 1:
         flat = Image.fromarray(((ground | (pos[..., 2] < (0.11 if key.startswith(LAWNS) else 0.03)) & solid) * 255).astype(np.uint8))
         flat = np.asarray(flat.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(1.5))).astype(np.float32) / 255.0

@@ -107,7 +107,9 @@ vec3 lit(sampler2D light_map, vec2 at, vec3 c, vec4 form) {
 	float w = sqrt(max(1.0 - dot(v, v), 0.0));
 	vec3 n = normalize(vec3(v.x, w * 0.866 - v.y * 0.5, v.y * 0.866 + w * 0.5));
 	if (form.a < 0.992) {
-		return shine(light_map, at, to_linear(c), form.a / dome(n));
+		// in der Kette aus Filmkurve und Farbstimmung gewinnen Farben an Kraft, das wird hier vorweggenommen
+		vec3 stuff = to_linear(c);
+		return shine(light_map, at, mix(vec3(dot(stuff, vec3(0.25, 0.6, 0.15))), stuff, 0.80) * 0.84, form.a / dome(n));
 	}
 	return shine(light_map, at, unlit(c, n), 1.0);
 }
