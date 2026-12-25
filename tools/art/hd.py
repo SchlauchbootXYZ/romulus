@@ -172,6 +172,23 @@ def shape(lib, n, pos, sky, solid):
     return np.clip(f, 0, 255).astype(np.uint8)
 
 
+def standing_crop(key, color, form):
+    """Halme und Reben fangen das Licht als dichter Bestand von oben, nicht jedes Blatt für sich. color, form: 0..255."""
+    r, g, b = (color[..., i].astype(np.float32) for i in range(3))
+    tall = form[..., 2]
+    leaf = (g > r * 0.98) & (g > b * 1.18) & (tall < 45)
+    ripe = (g > r * 0.74) & (r > b * 1.5) & (r > 95) & (tall < 13) if key.startswith("farm_wheat") else np.zeros_like(leaf)
+    f = form.astype(np.float32) / 255.0
+    n = f[..., :2] * 2 - 1
+    n = n * 0.45 + np.array([0.0, 0.64 * 0.866], np.float32)
+    light = np.clip(0.26 + 0.68 * f[..., 3], 0, 0.95)
+    new = np.dstack([n * 0.5 + 0.5, f[..., 2], light])
+    w = (leaf | ripe) & (form[..., 3] > 0)
+    out = form.copy()
+    out[w] = np.clip(np.round(new[w] * 255), 0, 255).astype(np.uint8)
+    return out
+
+
 def save(lib, exr, key, size):
     get, alpha, albedo, n, sky, pos, solid, ground = surface(lib, exr, key)
     out = alpha.copy()
@@ -196,7 +213,10 @@ def save(lib, exr, key, size):
     img[out < 0.004] = 0
     Image.fromarray((np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(OUT + key + ".webp", quality=97, alpha_quality=100, method=5)
 
-    Image.fromarray(shape(lib, n, pos, sky, solid), "RGBA").save(OUT + key + "_f.webp", lossless=True, quality=60, method=4, exact=True)
+    form = shape(lib, n, pos, sky, solid)
+    if key.startswith("farm_"):
+        form = standing_crop(key, halve(srgb(rgb) * 255), form)
+    Image.fromarray(form, "RGBA").save(OUT + key + "_f.webp", lossless=True, quality=60, method=4, exact=True)
     if key.startswith("house_"):
         what = get("Material Index", "X")[..., 0]
         m = np.dstack([(what == 1) & solid, (what == 2) & solid, np.zeros_like(solid)]).astype(np.float32)
