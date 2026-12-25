@@ -5904,10 +5904,115 @@
    342
   ]
  },
+ "farm_olives_0": {
+  "anchor": [
+   590.0,
+   173.82
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1180,
+   760
+  ]
+ },
+ "farm_olives_0_r1": {
+  "anchor": [
+   590.0,
+   32.32
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1180,
+   618
+  ]
+ },
+ "farm_olives_0_r2": {
+  "anchor": [
+   590.0,
+   32.41
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1180,
+   618
+  ]
+ },
  "farm_vegetables_0": {
   "anchor": [
    590.02,
    173.82
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1180,
+   760
+  ]
+ },
+ "farm_vegetables_0_r1": {
+  "anchor": [
+   590.0,
+   32.05
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1180,
+   618
+  ]
+ },
+ "farm_vegetables_0_r2": {
+  "anchor": [
+   589.98,
+   32.38
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1180,
+   618
+  ]
+ },
+ "farm_vegetables_0_r3": {
+  "anchor": [
+   590.0,
+   32.41
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1180,
+   618
+  ]
+ },
+ "farm_vegetables_1": {
+  "anchor": [
+   589.85,
+   173.48
   ],
   "footprint": [
    3,
@@ -5968,6 +6073,66 @@
   "anchor": [
    590.0,
    32.41
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1180,
+   618
+  ]
+ },
+ "farm_wheat_1": {
+  "anchor": [
+   590.0,
+   173.77
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1180,
+   760
+  ]
+ },
+ "farm_wheat_1_r1": {
+  "anchor": [
+   590.0,
+   32.35
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1180,
+   618
+  ]
+ },
+ "farm_wheat_1_r2": {
+  "anchor": [
+   590.0,
+   32.43
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1180,
+   618
+  ]
+ },
+ "farm_wheat_1_r3": {
+  "anchor": [
+   590.0,
+   32.27
   ],
   "footprint": [
    3,
@@ -15502,6 +15667,21 @@
   "size": [
    1166,
    612
+  ]
+ },
+ "sheep_farm_r3": {
+  "anchor": [
+   582.14,
+   27.3
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1170,
+   610
   ]
  },
  "shipyard_nx": {

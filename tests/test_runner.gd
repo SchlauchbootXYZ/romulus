@@ -1926,7 +1926,7 @@ func test_quality() -> void:
 		check((view.objects.nature.texture is CanvasTexture) == ultra, "Formbilder der Landschaft nur bei Ultra")
 		var b: Building = c.buildings.values()[0]
 		var strip: Sprite2D = view.objects._buildings[b.id][0]
-		check((strip.texture is CanvasTexture) == (ultra and Sprites.entry(b.sprite_key(0)).get("relief", false)), "Gebäude wechseln ihr Bild mit der Stufe")
+		check((strip.texture is CanvasTexture) == (ultra and Sprites.has_form(b.sprite_key(0))), "Gebäude wechseln ihr Bild mit der Stufe")
 	check(Passersby.target(1000, 0.0) < 1000 / Passersby.PER_CITIZENS, "Unter Hoch sind weniger Passanten unterwegs")
 	view.free()
 	Settings.quality = before
