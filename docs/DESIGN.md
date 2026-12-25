@@ -369,6 +369,10 @@ kein Handel, Import oder Export (mit Mindestvorrat).
 * Der gemalte Grund unter Gebäuden endet nicht an der Raute: `tools/art/soften.py` blendet ihn zum Rand hin unregelmäßig aus und lässt
   Schatten und alles Aufragende stehen. Das Skript läuft nach `relief.py`, merkt sich fertige Bilder im Manifest (`soft`) und
   rührt sie kein zweites Mal an.
+* Am Wasser folgt der Hof eines Gebäudes der Uferlinie statt der Raute (`shore_limit` in `terrain.gdshader`): Pflaster und Erde enden kurz
+  vor der Böschung, Sand und Schilf laufen davor weiter. Kaianlagen und andere Ufergebäude behalten ihre gerade Kante.
+* Gebäude sind in alle vier Richtungen gebaut, denn der Spieler dreht die Karte: Hallen haben Stirnmauern (`ends` in
+  `landmarks.portico`), Ränge sind bis zum Boden geschlossen, Rückseiten tragen Fenster, Pfeiler oder Blendbögen (`monuments.hall_front`).
 * Um Häuser ist die Erde festgetreten, am Wegrand stehen Büsche, Blumen, Krüge und Kisten.
 * Arbeit ist sichtbar (`src/view/work_scenes.gd`): Farmen reifen in Stufen und werden abgeerntet, Handwerker
   arbeiten vor der Werkstatt, Vorräte liegen als Stapel, Karren zeigen ihre Ware. Rein optisch, ohne Einfluss auf die Simulation.

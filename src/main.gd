@@ -74,6 +74,10 @@ func _start_scripted() -> void:
 			var at: Vector2i = shows[part].call(c)
 			if not Game.args.has("camera"):
 				Game.args["camera"] = "%d,%d" % [at.x, at.y]
+	if Game.args.has("place"):       # einzelne Gebäude: --place=stadium:40:52,farm_wheat:46:52
+		for item in Game.arg("place").split(","):
+			var part := item.split(":")
+			c.place(part[0], int(part[1]), int(part[2]), true)
 	if Game.args.has("colors"):      # bunte Häuser
 		for b: Building in c.buildings.values():
 			if b.is_house():
@@ -91,6 +95,7 @@ func _start_scripted() -> void:
 	var gs: GameScreen = current
 	if Game.args.has("clean"):
 		gs.hud.root.hide()
+		gs.view.marker.hide()       # auch die Raute unter dem Mauszeiger
 	if Game.args.has("collapse"):
 		c.remove_building(_find_building(c, Game.arg("collapse")), true)
 	if Game.args.has("camera"):

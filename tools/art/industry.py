@@ -256,6 +256,8 @@ def lumber_camp(rng, M):
     x0, y0, x1, y1 = 0.16, 0.18, 0.96, 0.82
     log_wall(x0, y0, x1, y1, 0.42, M, rng)
     lib.gable_roof(x0, y0, x1, y1, 0.42, 0.27, M["tiles_brown"], axis="x", gable_mat=M["wood"])
+    for x in (x0 + 0.02, x1 - 0.05):      # Giebel bis unter die Dachhaut verbrettern
+        lib.mesh("gable", [(x + d, y, z) for d in (0.0, 0.03) for (y, z) in ((y0, 0.40), (y1, 0.40), (y1, 0.465), ((y0 + y1) / 2, 0.68), (y0, 0.465))], [(0, 1, 2, 3, 4), (9, 8, 7, 6, 5)], M["wood_dark"])
     lib.door(0.56, y1 + 0.028, 0.15, 0.29, "+y")
     lib.window(x1 + 0.028, 0.5, 0.20, 0.10, 0.13, "+x", M["wood_dark"])
     # Schleppdach mit gespaltenem Holz
@@ -307,7 +309,7 @@ def clay_pit(rng, M):
         rim = 0.24 * smooth(1.18, 0.96, d) * (0.62 + 0.38 * smooth(1.5, 0.2, x + y - 0.4))
         for (r, h) in [(0.90, 0.065), (0.72, 0.065), (0.55, 0.08)]:
             rim -= h * smooth(r + 0.015, r - 0.03, d)
-        return rim + 0.010 * n1(x * 4, y * 4) * smooth(1.25, 1.0, d)
+        return (rim + 0.010 * n1(x * 4, y * 4) * smooth(1.25, 1.0, d)) * smooth(0.02, 0.10, min(x, y))
     heightfield(0.02, 0.02, 1.46, 1.40, 90, z, clay, "clay")
     lib.cylinder(cx, cy, 0.0, 0.034, 0.35, M["mudwater"], seg=40)
     # Bohlenrampe und Leiter
@@ -350,7 +352,8 @@ def quarry(material, block_mat, big):
         def z(x, y):
             d = min(x, y) + 0.05 * n1(x * 2, y * 2)
             h = (0.84 if big else 0.72) * smooth(0.48, 0.12, d) * (0.80 + 0.20 * n1(x * 1.1 + 2, y * 1.1)) * smooth(2.0, 1.30, max(x, y))
-            return crag(x, y, h, 5 if big else 9)
+            # nach hinten fällt der Fels steil ab, sonst stünde dort nur eine dünne Schale
+            return crag(x, y, h * smooth(0.03, 0.17 + 0.03 * n1(x * 3, y * 3), min(x, y)), 5 if big else 9)
         heightfield(0.02, 0.02, 1.98, 1.98, 230, z, rock, "cliff")
         # abgebaute Stufen
         s = 0.205
@@ -410,6 +413,7 @@ def iron_mine(rng, M):
         d = math.hypot((x - 0.62) / 0.74, (y - 0.56) / 0.62) + 0.16 * n1(x * 1.4, y * 1.4)
         h = 0.74 * smooth(1.06, 0.0, d)
         # Vorplatz vor dem Stollen bleibt eben
+        h *= smooth(0.03, 0.22, min(x, y))      # ringsum bis zum Boden schließen
         return crag(x, y, h * (smooth(1.10, 0.92, y) if 0.78 < x < 1.28 else smooth(1.30, 1.00, y)), 3)
     heightfield(0.02, 0.02, 1.60, 1.40, 200, z, M["rock_ore"], "hill")
     for (x, y, r) in [(0.18, 1.10, 0.09), (0.36, 1.22, 0.06), (1.34, 0.98, 0.07), (1.42, 0.16, 0.08)]:

@@ -184,7 +184,11 @@ def capitolium(rng, M):
     for i in range(3):
         lib.box(1.40, y1, Z, 3.60, y1 + 0.34 - i * 0.07, Z + 0.073 * (i + 1), M["marble"], bevel=0.004)
     temple_house(x0, y0, x1, y1, Z + 0.22, 1.30, 0.076, 6, 5, M, porch=0.80, roof="tiles_gilt", rise=0.62, doors=(-0.74, 0.0, 0.74), door=(0.36, 0.82))
-    lm.quadriga(2.5, y1 - 0.02, Z + 0.22 + 1.30 + 0.15 + 0.66, M)
+    # Viergespann auf einem Sockel über dem First, mit allen Hufen auf festem Grund
+    top = Z + 0.22 + 1.30 + 0.15 + 0.72
+    lib.box(2.08, y1 - 1.00, top - 0.40, 2.92, y1 + 0.02, top - 0.03, M["marble"], bevel=0.005)
+    lib.box(2.05, y1 - 1.03, top - 0.03, 2.95, y1 + 0.05, top, M["travertine"], bevel=0.005)
+    lm.quadriga(2.5, y1 - 0.56, top, M)
     for x in (0.80, 4.20):
         for y in (1.10, 2.10, 3.10):
             orn.turned(x, y, [(Z, 0.10), (Z + 0.03, 0.08), (Z + 0.05, 0.04), (Z + 0.10, 0.10), (Z + 0.13, 0.11)], M["marble"], 16)
@@ -218,8 +222,9 @@ def temple_mars(rng, M):
         orn.statue(x, y1 + 0.38, z, M["bronze"], 0.85, sleeves=False, cloak="x", hair="crest", hands=((0.05, -0.14, 0.44), (0.04, 0.10, 0.28)))
     temple_house(x0, y0, x1, y1, z, 1.22, 0.064, 8, 6, M, porch=0.66, roof="tiles_dark", accent="canvas_red", rise=0.48, door=(0.36, 0.78))
     # Säulenhallen mit Rundnischen, darin die Ahnen der Stadt
-    lm.portico(0.18, 0.44, 0.66, 3.45, 0.10, 0.66, M, "+x", 0.28, wall="plaster_red")
-    lm.portico(3.34, 0.44, 3.82, 3.45, 0.10, 0.66, M, "-x", 0.28, wall="plaster_red")
+    lm.portico(0.18, 0.44, 0.66, 3.45, 0.10, 0.66, M, "+x", 0.28, wall="plaster_red", ends="ab")
+    lm.portico(3.34, 0.44, 3.82, 3.45, 0.10, 0.66, M, "-x", 0.28, wall="plaster_red", ends="ab")
+    hall_front(0.18, 3.82, 0.44, 3.47, 0.94, 7, M)
     altar(2.0, 3.46, M, 0.9)
     for (x, y) in ((1.22, 3.52), (2.78, 3.52)):
         lm.banner(x, y, M, 1.10)
@@ -265,6 +270,25 @@ def temple_vesta(rng, M):
     lib.sphere(cx, cy, 1.91, 0.035, M["gold"])
     for s in (-1, 1):
         lm.orn_brazier(cx + s * 0.52, cy + 0.86, M, rng, 0.9)
+
+
+def hall_front(xa, xb, y0, y1, z, n, M, rear=0, x_end=0.0):
+    """Außenseiten von Seitenhallen (und mit rear Feldern der Halle bei y0): Pfeiler, Gesims und Blendbögen statt einer
+    kahlen Wand; n = Zahl der Felder. Steht nur links eine Halle, ist xb = 0 und x_end das Ende der hinteren"""
+    def bar(u0, u1, at, face, z0, z1, o):
+        c = (at - o, u0, z0, at + o, u1, z1) if face[1] == "x" else (u0, at - o, z0, u1, at + o, z1)
+        lib.box(*c, M["marble"], bevel=0.003)
+    for (at, face, u0, u1, k) in ((xa, "-x", y0, y1, n), (xb, "+x", y0, y1, n if xb else 0), (y0, "-y", xa, xb or x_end, rear)):
+        if not k:
+            continue
+        step = (u1 - u0 - 0.13) / k
+        for i in range(k + 1):
+            u = u0 + 0.06 + i * step
+            bar(u - 0.035, u + 0.035, at, face, 0, z - 0.04, 0.022)
+            if i < k:
+                c = u + step / 2
+                niche(*((at, c) if face[1] == "x" else (c, at)), 0.24, 0.10, z * 0.49, face, M, "stone_dark")
+        bar(u0, u1, at, face, z - 0.06, z, 0.035)
 
 
 def stag(x, y, z, M, m="gold"):
@@ -395,7 +419,13 @@ def great_baths(rng, M):
         lm.portico(x0, 1.55, x1, 1.86, 0.14, 0.46, M, "+y", 0.24, 0.026, back=False)
         lm.portico(x0, 2.89, x1, 3.20, 0.14, 0.46, M, "-y", 0.24, 0.026, back=False)
         outer = x0 < 3
-        lm.portico(x0 if outer else x1 - 0.31, 1.86, x0 + 0.31 if outer else x1, 2.89, 0.14, 0.46, M, "+x" if outer else "-x", 0.26, 0.026, wall="plaster_ochre")
+        lm.portico(x0 if outer else x1 - 0.31, 1.86, x0 + 0.31 if outer else x1, 2.89, 0.14, 0.46, M, "+x" if outer else "-x", 0.26, 0.026, wall="brick")
+        # die Außenmauer läuft in einem Stück bis an die Eckbauten
+        wx = x0 - 0.012 if outer else x1 - 0.05
+        lib.box(wx, 1.54, 0.09, wx + 0.062, 3.21, 0.89, M["brick"])
+        lib.box(wx - 0.012, 1.55, 0.09, wx + 0.074, 3.20, 0.20, M["stone"], bevel=0.004)
+        lib.box(wx - 0.02, 1.55, 0.87, wx + 0.082, 3.20, 0.92, M["marble"], bevel=0.004)
+        lm.windows(x0 - 0.012, 1.55, x1 + 0.012, 3.20, 0.40, 0.13, 0.22, M, 0.41, "x" if outer else "X", mat="marble")
         for j in range(2):
             cx = (x0 + x1) / 2 + (0.14 if outer else -0.14)
             orn.statue(cx + (j - 0.5) * 0.34, 2.38, 0.10, M["skin"], 0.62, facing=(1 - 2 * j, 0), sleeves=False, hands=((0.12, -0.05, 0.40), (0.12, 0.05, 0.36)))

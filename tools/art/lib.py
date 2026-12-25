@@ -357,7 +357,8 @@ def _tile_roof(verts, faces, material):
     edges = {}
     for f in faces:
         poly = [pts[i] for i in f]
-        n = (poly[1] - poly[0]).cross(poly[2] - poly[0])
+        # Summe über alle Ecken: beim quadratischen Walmdach fallen zwei Firstpunkte zusammen, drei Ecken genügen dann nicht
+        n = sum(((poly[k] - poly[0]).cross(poly[k + 1] - poly[0]) for k in range(1, len(poly) - 1)), Vector())
         if n.length < 1e-6:
             continue
         n.normalize()
@@ -757,6 +758,12 @@ def prism(points, z0, z1, material, name="prism", bevel=0.0):
         j = (i + 1) % n
         faces.append((i, n + i, n + j, j))
     return mesh(name, v, faces, material, bevel=bevel)
+
+
+def end_wall(c, z0, material, name="end_wall"):
+    """Schließt das offene Ende einer Halle unter einem Pultdach. c: vier Ecken im Grundriss mit Wandhöhe (x, y, z)."""
+    v = [(x, y, z0) for (x, y, _z) in c] + list(c)
+    return mesh(name, v, [(3, 2, 1, 0), (4, 5, 6, 7)] + [(i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in range(4)], material)
 
 
 def ground_plane(x0, y0, x1, y1, material, z=0.002, name="ground"):

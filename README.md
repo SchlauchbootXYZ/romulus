@@ -247,6 +247,8 @@ Screenshots für Dokumentation und Fehlersuche entstehen mit `tools/shot.sh`, et
 tools/shot.sh bild.png --scene=game --map=tiber --demo=4 --rich --months=18 --focus=theater
 ```
 
+Mit `--place=stadium:47:74,park:52:69` stehen einzelne Gebäude auf festen Feldern, etwa für Vergleiche.
+
 Die Leistung misst `tools/bench.sh`, etwa mit `--quality=low`. Gibt es einen Bildschirm, läuft die Messung auf der echten Grafikkarte.
 
 ## Lizenzen

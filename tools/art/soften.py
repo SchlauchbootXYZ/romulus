@@ -53,6 +53,12 @@ def border(e, w, h):
     return np.minimum(np.minimum(x, fw - x), np.minimum(y, fh - y))
 
 
+def opened(alpha):
+    """Deckung ohne feine Linien; breite Schatten bleiben unverändert"""
+    im = Image.fromarray((alpha * 255).astype(np.uint8))
+    return np.asarray(im.filter(ImageFilter.MinFilter(5)).filter(ImageFilter.MaxFilter(5))).astype(np.float32) / 255.0
+
+
 def soften(job):
     key, e = job
     path = OUT + e["file"]
@@ -88,6 +94,10 @@ def soften(job):
     far = np.where(solid[away, x], 0.0, alpha[away, x])
     out[y, x] = np.minimum(out[y, x], far)
     rgb[y, x] = 0
+    # Höfe enden schon im Modell in einer Zackenlinie: auch ihre geglätteten Bildpunkte verschwinden, Schatten (dunkel) bleiben
+    rim = ~solid & (ground > 0.3) & (rgb.max(axis=2) > (14 if key.startswith(LAWNS) else 48))
+    out = np.where(rim, out * np.clip((t - 0.06) / 0.30, 0, 1), out)
+    out = np.where(~solid & (ground > 0.3) & (np.abs(d) < 8.0 / tile), np.minimum(out, opened(out)), out)
     a = np.dstack([np.clip(rgb, 0, 255), out * 255.0]).round().astype(np.uint8)
     Image.fromarray(a, "RGBA").save(path, quality=95, alpha_quality=100, method=5)
     return key

@@ -184,6 +184,29 @@ float cell_dist(vec2 l, vec2 o) {
 	return length(max(abs(l - 0.5 - o) - 0.5, 0.0));
 }
 
+// Wie weit das Wasser hier höchstens steigt (Maßstab von mask_a.r, Uferlinie bei 0,5). Vor Gebäuden, Gärten und Wegen am
+// Wasser weicht es zurück und lässt einen unregelmäßigen Uferstreifen frei, statt an der Kante des Feldes zu enden.
+// Was selbst im Wasser steht, Kais und Brücken, verdrängt nichts.
+float shore_limit(vec2 p) {
+	ivec2 cell = ivec2(floor(p));
+	if (min(p.x, p.y) < 0.0 || max(p.x, p.y) >= map_size || texelFetch(near_map, cell, 0).r == 0.0) {
+		return 2.0;
+	}
+	vec2 l = fract(p);
+	float gap = 9.0;
+	for (int j = -1; j <= 1; j++) {
+		for (int i = -1; i <= 1; i++) {
+			vec4 c = fetch(cell + ivec2(i, j));
+			float f = use_of(c);
+			if (f > 0.0 && f != 6.0 && !is_water(ttype(c))) {
+				gap = min(gap, cell_dist(l, vec2(float(i), float(j))));
+			}
+		}
+	}
+	float wander = (texture(noise_tex, p * 0.13).b - 0.5) * 0.42 + (texture(noise_tex, p * 0.41).g - 0.5) * 0.16;
+	return gap >= 1.0 ? 2.0 : 0.5 + (gap - 0.25 - wander * (1.0 - gap)) * 1.15 + 2.0 * smoothstep(0.7, 1.0, gap);
+}
+
 bool is_plaza(ivec2 c) {
 	return flag(c) == 2.0;
 }
@@ -623,6 +646,10 @@ void fragment() {
 
 	vec2 muv = p / map_size;
 	vec4 ma = texture(mask_a, muv);
+	float full = ma.r;               // Wasser ohne Rücksicht auf Gebäude, für die Böschung
+	if (ma.r > 0.1) {
+		ma.r = min(ma.r, max(shore_limit(p), 0.0));
+	}
 	vec4 mb = texture(mask_b, muv);
 	// Jenseits der Karte laufen Wald, Fels und Sand bald aus. Starr verlängert
 	// zögen sie ihren Schatten als dunkle Streifen mit harter Kante bis in den Dunst.
@@ -733,7 +760,7 @@ void fragment() {
 		// Uferstreifen aus Kies und feuchter Erde; die Böschung fällt zum Wasser hin ab
 		vec4 gravel = soil_at(L_BED, uv, dx, dy, vary);
 		col = mix(col, gravel.rgb * vec3(0.95, 0.90, 0.80), over(smoothstep(0.24, 0.46, ww) * (1.0 - beach), gravel.a) * 0.85);
-		float bank = texture(mask_a, (p + sun * 0.45) / map_size).r - ma.r;
+		float bank = texture(mask_a, (p + sun * 0.45) / map_size).r - full;
 		col *= 1.0 + clamp(bank * 0.6, -0.14, 0.12) * smoothstep(0.12, 0.3, ww);
 		// Wellen schwappen an den Strand, der Sand dahinter bleibt nass
 		float lap = open * 0.022 * sin(tm * 0.8 + nz.b * 14.0);
@@ -910,9 +937,8 @@ void fragment() {
 			col *= 1.0 - 0.07 * smoothstep(0.12, 0.45, worn) * step(0.02, trail);
 			earth_w = max(earth_w, 0.80 * smoothstep(0.38, 0.72, worn) * step(0.02, trail));
 		}
-		if (!water_here) {
-			col = mix(col, earth, earth_w);
-		}
+		// auf Wasserfeldern nur, soweit das Ufer dort trocken liegt
+		col = mix(col, earth, water_here ? earth_w * smoothstep(0.44, 0.30, ww) : earth_w);
 		// Straße: Die Steine reichen in die Nachbarfelder hinein und verlieren sich dort, zur Wiese hin in ausgefranster
 		// Erde, vor den Häusern im festgetretenen Boden
 		if (road_w > 0.02 && !water_here && flags != 6.0 && !(kind == 8.0 && flags != 4.0 && flags != 1.0)) {
