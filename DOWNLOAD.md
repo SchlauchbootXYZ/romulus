@@ -1,6 +1,6 @@
 # Romulus herunterladen
 
-![Eine gewachsene Stadt im Tal des Tiberis](docs/screenshots/stadt.jpg)
+![Eine gewachsene Stadt in der Bucht von Neapolis](docs/screenshots/stadt.jpg)
 
 ## Aktueller Build
 
