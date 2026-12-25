@@ -119,7 +119,8 @@ vec3 lit(sampler2D light_map, vec2 at, vec3 c, vec4 form) {
 // deren Umgebungslicht nur zufällig passt.
 float metal_at(vec3 c, float open, float wide) {
 	float even = (1.0 - smoothstep(0.004, 0.012, abs(open - 0.8))) * (1.0 - smoothstep(0.02, 0.07, abs(wide - 0.8)));
-	return even * smoothstep(1.25, 1.55, c.r / max(c.b, 0.02)) * smoothstep(0.52, 0.62, c.g / max(c.r, 0.02));
+	float yellow = c.g / max(c.r, 0.02);
+	return even * smoothstep(1.62, 1.95, c.r / max(c.b, 0.02)) * smoothstep(0.52, 0.62, yellow) * smoothstep(0.85, 0.80, yellow);
 }
 
 vec3 lit_metal(sampler2D light_map, vec2 at, vec3 c, vec4 form, vec3 to_sun) {

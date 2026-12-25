@@ -523,6 +523,14 @@ vec3 stairs(vec2 p, vec2 lean, float border, float weather) {
 	return col * (0.88 + 0.22 * weather);
 }
 
+// Unregelmäßiges Korn ohne sichtbare Wiederholung
+float blades(vec2 q) {
+	vec2 i = floor(q);
+	vec2 f = fract(q);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
 // Stützmauer am Rand einer Terrasse: Quaderlagen auf dem Hang, oben eine helle Abdeckung
 vec3 retaining(vec2 p, float weather, vec3 grass) {
 	ivec2 c = ivec2(floor(p));
@@ -761,9 +769,14 @@ void fragment() {
 #ifdef RELIT
 	// Halmspitzen fangen Licht, am Grund ist es dunkel; dazu Büschel und kleine Blüten, die nur von nah zu sehen sind
 	float tuft = smoothstep(0.36, 0.64, texture(noise_tex, p * 0.47).g * 0.6 + texture(noise_tex, p * 1.7 + 0.3).r * 0.4);
-	col *= mix(0.70, 1.26, g.a) * mix(vec3(0.88, 0.92, 0.94), vec3(1.07, 1.03, 0.94), tuft);
+	float step_wide = (abs(dFdx(p.x)) + abs(dFdy(p.x))) * 26.0;
+	float close = 1.0 - smoothstep(0.25, 0.60, step_wide);
+	// Aus der Ferne verschwimmen die Büschel zu Flecken: Dort wird die Wiese ebener und bekommt dafür feines Korn
+	float afar = smoothstep(0.20, 0.55, step_wide);
+	float grain = afar > 0.0 ? blades(p * 15.0) * 0.6 + blades(p.yx * 31.0 + 17.0) * 0.4 - 0.5 : 0.0;
+	col *= mix(mix(0.70, 1.26, g.a), 1.04 + 0.16 * (g.a - 0.5) + 0.62 * grain * (1.0 - 0.6 * smoothstep(0.8, 2.0, step_wide)), afar) * mix(vec3(1.0), mix(vec3(0.88, 0.92, 0.94), vec3(1.07, 1.03, 0.94), tuft), 1.0 - 0.7 * afar);
 	col = mix(vec3(dot(col, vec3(0.3, 0.55, 0.15))), col, 0.90);
-	float close = 1.0 - smoothstep(0.25, 0.60, (abs(dFdx(p.x)) + abs(dFdy(p.x))) * 26.0);
+	form = mix(form, EVEN, afar * 0.6);
 	if (close > 0.0) {
 		vec2 fc = floor(p * 26.0);
 		float pick = hash12(fc);
