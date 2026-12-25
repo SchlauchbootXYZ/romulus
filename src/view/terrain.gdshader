@@ -643,7 +643,7 @@ float streak(vec2 p, vec2 flow, float tm) {
 #ifdef RELIT
 // Wasser unter dem Echtzeitlicht. slope: Neigung der Wellen in Kartenrichtung; bed: Farbe des Grunds; k: Weg vom Ufer,
 // d: Tiefe weiter draußen, open: 0 Fluss .. 1 Meer, foam: Deckung des Schaums. Ergebnis ist die fertige Bildschirmfarbe.
-vec3 sea(vec2 at, vec2 slope, vec3 bed, float k, float d, float open, float foam, float bank, float grain) {
+vec3 sea(vec2 at, vec2 slope, vec3 bed, float k, float d, float open, float foam, float bank, float grain, float afar) {
 	const vec3 TO_EYE = vec3(0.0, 0.866, 0.5);
 	vec2 s = vec2(dot(slope, view_dir(vec2(0.7071, -0.7071))), dot(slope, view_dir(vec2(0.7071)))) * 0.62;
 	vec3 n = normalize(vec3(-s, 1.0));
@@ -653,9 +653,9 @@ vec3 sea(vec2 at, vec2 slope, vec3 bed, float k, float d, float open, float foam
 	float height_of_sun = max(to_sun.z, 0.15);
 
 	// Licht geht zweimal durchs Wasser; Rot ist zuerst weg, danach bleibt die Farbe der Schwebstoffe
-	float thick = 0.10 + mix(1.0, 0.62, open) * k * k + 5.5 * d;
-	vec3 through = exp(-thick * mix(vec3(1.30, 0.80, 1.35), vec3(1.80, 0.80, 0.46), open));
-	vec3 haze = mix(vec3(0.020, 0.040, 0.020), mix(vec3(0.008, 0.033, 0.058), vec3(0.006, 0.026, 0.056), smoothstep(0.0, 0.40, d)), open);
+	float thick = mix(0.22, 0.10, open) + mix(1.9, 0.62, open) * k * k + 5.5 * d;
+	vec3 through = exp(-thick * mix(vec3(1.55, 0.80, 0.86), vec3(1.80, 0.80, 0.46), open));
+	vec3 haze = mix(vec3(0.010, 0.036, 0.040), mix(vec3(0.008, 0.033, 0.058), vec3(0.006, 0.026, 0.056), smoothstep(0.0, 0.40, d)), open);
 	bed = mix(vec3(dot(bed, vec3(0.3, 0.55, 0.15))), bed, 0.75);
 	vec3 below = to_linear(min(bed, vec3(0.85))) * mix(0.60, mix(0.52, 0.80, smoothstep(0.0, 0.45, k)), open) * through + haze * (1.0 - through) * (1.0 + 0.9 * dot(n.xy, to_sun.xy) / height_of_sun * seen);
 	below *= light;
@@ -676,7 +676,7 @@ vec3 sea(vec2 at, vec2 slope, vec3 bed, float k, float d, float open, float foam
 	vec2 miss = -s - h.xy / h.z * 0.30;
 	float narrow = exp(-dot(miss, miss) * 70.0);
 	float wide = exp(-dot(miss, miss) * 16.0);
-	c += sun_color * seen * k * (1.0 - bank) * (narrow * smoothstep(0.42, 0.95, grain) * 0.55 + wide * 0.016);
+	c += sun_color * seen * k * (1.0 - bank) * (narrow * smoothstep(0.42, 0.95, grain) * 0.55 + wide * 0.016) * (1.0 - 0.88 * afar);      // aus der Ferne mitteln sich die Funken weg
 
 	c = mix(c, light * vec3(0.80, 0.83, 0.82), foam);
 	return to_screen(film(c * EXPOSURE));
@@ -986,9 +986,12 @@ void fragment() {
 		flood = max(smoothstep(line - 0.006, line + mix(0.050, 0.110, open), ww), foam * smoothstep(line - 0.004, line + 0.004, ww));
 		float veil_f = 0.0;
 		if (river > 0.01 && speed > 0.02) {
-			veil_f = smoothstep(0.35, 0.8, lace) * smoothstep(0.15, 0.6, speed) * 0.35 * river;
+			// in Schwaden, sonst fällt aus der Ferne auf, dass sich das Schaumbild wiederholt
+			float drifts = smoothstep(0.50, 0.72, nz.g * 0.6 + nz_fine.b * 0.4);
+			float remote = smoothstep(0.008, 0.024, abs(dFdx(p.x)) + abs(dFdy(p.x)));
+			veil_f = smoothstep(0.35, 0.8, lace) * smoothstep(0.15, 0.6, speed) * 0.35 * river * drifts * (1.0 - 0.8 * remote);
 		}
-		water_lit = sea(SCREEN_UV, slope_w, bed, k, d, open, clamp(foam + veil_f, 0.0, 0.92), shore, fine.b + rip.b * 0.6);
+		water_lit = sea(SCREEN_UV, slope_w, bed, k, d, open, clamp(foam + veil_f, 0.0, 0.92), shore, fine.b + rip.b * 0.6, smoothstep(0.010, 0.026, abs(dFdx(p.x)) + abs(dFdy(p.x))));
 #endif
 		foam += open * smoothstep(0.30, 0.8, d) * smoothstep(0.52, 0.80, lace + dot(swell, sun) * 1.4) * 0.35;
 		wc = mix(wc, vec3(0.94, 0.95, 0.91) * (0.90 + 0.14 * clamp(lit, -0.5, 0.5)), clamp(foam, 0.0, 0.90));

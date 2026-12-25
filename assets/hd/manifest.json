@@ -8754,6 +8754,36 @@
    650
   ]
  },
+ "farm_vines_5_r2": {
+  "anchor": [
+   590.0,
+   48.8
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1180,
+   680
+  ]
+ },
+ "farm_vines_5_r3": {
+  "anchor": [
+   590.57,
+   42.4
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1210,
+   628
+  ]
+ },
  "farm_wheat_0": {
   "anchor": [
    590.0,
@@ -16464,6 +16494,51 @@
    576
   ]
  },
+ "obelisk": {
+  "anchor": [
+   390.0,
+   589.68
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   980
+  ]
+ },
+ "obelisk_r1": {
+  "anchor": [
+   390.0,
+   589.68
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   980
+  ]
+ },
+ "obelisk_r2": {
+  "anchor": [
+   390.0,
+   589.68
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   980
+  ]
+ },
  "oil_press": {
   "anchor": [
    390.0,
@@ -22339,6 +22414,111 @@
    984
   ]
  },
+ "triumphal_arch_r1": {
+  "anchor": [
+   582.0,
+   401.76
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1164,
+   984
+  ]
+ },
+ "triumphal_arch_r2": {
+  "anchor": [
+   583.0,
+   459.93
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1166,
+   1042
+  ]
+ },
+ "triumphal_arch_r3": {
+  "anchor": [
+   582.0,
+   459.93
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1164,
+   1042
+  ]
+ },
+ "victory_column": {
+  "anchor": [
+   390.0,
+   771.2
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   1162
+  ]
+ },
+ "victory_column_r1": {
+  "anchor": [
+   390.0,
+   801.82
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   1192
+  ]
+ },
+ "victory_column_r2": {
+  "anchor": [
+   390.0,
+   813.37
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   1204
+  ]
+ },
+ "victory_column_r3": {
+  "anchor": [
+   391.0,
+   781.74
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   782,
+   1172
+  ]
+ },
  "walker_actor": {
   "anchor": [
    40,
@@ -24860,6 +25040,216 @@
   "size": [
    782,
    670
+  ]
+ },
+ "waterwheel_f4": {
+  "anchor": [
+   390.0,
+   283.9
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   674
+  ]
+ },
+ "waterwheel_f4_r1": {
+  "anchor": [
+   390.0,
+   283.9
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   674
+  ]
+ },
+ "waterwheel_f4_r2": {
+  "anchor": [
+   390.0,
+   279.27
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   670
+  ]
+ },
+ "waterwheel_f4_r3": {
+  "anchor": [
+   391.0,
+   279.27
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   782,
+   670
+  ]
+ },
+ "waterwheel_f5": {
+  "anchor": [
+   390.0,
+   285.07
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   676
+  ]
+ },
+ "waterwheel_f5_r1": {
+  "anchor": [
+   390.0,
+   285.07
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   676
+  ]
+ },
+ "waterwheel_f5_r2": {
+  "anchor": [
+   390.0,
+   279.24
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   670
+  ]
+ },
+ "waterwheel_f5_r3": {
+  "anchor": [
+   391.0,
+   279.24
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   782,
+   670
+  ]
+ },
+ "waterwheel_f6": {
+  "anchor": [
+   390.0,
+   285.04
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   676
+  ]
+ },
+ "waterwheel_f6_r1": {
+  "anchor": [
+   390.0,
+   285.04
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   676
+  ]
+ },
+ "waterwheel_f6_r2": {
+  "anchor": [
+   390.0,
+   279.21
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   670
+  ]
+ },
+ "waterwheel_f6_r3": {
+  "anchor": [
+   391.0,
+   279.21
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   782,
+   670
+  ]
+ },
+ "waterwheel_f7": {
+  "anchor": [
+   390.0,
+   285.01
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   676
+  ]
+ },
+ "waterwheel_f7_r1": {
+  "anchor": [
+   390.0,
+   285.01
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   676
   ]
  },
  "waterwheel_r1": {
