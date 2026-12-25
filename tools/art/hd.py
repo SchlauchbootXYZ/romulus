@@ -158,10 +158,12 @@ def save(lib, exr, key, size):
         # die geglätteten Bildpunkte am Umriss des Bodens gehören dazu, sonst bliebe seine Raute als feine Linie stehen
         near = np.asarray(Image.fromarray((ground * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(7))) > 0
         wall = np.asarray(Image.fromarray((solid & ~ground & (pos[..., 2] > 0.03)).astype(np.uint8) * 255).filter(ImageFilter.MaxFilter(3))) > 0
-        rim = near & (alpha < 0.999) & ~wall
+        x, y = pos[..., 0], -pos[..., 1]
+        inner = np.minimum(np.minimum(x, size[0] - x), np.minimum(y, size[0] - y))
+        rim = near & ((alpha < 0.999) | (inner < 0.05)) & ~wall
         flat[rim] = 1.0
-        edge = worn_edge(key, pos, size[0])
-        edge[rim] = 0.0
+        edge = worn_edge(key, pos, size[0]) * np.clip((inner - 0.02) / 0.05, 0, 1)
+        edge[near & (alpha < 0.999) & ~wall] = 0.0
         out = out * (1 - flat * (1 - edge))
     rgb, _ = bleed(albedo.copy(), alpha > 0.9, 10)
     img = np.dstack([srgb(rgb), out])
