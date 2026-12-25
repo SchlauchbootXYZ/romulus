@@ -490,6 +490,11 @@ def save_hd(name, exr, mean, a, raw):
     alpha = np.asarray(Image.fromarray((a * 255).astype(np.uint8)).resize((W, H), Image.NEAREST if raw else Image.BICUBIC))
     Image.fromarray(np.dstack([(img * 255 + 0.5).astype(np.uint8), np.maximum(alpha, 1)]), "RGBA").save(
         hd.OUT + "ground_%s.webp" % name, quality=96, method=4, exact=True)
+    if name in ("grass", "meadow", "forest"):
+        # Halme lassen Licht durch: Richtung und Schatten zwischen ihnen wirken nur gedämpft
+        n = n * 0.45 + np.array([0.0, 0.0, 0.55])
+        n /= np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-4)
+        sky = 0.40 + 0.60 * sky / sky.mean()
     sky = np.clip(sky * 0.88 / sky.mean(), 0, 1)        # im Mittel wie freier Himmel über ebenem Grund, siehe EVEN in terrain.gdshader
     form = hd.halve(np.dstack([(n @ right) * 0.5 + 0.5, (n @ up) * 0.5 + 0.5, sky]))
     print(name, "Form Mittel", form.reshape(-1, 3).mean(0).round(3), flush=True)

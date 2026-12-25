@@ -66,16 +66,16 @@ vec3 aired(vec2 at, vec3 c) {
 	vec2 q = place * vec2(0.00042, 0.00084);
 	float bank = textureLod(clouds, q + TIME * vec2(0.0011, 0.0004), 2.0).b * 0.65 + textureLod(clouds, q * 2.7 - TIME * vec2(0.0016, 0.0007), 2.0).b * 0.35;
 	float low = shape_kind(s) == K_WATER ? 1.0 : exp(-max(h - lowest, 0.0) / 34.0);
-	float dense = mist * low * smoothstep(0.30, 0.68, bank) * 0.62;
+	float dense = mist * low * smoothstep(0.34, 0.72, bank) * (shape_kind(s) == K_WATER ? 0.40 : 0.52);
 	vec3 glow = to_screen(film((sky_color * 0.95 + sun_color * 0.16) * EXPOSURE));
 	c = mix(c, glow, dense);
 	if (shafts > 0.01) {
 		vec2 way = normalize(vec2(-to_sun.x, -to_sun.y * 0.5 + to_sun.z * 0.55 + 0.001));
 		float across = dot(origin + at / zoom, vec2(way.y, -way.x));
-		float beam = textureLod(clouds, vec2(across * 0.0021 + TIME * 0.0012, 0.31), 2.0).b * 0.6 + textureLod(clouds, vec2(across * 0.0068 - TIME * 0.0009, 0.77), 1.0).b * 0.4;
-		float ray = smoothstep(0.47, 0.72, beam) * shafts;
+		float beam = textureLod(clouds, vec2(across * 0.0011 + TIME * 0.0008, 0.31), 2.0).b * 0.6 + textureLod(clouds, vec2(across * 0.0031 - TIME * 0.0007, 0.77), 1.0).b * 0.4;
+		float ray = smoothstep(0.46, 0.74, beam) * shafts;
 		vec3 tone = sun_color / max(max(sun_color.r, sun_color.g), 0.01);
-		c += tone * ray * 0.13 * (1.0 - c * 0.6);
+		c += tone * ray * 0.11 * (1.0 - c * 0.6);
 	}
 	return c;
 }

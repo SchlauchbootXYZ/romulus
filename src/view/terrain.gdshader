@@ -647,8 +647,9 @@ vec3 sea(vec2 at, vec2 slope, vec3 bed, float k, float d, float open, float foam
 	// Licht geht zweimal durchs Wasser; Rot ist zuerst weg, danach bleibt die Farbe der Schwebstoffe
 	float thick = 0.10 + mix(1.0, 1.15, open) * k * k + 5.5 * d;
 	vec3 through = exp(-thick * mix(vec3(1.30, 0.80, 1.35), vec3(2.05, 0.46, 0.40), open));
-	vec3 haze = mix(vec3(0.020, 0.040, 0.020), mix(vec3(0.010, 0.088, 0.098), vec3(0.005, 0.026, 0.058), smoothstep(0.0, 0.50, d)), open);
-	vec3 below = to_linear(bed) * 0.72 * through + haze * (1.0 - through) * (1.0 + 0.9 * dot(n.xy, to_sun.xy) / height_of_sun * seen);
+	vec3 haze = mix(vec3(0.020, 0.040, 0.020), mix(vec3(0.010, 0.070, 0.082), vec3(0.005, 0.026, 0.058), smoothstep(0.0, 0.50, d)), open);
+	bed = mix(vec3(dot(bed, vec3(0.3, 0.55, 0.15))), bed, 0.75);
+	vec3 below = to_linear(min(bed, vec3(0.85))) * 0.60 * through + haze * (1.0 - through) * (1.0 + 0.9 * dot(n.xy, to_sun.xy) / height_of_sun * seen);
 	below *= light;
 
 	// Der Himmel spiegelt sich, steil gestellte Wellen zeigen mehr davon; am Horizont ist er heller
@@ -662,9 +663,9 @@ vec3 sea(vec2 at, vec2 slope, vec3 bed, float k, float d, float open, float foam
 	// Glitzern: einzelne Wellen stehen genau so, dass sie die Sonne zeigen; je tiefer die Sonne, desto breiter die Bahn
 	vec3 h = normalize(to_sun + TO_EYE);
 	vec2 miss = -s - h.xy / h.z * 0.30;
-	float narrow = exp(-dot(miss, miss) * 95.0);
+	float narrow = exp(-dot(miss, miss) * 70.0);
 	float wide = exp(-dot(miss, miss) * 16.0);
-	c += sun_color * seen * k * (1.0 - bank) * (narrow * smoothstep(0.42, 0.95, grain) * 1.1 + wide * 0.014);
+	c += sun_color * seen * k * (1.0 - bank) * (narrow * smoothstep(0.42, 0.95, grain) * 0.55 + wide * 0.016);
 
 	c = mix(c, light * vec3(0.80, 0.83, 0.82), foam);
 	return to_screen(film(c * EXPOSURE));
