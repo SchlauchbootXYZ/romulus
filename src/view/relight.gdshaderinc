@@ -114,6 +114,32 @@ vec3 lit(sampler2D light_map, vec2 at, vec3 c, vec4 form) {
 	return shine(light_map, at, unlit(c, n), 1.0);
 }
 
+// Blankes Metall (tools/art/hd.py schreibt dafür überall denselben Himmelsanteil 0,8 ins Formbild): Bronze und Gold spiegeln
+// Himmel und Boden und blitzen in der Sonne. wide = Formbild aus einer gröberen Stufe, daran fallen einzelne Punkte auf,
+// deren Umgebungslicht nur zufällig passt.
+float metal_at(vec3 c, float open, float wide) {
+	float even = (1.0 - smoothstep(0.004, 0.012, abs(open - 0.8))) * (1.0 - smoothstep(0.02, 0.07, abs(wide - 0.8)));
+	return even * smoothstep(1.25, 1.55, c.r / max(c.b, 0.02)) * smoothstep(0.52, 0.62, c.g / max(c.r, 0.02));
+}
+
+vec3 lit_metal(sampler2D light_map, vec2 at, vec3 c, vec4 form, vec3 to_sun) {
+	vec2 v = form.rg * 2.0 - 1.0;
+	float w = sqrt(max(1.0 - dot(v, v), 0.0));
+	vec3 n = normalize(vec3(v.x, w * 0.866 - v.y * 0.5, v.y * 0.866 + w * 0.5));
+	const vec3 EYE = vec3(0.0, 0.866, 0.5);
+	vec4 l = textureLod(light_map, at, 0.0);
+	vec3 light = l.rgb * l.rgb * LIGHT_RANGE;
+	vec3 sky = light * l.a / dome(n);
+	vec3 sun = light * (1.0 - l.a) / max(dot(n, to_sun), 0.22);
+	vec3 r = reflect(-EYE, n);
+	float shiny = max(dot(n, normalize(to_sun + EYE)), 0.0);
+	vec3 around = mix(vec3(0.30, 0.24, 0.16), vec3(1.0), smoothstep(-0.35, 0.45, r.z)) * (sky + sun * 0.10) + sky * 0.9 * smoothstep(0.25, 0.0, abs(r.z - 0.12));
+	vec3 stuff = to_linear(c);
+	stuff = mix(vec3(dot(stuff, vec3(0.25, 0.6, 0.15))), stuff, 0.92);
+	vec3 seen = stuff * light * 0.50 + stuff * around * 0.75 + mix(stuff, vec3(0.55, 0.45, 0.30), 0.35) * sun * (pow(shiny, 14.0) * 0.9 + pow(shiny, 70.0) * 3.2);
+	return to_screen(film(seen * EXPOSURE));
+}
+
 // Flache Zeichnungen am Boden
 vec3 lit_flat(sampler2D light_map, vec2 at, vec3 c) {
 	return shine(light_map, at, unlit(c, vec3(0.0, 0.0, 1.0)), 1.0);

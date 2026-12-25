@@ -79,8 +79,15 @@ func light_texture() -> Texture2D:
 	return _light.get_texture()
 
 
+var _served: Array = []
+var _to_sun := Vector3(-0.49, 0.09, 0.87)
+
+
 ## Meldet Werkstoffe an, die das Licht empfangen. Bei neuem Gelände oder gedrehter Ansicht erneut aufrufen.
 func serve(materials: Array) -> void:
+	_served = materials
+	for m: ShaderMaterial in _served:
+		m.set_shader_parameter("to_sun", _to_sun)
 	for m: ShaderMaterial in materials + [_lamp_mat, _fire_mat]:
 		if m != _lamp_mat and m != _fire_mat:
 			m.set_shader_parameter("light_map", _light.get_texture())
@@ -149,6 +156,9 @@ func set_sky(hour: float, rain: float) -> void:
 	_shade_mat.set_shader_parameter("cast", cast)
 	_shade_mat.set_shader_parameter("sun", sun.length())
 	var to_sun := Vector3(-cast.x, -2.0 * cast.y, 1.0 / 0.866).normalized()
+	_to_sun = to_sun
+	for m: ShaderMaterial in _served:
+		m.set_shader_parameter("to_sun", to_sun)
 	for m: ShaderMaterial in [_light_mat, view.terrain.material_ref, view.grade_material()]:
 		m.set_shader_parameter("to_sun", to_sun)
 		m.set_shader_parameter("sun_color", sun)

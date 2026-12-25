@@ -56,6 +56,7 @@ uniform sampler2D height_map : filter_linear, repeat_disable;
 uniform float map_size = 128.0;
 uniform float rise = 11.0;
 uniform int view_turn = 0;
+uniform vec3 to_sun = vec3(-0.49, 0.09, 0.87);
 varying flat float shape_pass;
 varying flat float ground;
 instance uniform float foot_at = 0.0;   // Fußpunkt unter der Sortierposition des Knotens, siehe object_layer.gd
@@ -140,7 +141,10 @@ void fragment() {
 	float l = dot(COLOR.rgb, vec3(0.3, 0.55, 0.15));
 	COLOR.rgb *= 1.0 - wet * (0.20 - 0.10 * smoothstep(0.55, 0.9, l));
 #ifdef RELIT
-		COLOR.rgb = lit(light_map, SCREEN_UV, COLOR.rgb, mirrored(texture(NORMAL_TEXTURE, UV), dFdx(UV.x)));
+		vec4 form = mirrored(texture(NORMAL_TEXTURE, UV), dFdx(UV.x));
+		float metal = metal_at(COLOR.rgb, form.a, texture(NORMAL_TEXTURE, UV, 1.5).a);
+		vec3 plain = lit(light_map, SCREEN_UV, COLOR.rgb, form);
+		COLOR.rgb = metal > 0.01 ? mix(plain, lit_metal(light_map, SCREEN_UV, COLOR.rgb, form, to_sun), metal) : plain;
 	}
 #endif
 }

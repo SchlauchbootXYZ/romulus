@@ -472,6 +472,11 @@ static func village(city: City) -> Vector2i:
 	return mid
 
 
+## Stadt der Spiele: alle Schauplätze um einen Markt
+static func arenas(city: City) -> Vector2i:
+	return oldtown(city, Vector2i(-1, -1), ["amphitheater", "circus", "theater", "stadium", "palaestra", "ball_court", "market", "baths", "well"], 5)
+
+
 ## Felder, Höfe und Werkstätten vor der Stadt
 static func country(city: City) -> Vector2i:
 	const WANTED := ["farm_wheat", "mill", "farm_vines", "winery", "bakery", "farm_olives", "oil_press", "pottery", "farm_vegetables", "smithy", "sheep_farm", "weaver", "carpenter", "pig_farm", "fullery", "smelter",
