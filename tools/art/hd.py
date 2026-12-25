@@ -132,8 +132,9 @@ def save(lib, exr, key, size):
     solid = alpha > 0.5
     ground = get("Object Index", "X")[..., 0] == 1
     # Metall streut nicht: seine Farbe steckt im Glanz
-    metal = (albedo.max(axis=2) < 0.02) & (combined[..., :3].max(axis=2) > 0.03)
-    albedo[metal] = get("Glossy Color", "RGB")[metal] * 0.80
+    gloss = get("Glossy Color", "RGB")
+    metal = (gloss.max(axis=2) > 0.12) & (gloss.max(axis=2) > albedo.max(axis=2)) & (combined[..., :3].max(axis=2) > 0.01)
+    albedo[metal] = np.maximum(albedo, gloss * 0.80)[metal]
     lum = np.array([0.25, 0.6, 0.15], np.float32)
     sky = np.clip((combined[..., :3] @ lum) / np.maximum(albedo @ lum, 0.004), 0, 1)
     sky[metal] = 0.8

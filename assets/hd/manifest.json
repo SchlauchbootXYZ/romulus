@@ -1561,7 +1561,7 @@
  },
  "deco_banner": {
   "anchor": [
-   35.64,
+   35.57,
    245.94
   ],
   "footprint": [
@@ -1576,7 +1576,7 @@
  },
  "deco_banner_r1": {
   "anchor": [
-   34.33,
+   34.38,
    245.94
   ],
   "footprint": [
@@ -1591,7 +1591,7 @@
  },
  "deco_banner_r1_s": {
   "anchor": [
-   34.33,
+   34.38,
    245.94
   ],
   "footprint": [
@@ -1606,7 +1606,7 @@
  },
  "deco_banner_r2": {
   "anchor": [
-   34.43,
+   34.33,
    245.94
   ],
   "footprint": [
@@ -1621,7 +1621,7 @@
  },
  "deco_banner_r2_s": {
   "anchor": [
-   34.43,
+   34.33,
    245.94
   ],
   "footprint": [
@@ -1636,7 +1636,7 @@
  },
  "deco_banner_r3": {
   "anchor": [
-   35.62,
+   35.54,
    245.94
   ],
   "footprint": [
@@ -1651,7 +1651,7 @@
  },
  "deco_banner_r3_s": {
   "anchor": [
-   35.62,
+   35.54,
    245.94
   ],
   "footprint": [
@@ -1666,7 +1666,7 @@
  },
  "deco_banner_s": {
   "anchor": [
-   35.64,
+   35.57,
    245.94
   ],
   "footprint": [
@@ -7982,7 +7982,7 @@
  "lighthouse_px": {
   "anchor": [
    582.0,
-   725.79
+   725.81
   ],
   "footprint": [
    3,
