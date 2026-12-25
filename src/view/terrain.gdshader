@@ -658,6 +658,9 @@ vec3 sea(vec2 at, vec2 slope, vec3 bed, float k, float d, float open, float foam
 	vec3 up = reflect(-TO_EYE, n);
 	vec3 heaven = sky_color * mix(vec3(1.18, 1.14, 1.06), vec3(0.62, 0.78, 1.04), smoothstep(0.30, 0.95, up.z)) + sun_color * 0.05;
 	heaven = mix(heaven, light * vec3(0.05, 0.065, 0.03), bank * 0.8);
+	// Unter Regenwolken ist das Meer stumpf und grau: Der Himmel spiegelt sich matt, das Blau verliert sich
+	heaven = mix(heaven, vec3(dot(heaven, vec3(0.3, 0.5, 0.2))) * vec3(0.25, 0.275, 0.30), rain);
+	below = mix(below, vec3(dot(below, vec3(0.3, 0.5, 0.2))) * vec3(0.62, 0.78, 0.80), rain * 0.55);
 	vec3 c = mix(below, heaven, mirror * (0.35 + 0.65 * k));
 
 	// Glitzern: einzelne Wellen stehen genau so, dass sie die Sonne zeigen; je tiefer die Sonne, desto breiter die Bahn
@@ -1190,6 +1193,9 @@ void fragment() {
 		float on_water = smoothstep(0.42, 0.55, ma.r);
 		col *= 1.0 - wet * (1.0 - on_water) * (way_here ? 0.30 : 0.13);
 		vec3 heaven = mix(vec3(0.36, 0.41, 0.47), vec3(0.62, 0.68, 0.74), nz.r);
+#ifdef RELIT
+		heaven *= vec3(0.86, 0.76, 0.62);      // das Himmelslicht färbt sie später noch blau
+#endif
 		col = mix(col, heaven, puddle * 0.62);
 		col += vec3(0.05, 0.055, 0.065) * wet * smoothstep(0.45, 0.75, nz_fine.g) * float(way_here);
 		if (rain > 0.01) {
