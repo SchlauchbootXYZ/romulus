@@ -393,6 +393,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			else:
 				cancel()
 			get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.keycode == KEY_SHIFT and dragging:
+		_update_preview()          # Umschalt biegt die Strecke, auch ohne dass sich die Maus bewegt
 	elif event.is_action_pressed("cancel"):
 		if cancel():
 			get_viewport().set_input_as_handled()
@@ -487,6 +489,16 @@ func _update_preview() -> void:
 			_plan.append({"type": tool, "x": hover.x, "y": hover.y, "at": at, "ok": ok and city.can_pay(int(Defs.building(tool).cost)) and _enough(tool, 1), "key": DecorView.prop_key(tool, maxi(turn, 0))})
 			hint = "%s – %s · E/Q dreht · Umschalt: am Raster" % [Defs.building(tool).name, _price(tool, 1)]
 			hint_ok = _plan[0].ok
+		"avenue":
+			var tiles := _road_path(drag_start if dragging else hover, hover)
+			var cost := city.decor.avenue_cost(tool, tiles)
+			hint_ok = cost > 0 and city.can_pay(cost)
+			for t: Vector2i in tiles:
+				_plan_tiles.append([t, city.map.has_road(t.x, t.y) or city.can_place_road(t.x, t.y)])
+			for e in city.decor.avenue_plan(tool, tiles):
+				_plan.append({"type": e.k, "x": floori(e.at.x), "y": floori(e.at.y), "at": e.at, "ok": hint_ok, "key": DecorView.prop_key(e.k, e.r)})
+			hint = "%s – %d Dn" % [Defs.building(tool).name, cost]
+			hint += " · als Strecke ziehen, auch auf vorhandenen Straßen · Umschalt: geschwungen" if dragging or cost > 0 else " · entlang einer Straße ziehen"
 		"road", "path", "plaza":
 			var from := drag_start if dragging else hover
 			var tiles := _rect_tiles(from, hover) if tool == "plaza" else _road_path(from, hover)
@@ -510,6 +522,8 @@ func _update_preview() -> void:
 				blocked = blocked or not ok
 				_plan_tiles.append([t, ok])
 			hint = "%s – %d Dn" % [Defs.building(tool).name, cost]
+			if tool != "plaza" and dragging:
+				hint += " · Umschalt: geschwungen"
 			hint_ok = city.can_pay(cost) and not (blocked and cost == 0)
 		"aqueduct":
 			var tiles := _road_path(drag_start if dragging else hover, hover)
@@ -630,6 +644,8 @@ func _tool_group() -> String:
 		return "line"
 	if tool != "plaza" and Decor.is_paving(tool):
 		return "paving"
+	if Decor.is_avenue(tool):
+		return "avenue"
 	return "prop" if Decor.is_prop(tool) else tool
 
 
@@ -727,6 +743,8 @@ func _road_path(a: Vector2i, b: Vector2i) -> Array:
 		a = b
 	var out := [a]
 	var d := b - a
+	if Input.is_key_pressed(KEY_SHIFT) and _tool_group() in ["road", "path", "avenue"]:
+		return winding(a, b).filter(func(t: Vector2i) -> bool: return city.map.in_bounds(t.x, t.y))
 	var p := a
 	var steps := [Vector2i(signi(d.x), 0), Vector2i(0, signi(d.y))]
 	var counts := [absi(d.x), absi(d.y)]
@@ -736,6 +754,27 @@ func _road_path(a: Vector2i, b: Vector2i) -> Array:
 			p += steps[k]
 			if city.map.in_bounds(p.x, p.y):
 				out.append(p)
+	return out
+
+
+## Weg, der in einem flachen S-Bogen zum Ziel schwingt, Feld an Feld. Das Bodenbild zeichnet die Stufen als Kurve.
+static func winding(a: Vector2i, b: Vector2i) -> Array:
+	var out := [a]
+	var run := Vector2(b - a)
+	var bow := Vector2(-run.y, run.x) * 0.10
+	var steps := maxi(int(run.length() * 4.0), 1)
+	for i in range(1, steps + 1):
+		var s := float(i) / steps
+		var q := Vector2i((Vector2(a) + run * s + bow * sin(TAU * s)).round())
+		while out[-1] != q:      # nur über Kanten weiter, nie über Eck
+			var d: Vector2i = q - out[-1]
+			var step := Vector2i(signi(d.x), 0) if absi(d.x) > absi(d.y) or absi(d.x) == absi(d.y) and out.size() % 2 == 0 else Vector2i(0, signi(d.y))
+			var t: Vector2i = out[-1] + step
+			var known := out.find(t)
+			if known >= 0:
+				out.resize(known + 1)
+			else:
+				out.append(t)
 	return out
 
 
@@ -794,6 +833,8 @@ func _apply() -> void:
 			for e in _plan:
 				if e.ok and city.decor.put(tool, e.at, maxi(turn, 0)):
 					built += 1
+		"avenue":
+			built = city.decor.make_avenue(tool, _plan_tiles.map(func(e: Array) -> Vector2i: return e[0]))
 		"road":
 			for e in _plan_tiles:
 				if e[1] and (city.place_road(e[0].x, e[0].y) or city.upgrade_path(e[0].x, e[0].y)):
@@ -826,7 +867,7 @@ func _apply() -> void:
 						city.set_look(b, [b.variant if look[0] < 0 else look[0], look[1], look[2]])
 	city.history.commit()
 	if built > 0:
-		Audio.play({"demolish": "demolish", "road": "road", "path": "road", "plaza": "road", "aqueduct": "road", "paving": "road"}.get(_tool_group(), "build"))
+		Audio.play({"demolish": "demolish", "road": "road", "path": "road", "plaza": "road", "aqueduct": "road", "paving": "road", "avenue": "road"}.get(_tool_group(), "build"))
 		_float_cost(before - city.treasury)
 	_update_preview()
 

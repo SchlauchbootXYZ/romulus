@@ -200,8 +200,9 @@ def pool(x0, y0, x1, y1, M, h=0.07):
     lib.box(x0 + 0.04, y0 + 0.04, 0, x1 - 0.04, y1 - 0.04, h - 0.025, M["water"], bevel=0)
 
 
-def portico(x0, y0, x1, y1, z, h, M, open_side, pitch=0.26, r=0.036, roof="tiles", wall="plaster_red", back=True):
-    """Säulenhalle: Rückwand, Säulenreihe zur offenen Seite, Pultdach. open_side: +x -x +y -y"""
+def portico(x0, y0, x1, y1, z, h, M, open_side, pitch=0.26, r=0.036, roof="tiles", wall="plaster_red", back=True, ends=""):
+    """Säulenhalle: Rückwand, Säulenreihe zur offenen Seite, Pultdach. open_side: +x -x +y -y
+    ends: Schmalseiten mit Stirnmauer, "a" an der kleineren, "b" an der größeren Koordinate"""
     lib.box(x0, y0, 0, x1, y1, z, M["travertine"], bevel=0.005)
     t = 0.05
     along = open_side in ("+y", "-y")
@@ -230,6 +231,15 @@ def portico(x0, y0, x1, y1, z, h, M, open_side, pitch=0.26, r=0.036, roof="tiles
     # Rückseite des Pultdachs schließen
     b = {"+y": (x0, y0, x1, y0 + 0.03), "-y": (x0, y1 - 0.03, x1, y1), "+x": (x0, y0, x0 + 0.03, y1), "-x": (x1 - 0.03, y0, x1, y1)}[open_side]
     lib.box(b[0], b[1], H, b[2], b[3], hi - 0.004, M[wall])
+    back_at, eave = {"+y": (y0, y1 + o), "-y": (y1, y0 - o), "+x": (x0, x1 + o), "-x": (x1, x0 - o)}[open_side]
+    front_at = eave + (o if eave < back_at else -o)
+    for e in ends:
+        u, q = ((x0 if along else y0), t) if e == "a" else ((x1 if along else y1), -t)
+        zf = hi + (lo - hi) * (front_at - back_at) / (eave - back_at) - 0.006
+        for (q0, q1, foot, m) in ((0.0, q, 0.0, wall), (-q * 0.16, q * 1.16, 0.10, "stone")):
+            c = [(back_at, u + q0, hi - 0.006), (front_at, u + q0, zf), (front_at, u + q1, zf), (back_at, u + q1, hi - 0.006)]
+            c = [(u_, v_, z + foot if foot else h_) for (v_, u_, h_) in c] if along else [(v_, u_, z + foot if foot else h_) for (v_, u_, h_) in c]
+            lib.end_wall(c, 0.0, M[m])
 
 
 def dome(cx, cy, z, r, M, m="bronze", rings=9, rise=0.86, oculus=0.16):
@@ -278,8 +288,10 @@ def senate(rng, M):
     cornice(x0 - 0.05, y1 - 0.02, x1 + 0.05, y1 + 0.46, z + 0.85, M, accent="canvas_red")
     lib.mesh("roof", [(x0 - 0.10, y1, 1.38), (x1 + 0.10, y1, 1.38), (x1 + 0.10, y1 + 0.54, 1.20), (x0 - 0.10, y1 + 0.54, 1.20)], [(3, 2, 1, 0)], M["tiles"], recalc=False)
     # Hallen zu beiden Seiten des Vorplatzes
-    portico(0.16, 0.30, 0.70, 3.55, 0.10, 0.62, M, "+x", 0.30)
-    portico(3.30, 0.30, 3.84, 3.55, 0.10, 0.62, M, "-x", 0.30)
+    portico(0.16, 0.30, 0.70, 3.55, 0.10, 0.62, M, "+x", 0.30, ends="ab")
+    portico(3.30, 0.30, 3.84, 3.55, 0.10, 0.62, M, "-x", 0.30, ends="ab")
+    import monuments
+    monuments.hall_front(0.16, 3.84, 0.30, 3.57, 0.90, 7, M)
     for (x, y) in ((1.05, 3.36), (2.95, 3.36)):
         rider(x, y, M, 0.95)
     lib.box(1.86, 3.36, 0, 2.14, 3.60, 0.16, M["marble"], bevel=0.008)
@@ -318,6 +330,8 @@ def palace(rng, M):
     lib.box(a0, 0.32, z, a1, 2.42, 2.02, M["marble"])
     pilasters(a0, 0.32, a1, 2.42, z, 2.02, M, 0.44)
     windows(a0, 0.32, a1, 2.42, 1.42, 0.18, 0.34, M, 0.44, "yY", mat="marble")
+    windows(a0, 0.32, a1, 2.42, 0.46, 0.13, 0.26, M, 0.44, "y", mat="marble")
+    windows(a0, 0.32, a1, 2.42, 0.98, 0.13, 0.26, M, 0.44, "y", mat="marble")
     cornice(a0, 0.32, a1, 2.42, 2.02, M, accent="gold")
     roofed(a0, 0.32, a1, 2.42, 2.12, 0.46, M)
     bronze_door(3.0, 2.42, 0.34, 0.66, z, M)
@@ -478,6 +492,9 @@ def residence(rng, M):
         lib.hip_roof(x0, y0, x1, y1, h + 0.08, 0.30, M["tiles"], over=0.06)
     # Turm mit Aussichtsloggia
     lib.box(0.32, 0.18, 0, 1.12, 0.98, 1.72, M["plaster_red"])
+    lib.box(0.308, 0.168, 0, 1.132, 0.992, 0.20, M["marble"], bevel=0.004)
+    pilasters(0.32, 0.18, 1.12, 0.98, 0.20, 1.02, M, 0.40, w=0.03)
+    windows(0.32, 0.18, 1.12, 0.98, 0.42, 0.13, 0.24, M, 0.40, "y", mat="plaster_red")
     pilasters(0.32, 0.18, 1.12, 0.98, 1.0, 1.72, M, 0.40, w=0.03)
     windows(0.32, 0.18, 1.12, 0.98, 1.28, 0.13, 0.24, M, 0.40, mat="plaster_red")
     cornice(0.32, 0.18, 1.12, 0.98, 1.72, M, accent="gold")
@@ -517,9 +534,11 @@ def temple_precinct(rng, M):
     S = 6.0
     paved(S, M, rng, field="travertine")
     # Hallen an drei Seiten, vorn eine Mauer mit Torbau
-    portico(0.15, 0.15, 5.85, 0.72, 0.12, 0.72, M, "+y", 0.32)
-    portico(0.15, 0.72, 0.70, 5.55, 0.12, 0.72, M, "+x", 0.32)
-    portico(5.30, 0.72, 5.85, 5.55, 0.12, 0.72, M, "-x", 0.32)
+    portico(0.15, 0.15, 5.85, 0.72, 0.12, 0.72, M, "+y", 0.32, ends="ab")
+    portico(0.15, 0.72, 0.70, 5.55, 0.12, 0.72, M, "+x", 0.32, ends="b")
+    portico(5.30, 0.72, 5.85, 5.55, 0.12, 0.72, M, "-x", 0.32, ends="b")
+    import monuments
+    monuments.hall_front(0.15, 5.85, 0.15, 5.55, 1.02, 11, M, rear=12)
     for (a, b) in ((0.15, 2.25), (3.75, 5.85)):
         lib.box(a, 5.55, 0, b, 5.72, 0.66, M["plaster_red"])
         lib.box(a, 5.54, 0, b, 5.73, 0.12, M["stone"], bevel=0.004)
@@ -573,6 +592,29 @@ def temple_precinct(rng, M):
         orn_brazier(x, y, M, rng, 1.2)
 
 
+def quadriga(cx, cy, top, M):
+    """Vergoldetes Viergespann, Blick nach +y"""
+    import bpy
+    from mathutils import Matrix, Vector
+    before = set(bpy.data.objects)
+    for k in range(4):
+        bd.horse(cx + 0.30, cy - 0.27 + k * 0.18, top, M["gold"], s=0.95)
+    lib.box(cx - 0.30, cy - 0.14, top + 0.05, cx - 0.02, cy + 0.14, top + 0.12, M["gold"], bevel=0.01)
+    lib.box(cx - 0.06, cy - 0.15, top + 0.10, cx - 0.02, cy + 0.15, top + 0.30, M["gold"], bevel=0.012)
+    for s in (-1, 1):
+        lib.box(cx - 0.28, cy + s * 0.15 - 0.012, top + 0.10, cx - 0.04, cy + s * 0.15 + 0.012, top + 0.24, M["gold"], bevel=0.01)
+        n = 20
+        for i in range(n):
+            a, b = i * TAU / n, (i + 1) * TAU / n
+            bd.limb((cx - 0.17 + math.cos(a) * 0.09, cy + s * 0.18, top + 0.09 + math.sin(a) * 0.09), (cx - 0.17 + math.cos(b) * 0.09, cy + s * 0.18, top + 0.09 + math.sin(b) * 0.09), 0.012, M["gold"], 0.012)
+    orn.statue(cx - 0.17, cy, top + 0.12, M["gold"], 0.85, facing=(1, 0), long=True, toga="x", hair="wreath", hands=((0.12, -0.05, 0.36), (0.10, 0.10, 0.52)))
+    bpy.context.view_layer.update()
+    c = Vector(lib.g2b(cx, cy, 0))
+    rot = Matrix.Translation(c) @ Matrix.Rotation(math.radians(-90), 4, "Z") @ Matrix.Translation(-c)
+    for ob in set(bpy.data.objects) - before:
+        ob.matrix_world = rot @ ob.matrix_world
+
+
 def triumphal_arch(rng, M):
     paved(3.0, M, rng, field="travertine")
     cx, cy = 1.5, 1.5
@@ -615,26 +657,7 @@ def triumphal_arch(rng, M):
                 u += w + 0.013
     cornice(cx - X + 0.04, cy - Y + 0.04, cx + X - 0.04, cy + Y - 0.04, H + 0.66, M, h=0.10)
     top = H + 0.76
-    # Quadriga
-    import bpy
-    from mathutils import Matrix, Vector
-    before = set(bpy.data.objects)
-    for k in range(4):
-        bd.horse(cx + 0.30, cy - 0.27 + k * 0.18, top, M["gold"], s=0.95)
-    lib.box(cx - 0.30, cy - 0.14, top + 0.05, cx - 0.02, cy + 0.14, top + 0.12, M["gold"], bevel=0.01)
-    lib.box(cx - 0.06, cy - 0.15, top + 0.10, cx - 0.02, cy + 0.15, top + 0.30, M["gold"], bevel=0.012)
-    for s in (-1, 1):
-        lib.box(cx - 0.28, cy + s * 0.15 - 0.012, top + 0.10, cx - 0.04, cy + s * 0.15 + 0.012, top + 0.24, M["gold"], bevel=0.01)
-        n = 20
-        for i in range(n):
-            a, b = i * TAU / n, (i + 1) * TAU / n
-            bd.limb((cx - 0.17 + math.cos(a) * 0.09, cy + s * 0.18, top + 0.09 + math.sin(a) * 0.09), (cx - 0.17 + math.cos(b) * 0.09, cy + s * 0.18, top + 0.09 + math.sin(b) * 0.09), 0.012, M["gold"], 0.012)
-    orn.statue(cx - 0.17, cy, top + 0.12, M["gold"], 0.85, facing=(1, 0), long=True, toga="x", hair="wreath", hands=((0.12, -0.05, 0.36), (0.10, 0.10, 0.52)))
-    bpy.context.view_layer.update()
-    c = Vector(lib.g2b(cx, cy, 0))
-    rot = Matrix.Translation(c) @ Matrix.Rotation(math.radians(-90), 4, "Z") @ Matrix.Translation(-c)
-    for ob in set(bpy.data.objects) - before:
-        ob.matrix_world = rot @ ob.matrix_world
+    quadriga(cx, cy, top, M)
     for (x, y) in ((0.30, 2.72), (2.70, 2.72), (0.30, 0.28), (2.70, 0.28)):
         orn_brazier(x, y, M, rng, 1.1)
     bpy.context.view_layer.update()

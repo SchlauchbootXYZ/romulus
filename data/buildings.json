@@ -389,6 +389,31 @@
 		"desirability": [3, 2],
 		"desc": "Dattelpalme aus dem Süden."
 	},
+	"avenue_cypress": {
+		"name": "Zypressenallee", "category": "parks", "kind": "avenue", "size": 1, "cost": 14,
+		"row": ["deco_tree_cypress"],
+		"desc": "Strecke ziehen: legt eine Straße an und stellt Zypressen an beide Ränder. Auch auf vorhandenen Straßen; Umschalt schwingt sie in einem Bogen."
+	},
+	"avenue_pine": {
+		"name": "Pinienallee", "category": "parks", "kind": "avenue", "size": 1, "cost": 16,
+		"row": ["deco_tree_pine", "", "deco_tree_pine", "", "deco_milestone", ""],
+		"desc": "Strecke ziehen: Schirmpinien zu beiden Seiten der Straße, dazwischen Meilensteine. Auch auf vorhandenen Straßen; Umschalt schwingt sie in einem Bogen."
+	},
+	"avenue_plane": {
+		"name": "Platanenallee", "category": "parks", "kind": "avenue", "size": 1, "cost": 20,
+		"row": ["deco_tree_plane", "deco_lantern"],
+		"desc": "Strecke ziehen: Platanen und Laternen im Wechsel, schattig bei Tag und hell bei Nacht. Auch auf vorhandenen Straßen; Umschalt schwingt sie in einem Bogen."
+	},
+	"avenue_blossom": {
+		"name": "Blütenallee", "category": "parks", "kind": "avenue", "size": 1, "cost": 20,
+		"row": ["deco_tree_blossom", "deco_oleander", "deco_tree_blossom", "deco_bench"],
+		"desc": "Strecke ziehen: blühende Mandelbäume, dazwischen Bänke und Oleander. Auch auf vorhandenen Straßen; Umschalt schwingt sie in einem Bogen."
+	},
+	"avenue_grand": {
+		"name": "Prachtstraße", "category": "parks", "kind": "avenue", "size": 1, "cost": 44,
+		"rank": 2, "row": ["deco_hero", "deco_brazier", "deco_nymph", "deco_urn"],
+		"desc": "Strecke ziehen: Standbilder, Feuerschalen und Marmorvasen säumen den Weg zum Tempel. Auch auf vorhandenen Straßen; Umschalt schwingt sie in einem Bogen."
+	},
 	"hedge": {
 		"name": "Hecke", "category": "parks", "kind": "decoration", "size": 1, "cost": 4,
 		"desirability": [1, 1],
@@ -398,6 +423,16 @@
 		"name": "Blumenbeet", "category": "parks", "kind": "decoration", "size": 1, "cost": 8,
 		"desirability": [2, 2],
 		"desc": "Mohn, Lilien und Veilchen in einer Einfassung aus Stein."
+	},
+	"meadow": {
+		"name": "Blumenwiese", "category": "parks", "kind": "decoration", "size": 1, "cost": 3,
+		"slope": true, "desirability": [1, 2],
+		"desc": "Mohn, Margeriten und hohes Gras. Mehrere Felder wachsen zu einer Wiese zusammen."
+	},
+	"copse": {
+		"name": "Baumgruppe", "category": "parks", "kind": "decoration", "size": 2, "cost": 22,
+		"desirability": [6, 3],
+		"desc": "Alte Bäume mit Unterholz, wie beim Roden stehen geblieben. Lockert jede Häuserzeile auf."
 	},
 	"garden": {
 		"name": "Garten", "category": "parks", "kind": "decoration", "size": 1, "cost": 10,
@@ -409,6 +444,21 @@
 		"desirability": [8, 4],
 		"desc": "Springbrunnen, Blumenbeete und ein Laubengang mit Blauregen."
 	},
+	"grotto": {
+		"name": "Quellgrotte", "category": "parks", "kind": "decoration", "size": 2, "cost": 140,
+		"materials": { "stone": 25 }, "rank": 1, "desirability": [11, 4],
+		"desc": "Über bemooste Felsen fällt Wasser in ein Becken, an dem eine Nymphe wacht."
+	},
+	"orchard": {
+		"name": "Obstwiese", "category": "parks", "kind": "decoration", "size": 3, "cost": 80,
+		"desirability": [9, 4],
+		"desc": "Quitten, Granatäpfel und Mandeln, dazwischen Bienenkörbe. Zum Spazieren, nicht zum Ernten."
+	},
+	"pond_garden": {
+		"name": "Teichgarten", "category": "parks", "kind": "decoration", "size": 3, "cost": 160,
+		"materials": { "timber": 5, "stone": 10 }, "rank": 1, "desirability": [14, 5],
+		"desc": "Ein gewundener Weiher mit Insel, Holzsteg, Hängeweide und Seerosen."
+	},
 	"park": {
 		"name": "Park", "category": "parks", "kind": "decoration", "size": 3, "cost": 120, "materials": { "stone": 10 }, "rank": 1,
 		"desirability": [12, 5],
@@ -418,6 +468,11 @@
 		"name": "Heiliger Hain", "category": "parks", "kind": "decoration", "size": 4, "cost": 350, "materials": { "stone": 20 }, "rank": 3,
 		"desirability": [18, 6],
 		"desc": "Ein Rundtempel zwischen Pinien und Zypressen, Ort der Stille."
+	},
+	"horti": {
+		"name": "Lustgärten", "category": "parks", "kind": "decoration", "size": 5, "cost": 1200,
+		"materials": { "stone": 60, "marble": 30 }, "perks": { "mood": 1 }, "rank": 3, "desirability": [24, 7],
+		"desc": "Gärten, wie sie Senatoren der Stadt vermachen: Kanal und Brunnen in der Mitte, Laubengänge, Pavillons und Rosenrondelle ringsum."
 	},
 	"statue": {
 		"name": "Statue", "category": "decoration", "kind": "decoration", "size": 1, "cost": 30, "materials": { "stone": 8 }, "rank": 1,
@@ -474,6 +529,51 @@
 		"materials": { "timber": 100, "stone": 300, "clay": 100, "marble": 200 }, "workers": 24, "labor": "admin", "perks": { "mood": 5, "tax": 0.1 }, "unique": true, "fire": 3, "damage": 4, "rank": 5, "desirability": [24, 8],
 		"desc": "Residenz mit Kuppelsaal, Seitenflügeln und Wasserparterre. Wo der Kaiser wohnt, ist das Volk stolz: bessere Stimmung und 10 % mehr Steuern."
 	},
+	"altar_peace": {
+		"name": "Friedensaltar", "category": "decoration", "kind": "decoration", "size": 2, "cost": 1100,
+		"materials": { "stone": 30, "marble": 45 }, "perks": { "mood": 1 }, "unique": true, "rank": 2, "desirability": [13, 5],
+		"desc": "Marmorschranken voller Ranken und Prozessionen umgeben den Altar. Der Senat stiftet ihn zum Dank für ruhige Jahre."
+	},
+	"obelisk": {
+		"name": "Obelisk", "category": "decoration", "kind": "decoration", "size": 2, "cost": 900,
+		"materials": { "stone": 40, "marble": 20 }, "rank": 2, "desirability": [13, 5],
+		"desc": "Ein Stein aus rotem Granit, über das Meer herbeigeschafft, mit vergoldeter Spitze und wasserspeienden Löwen. Mittelpunkt für jeden Platz."
+	},
+	"temple_vesta": {
+		"name": "Vestatempel", "category": "decoration", "kind": "service", "size": 2, "cost": 1000,
+		"materials": { "stone": 40, "clay": 15, "marble": 30 }, "workers": 6, "service": "religion", "walker": "priest", "labor": "services", "unique": true, "perks": { "fire": 0.2, "favor": 3 }, "fire": 2, "damage": 2, "rank": 2, "desirability": [12, 5],
+		"desc": "Hier hüten die Priesterinnen das Herdfeuer der Stadt. Wer es ehrt, passt auch zu Hause besser auf: ein Fünftel weniger Brandgefahr."
+	},
+	"temple_diana": {
+		"name": "Dianatempel", "category": "decoration", "kind": "service", "size": 3, "cost": 1500,
+		"materials": { "timber": 15, "stone": 70, "clay": 20, "marble": 35 }, "workers": 6, "service": "religion", "walker": "priest", "labor": "services", "unique": true, "perks": { "favor": 5, "mood": 1 }, "fire": 2, "damage": 2, "rank": 3, "desirability": [16, 6],
+		"desc": "Tempel mit umlaufenden Säulen in einem kleinen Hain, davor der goldene Hirsch der Jagdgöttin."
+	},
+	"temple_mars": {
+		"name": "Marstempel", "category": "decoration", "kind": "service", "size": 4, "cost": 3400,
+		"materials": { "timber": 40, "stone": 170, "clay": 50, "marble": 90 }, "workers": 12, "service": "religion", "walker": "priest", "labor": "services", "unique": true, "perks": { "favor": 8, "mood": 2 }, "fire": 1, "damage": 3, "rank": 4, "desirability": [17, 6],
+		"desc": "Acht Säulen breit steht der Tempel des Rächers vor seiner hohen Brandmauer. In den Hallen daneben schauen die Helden der Stadt zu."
+	},
+	"mausoleum": {
+		"name": "Mausoleum", "category": "decoration", "kind": "decoration", "size": 4, "cost": 4800,
+		"materials": { "stone": 220, "marble": 110 }, "perks": { "mood": 2 }, "unique": true, "rank": 4, "desirability": [20, 7],
+		"desc": "Grabmal der Gründer: ein Rundbau mit Erdhügel und Zypressenkranz, ganz oben das vergoldete Standbild."
+	},
+	"great_baths": {
+		"name": "Kaiserthermen", "category": "decoration", "kind": "service", "size": 6, "cost": 7500,
+		"materials": { "timber": 80, "stone": 320, "clay": 160, "marble": 140 }, "service": "baths", "walker": "bath_attendant", "workers": 26, "labor": "services", "perks": { "mood": 3 }, "unique": true, "fire": 3, "damage": 4, "rank": 5, "desirability": [20, 7],
+		"desc": "Kuppelsaal, hohe Gewölbe, Schwimmbecken, Ringerhöfe und Gärten unter einem Dach. Wer hier badet, ist mit der Stadt zufrieden."
+	},
+	"sanctuary_fortuna": {
+		"name": "Terrassenheiligtum", "category": "decoration", "kind": "service", "size": 6, "cost": 8500,
+		"materials": { "timber": 60, "stone": 420, "clay": 80, "marble": 190 }, "workers": 20, "service": "religion", "walker": "priest", "labor": "services", "unique": true, "perks": { "favor": 12, "mood": 3 }, "fire": 1, "damage": 3, "rank": 5, "desirability": [25, 8],
+		"desc": "Fortunas Heiligtum steigt in drei Terrassen mit Bogenhallen und Freitreppen zu einem goldenen Rundtempel an. Von oben sieht man die ganze Stadt."
+	},
+	"capitolium": {
+		"name": "Kapitol", "category": "decoration", "kind": "service", "size": 5, "cost": 10000,
+		"materials": { "timber": 80, "stone": 380, "clay": 60, "marble": 220 }, "workers": 20, "service": "religion", "walker": "priest", "labor": "services", "unique": true, "perks": { "favor": 15, "mood": 4 }, "fire": 1, "damage": 3, "rank": 5, "desirability": [26, 8],
+		"desc": "Der höchste Tempel der Stadt mit vergoldetem Dach und Viergespann. Jupiter, Juno und Minerva wohnen hinter drei Türen auf einem Unterbau aus Arkaden."
+	},
 	"paving_marble": {
 		"name": "Marmorplatten", "category": "roads", "kind": "paving", "size": 1, "cost": 16, "materials": {"marble": 1}, "rank": 2, "desirability": [5, 2],
 		"desc": "Helle und dunkle Marmorplatten im Wechsel, mit runden Einlagen. Ein Belag für die schönsten Plätze der Stadt."
@@ -493,6 +593,16 @@
 	"paving_gravel": {
 		"name": "Kiesweg", "category": "roads", "kind": "paving", "size": 1, "cost": 5, "desirability": [2, 1],
 		"desc": "Feiner heller Kies mit Einfassung, wie er in Gärten und Parks liegt."
+	},
+	"paving_garden": {
+		"name": "Gartenplatten", "category": "roads", "kind": "paving", "size": 1, "cost": 6,
+		"desirability": [3, 2],
+		"desc": "Krumme Steinplatten, zwischen denen das Gras wächst. Passt in Höfe, Gärten und alte Viertel."
+	},
+	"paving_fan": {
+		"name": "Schuppenpflaster", "category": "roads", "kind": "paving", "size": 1, "cost": 11,
+		"materials": { "stone": 1 }, "desirability": [4, 2],
+		"desc": "Kleine Steine in versetzten Bögen, die wie Fischschuppen ineinandergreifen. Folgt gut krummen Gassen und runden Plätzen."
 	},
 	"stairs": {
 		"name": "Treppe", "category": "roads", "kind": "paving", "size": 1, "cost": 12, "materials": {"stone": 1}, "desirability": [3, 2],
@@ -540,66 +650,126 @@
 	},
 	"deco_lantern": {
 		"name": "Laterne", "category": "ornament", "kind": "prop", "size": 1, "cost": 8, "desirability": [1, 2],
-		"desc": "Bronzelaterne auf einem Pfosten, leuchtet nachts. Frei zu stellen, auch auf Plätzen; Umschalt richtet am Raster aus."
+		"desc": "Bronzelaterne auf einem Pfosten, leuchtet nachts. Frei zu stellen, auch auf Plätzen und am Straßenrand; Umschalt richtet am Raster aus."
 	},
 	"deco_brazier": {
 		"name": "Feuerschale", "category": "ornament", "kind": "prop", "size": 1, "cost": 10, "desirability": [1, 2],
-		"desc": "Dreibein mit offenem Feuer, leuchtet nachts. Frei zu stellen, auch auf Plätzen; Umschalt richtet am Raster aus."
+		"desc": "Dreibein mit offenem Feuer, leuchtet nachts. Frei zu stellen, auch auf Plätzen und am Straßenrand; Umschalt richtet am Raster aus."
 	},
 	"deco_bench": {
 		"name": "Marmorbank", "category": "ornament", "kind": "prop", "size": 1, "cost": 6, "desirability": [1, 2],
-		"desc": "Bank für müde Beine. Frei zu stellen, auch auf Plätzen; Umschalt richtet am Raster aus."
+		"desc": "Bank für müde Beine. Frei zu stellen, auch auf Plätzen und am Straßenrand; Umschalt richtet am Raster aus."
 	},
 	"deco_tub": {
 		"name": "Blumenkübel", "category": "ornament", "kind": "prop", "size": 1, "cost": 5, "desirability": [1, 2],
-		"desc": "Tonkübel voller Blüten. Frei zu stellen, auch auf Plätzen; Umschalt richtet am Raster aus."
+		"desc": "Tonkübel voller Blüten. Frei zu stellen, auch auf Plätzen und am Straßenrand; Umschalt richtet am Raster aus."
 	},
 	"deco_topiary": {
 		"name": "Formbäumchen", "category": "ornament", "kind": "prop", "size": 1, "cost": 7, "desirability": [1, 2],
-		"desc": "Kugelig geschnittenes Bäumchen im Topf. Frei zu stellen, auch auf Plätzen; Umschalt richtet am Raster aus."
+		"desc": "Kugelig geschnittenes Bäumchen im Topf. Frei zu stellen, auch auf Plätzen und am Straßenrand; Umschalt richtet am Raster aus."
 	},
 	"deco_amphorae": {
 		"name": "Amphoren", "category": "ornament", "kind": "prop", "size": 1, "cost": 4, "desirability": [1, 2],
-		"desc": "Ein paar große Tonkrüge. Frei zu stellen, auch auf Plätzen; Umschalt richtet am Raster aus."
+		"desc": "Ein paar große Tonkrüge. Frei zu stellen, auch auf Plätzen und am Straßenrand; Umschalt richtet am Raster aus."
 	},
 	"deco_urn": {
 		"name": "Marmorvase", "category": "ornament", "kind": "prop", "size": 1, "cost": 12, "desirability": [2, 2],
-		"desc": "Kelchvase auf einem Sockel. Frei zu stellen, auch auf Plätzen; Umschalt richtet am Raster aus."
+		"desc": "Kelchvase auf einem Sockel. Frei zu stellen, auch auf Plätzen und am Straßenrand; Umschalt richtet am Raster aus."
 	},
 	"deco_banner": {
 		"name": "Banner", "category": "ornament", "kind": "prop", "size": 1, "cost": 6, "desirability": [1, 2],
-		"desc": "Rotes Banner mit goldenem Adler. Frei zu stellen, auch auf Plätzen; Umschalt richtet am Raster aus."
+		"desc": "Rotes Banner mit goldenem Adler. Frei zu stellen, auch auf Plätzen und am Straßenrand; Umschalt richtet am Raster aus."
 	},
 	"deco_stall": {
 		"name": "Marktstand", "category": "ornament", "kind": "prop", "size": 1, "cost": 14, "desirability": [1, 2],
-		"desc": "Bunter Stand mit Obst und Stoffen. Frei zu stellen, auch auf Plätzen; Umschalt richtet am Raster aus."
+		"desc": "Bunter Stand mit Obst und Stoffen. Frei zu stellen, auch auf Plätzen und am Straßenrand; Umschalt richtet am Raster aus."
 	},
 	"deco_nymph": {
 		"name": "Nymphe", "category": "ornament", "kind": "prop", "size": 1, "cost": 30, "desirability": [2, 2],
-		"desc": "Marmorstatue einer Nymphe mit Krug. Frei zu stellen, auch auf Plätzen; Umschalt richtet am Raster aus."
+		"desc": "Marmorstatue einer Nymphe mit Krug. Frei zu stellen, auch auf Plätzen und am Straßenrand; Umschalt richtet am Raster aus."
 	},
 	"deco_hero": {
 		"name": "Heros", "category": "ornament", "kind": "prop", "size": 1, "cost": 30, "desirability": [2, 2],
-		"desc": "Marmorstatue eines Helden mit Speer. Frei zu stellen, auch auf Plätzen; Umschalt richtet am Raster aus."
+		"desc": "Marmorstatue eines Helden mit Speer. Frei zu stellen, auch auf Plätzen und am Straßenrand; Umschalt richtet am Raster aus."
 	},
 	"deco_lion": {
 		"name": "Steinlöwe", "category": "ornament", "kind": "prop", "size": 1, "cost": 26, "desirability": [2, 2],
-		"desc": "Liegender Löwe, am besten paarweise vor einem Eingang. Frei zu stellen, auch auf Plätzen; Umschalt richtet am Raster aus."
+		"desc": "Liegender Löwe, am besten paarweise vor einem Eingang. Frei zu stellen, auch auf Plätzen und am Straßenrand; Umschalt richtet am Raster aus."
 	},
 	"deco_herm": {
 		"name": "Herme", "category": "ornament", "kind": "prop", "size": 1, "cost": 16, "desirability": [1, 2],
-		"desc": "Pfeiler mit bärtigem Kopf, wie er an Wegen und Grenzen stand. Frei zu stellen, auch auf Plätzen; Umschalt richtet am Raster aus."
+		"desc": "Pfeiler mit bärtigem Kopf, wie er an Wegen und Grenzen stand. Frei zu stellen, auch auf Plätzen und am Straßenrand; Umschalt richtet am Raster aus."
 	},
 	"deco_sundial": {
 		"name": "Sonnenuhr", "category": "ornament", "kind": "prop", "size": 1, "cost": 18, "desirability": [1, 2],
-		"desc": "Zeigt die Stunden, solange die Sonne scheint. Frei zu stellen, auch auf Plätzen; Umschalt richtet am Raster aus."
+		"desc": "Zeigt die Stunden, solange die Sonne scheint. Frei zu stellen, auch auf Plätzen und am Straßenrand; Umschalt richtet am Raster aus."
 	},
 	"deco_trophy": {
 		"name": "Siegeszeichen", "category": "ornament", "kind": "prop", "size": 1, "cost": 24, "desirability": [2, 2],
-		"desc": "Erbeutete Rüstung und Schilde auf einem Pfahl. Frei zu stellen, auch auf Plätzen; Umschalt richtet am Raster aus."
+		"desc": "Erbeutete Rüstung und Schilde auf einem Pfahl. Frei zu stellen, auch auf Plätzen und am Straßenrand; Umschalt richtet am Raster aus."
 	},
 	"deco_lily": {
 		"name": "Seerosen", "category": "ornament", "kind": "prop", "size": 1, "cost": 4, "on_water": true, "desirability": [1, 2],
-		"desc": "Blüten und Blätter für Becken, Kanäle und Ufer. Frei zu stellen, auch auf Plätzen; Umschalt richtet am Raster aus."
+		"desc": "Blüten und Blätter für Becken, Kanäle und Ufer. Frei zu stellen, auch auf Plätzen und am Straßenrand; Umschalt richtet am Raster aus."
+	},
+	"deco_tree_cypress": {
+		"name": "Schlanke Zypresse", "category": "ornament", "kind": "prop", "size": 1, "cost": 5,
+		"desirability": [1, 2],
+		"desc": "Zypresse mit schmaler Baumscheibe für Alleen und Höfe. Frei zu stellen, auch auf Plätzen und am Straßenrand; Umschalt richtet am Raster aus."
+	},
+	"deco_tree_pine": {
+		"name": "Junge Pinie", "category": "ornament", "kind": "prop", "size": 1, "cost": 6,
+		"desirability": [1, 2],
+		"desc": "Kleine Schirmpinie mit schmaler Baumscheibe. Frei zu stellen, auch auf Plätzen und am Straßenrand; Umschalt richtet am Raster aus."
+	},
+	"deco_tree_plane": {
+		"name": "Platane", "category": "ornament", "kind": "prop", "size": 1, "cost": 6,
+		"desirability": [1, 2],
+		"desc": "Hochstämmige Platane, die Schatten über den Weg wirft. Frei zu stellen, auch auf Plätzen und am Straßenrand; Umschalt richtet am Raster aus."
+	},
+	"deco_tree_blossom": {
+		"name": "Blütenbäumchen", "category": "ornament", "kind": "prop", "size": 1, "cost": 8,
+		"desirability": [2, 2],
+		"desc": "Mandelbäumchen in voller Blüte. Frei zu stellen, auch auf Plätzen und am Straßenrand; Umschalt richtet am Raster aus."
+	},
+	"deco_oleander": {
+		"name": "Oleander", "category": "ornament", "kind": "prop", "size": 1, "cost": 4,
+		"desirability": [1, 2],
+		"desc": "Blühender Strauch in Rosa und Rot. Frei zu stellen, auch auf Plätzen und am Straßenrand; Umschalt richtet am Raster aus."
+	},
+	"deco_rosearch": {
+		"name": "Rosenbogen", "category": "ornament", "kind": "prop", "size": 1, "cost": 14,
+		"desirability": [2, 2],
+		"desc": "Kletterrosen über einem Holzgestell, als Eingang zum Garten. Frei zu stellen, auch auf Plätzen und am Straßenrand; Umschalt richtet am Raster aus."
+	},
+	"deco_birdbath": {
+		"name": "Vogeltränke", "category": "ornament", "kind": "prop", "size": 1, "cost": 12,
+		"desirability": [1, 2],
+		"desc": "Marmorschale, an der sich die Tauben treffen. Frei zu stellen, auch auf Plätzen und am Straßenrand; Umschalt richtet am Raster aus."
+	},
+	"deco_obelisk": {
+		"name": "Kleiner Obelisk", "category": "ornament", "kind": "prop", "size": 1, "cost": 28,
+		"desirability": [2, 2],
+		"desc": "Granitnadel mit goldener Spitze. Frei zu stellen, auch auf Plätzen und am Straßenrand; Umschalt richtet am Raster aus."
+	},
+	"deco_milestone": {
+		"name": "Meilenstein", "category": "ornament", "kind": "prop", "size": 1, "cost": 6,
+		"desirability": [1, 2],
+		"desc": "Nennt die Entfernung zum Forum. Frei zu stellen, auch auf Plätzen und am Straßenrand; Umschalt richtet am Raster aus."
+	},
+	"deco_lararium": {
+		"name": "Lararium", "category": "ornament", "kind": "prop", "size": 1, "cost": 20,
+		"desirability": [2, 2],
+		"desc": "Schrein der Hausgötter mit einem kleinen Opferlicht, das nachts leuchtet. Frei zu stellen, auch auf Plätzen und am Straßenrand; Umschalt richtet am Raster aus."
+	},
+	"deco_cart": {
+		"name": "Handkarren", "category": "ornament", "kind": "prop", "size": 1, "cost": 6,
+		"desirability": [1, 2],
+		"desc": "Karren mit Heu und einem Krug, wie vergessen am Wegrand. Frei zu stellen, auch auf Plätzen und am Straßenrand; Umschalt richtet am Raster aus."
+	},
+	"deco_rocks": {
+		"name": "Findlinge", "category": "ornament", "kind": "prop", "size": 1, "cost": 3,
+		"desirability": [1, 2],
+		"desc": "Bemooste Steine mit Gras. Frei zu stellen, auch auf Plätzen und am Straßenrand; Umschalt richtet am Raster aus."
 	}
 }

@@ -3,7 +3,7 @@ extends CanvasLayer
 ## Oberfläche im Spiel: Kopfleiste, Baumenü, Minikarte, Infofenster, Meldungen.
 
 const LOCKED_INK := Color(0.46, 0.40, 0.32)
-const SURFACES := ["road", "path", "plaza", "paving_marble", "paving_basalt", "paving_brick", "paving_mosaic", "paving_gravel", "stairs", "terrace", "basin"]
+const SURFACES := ["road", "path", "plaza", "paving_marble", "paving_basalt", "paving_brick", "paving_mosaic", "paving_gravel", "paving_garden", "paving_fan", "stairs", "terrace", "basin"]
 const SPEED_LABELS := ["Pause", "1×", "2×", "4×", "8×"]
 const BAR_HEIGHT := 62.0
 const SIDE_WIDTH := 316.0
@@ -425,6 +425,36 @@ static func surface_icon(kind: String) -> Texture2D:
 					c = Color(0.84, 0.78, 0.65).darkened(grain * 0.22)
 					if minf(minf(u, 1.0 - u), minf(v, 1.0 - v)) < 0.06:
 						c = Color(0.62, 0.55, 0.45)
+				"paving_garden":
+					# unregelmäßige Platten: jedes Bildfeld gehört zum nächsten von neun verstreuten Punkten
+					var q := Vector2(u, v) * 4.0
+					var near := 9.0
+					var next := 9.0
+					var tone := 0.0
+					for gy in range(-1, 2):
+						for gx in range(-1, 2):
+							var cell := q.floor() + Vector2(gx, gy)
+							var seed := fposmod(sin(cell.x * 12.9 + cell.y * 78.2) * 43758.5, 1.0)
+							var d := q.distance_to(cell + Vector2(0.2 + 0.6 * seed, 0.2 + 0.6 * fposmod(seed * 7.3, 1.0)))
+							if d < near:
+								next = near
+								near = d
+								tone = seed
+							else:
+								next = minf(next, d)
+					c = Color(0.42, 0.50, 0.22).darkened(grain * 0.25) if next - near < 0.16 else Color(0.80, 0.74, 0.62).darkened(tone * 0.22 + grain * 0.08)
+				"paving_fan":
+					# Schuppen: versetzte Bogenreihen
+					var q := Vector2(u * 4.0, v * 8.0)
+					var best := Vector2.ZERO
+					for row in range(int(q.y) + 1, int(q.y) - 3, -1):
+						var shift := 0.5 if row % 2 != 0 else 0.0
+						var foot := Vector2(floorf(q.x - shift) + 0.5 + shift, row)
+						var r := Vector2(q.x - foot.x, (q.y - foot.y) * 0.5).length()
+						if q.y >= row and r < 0.72 or row == int(q.y) - 2:
+							best = Vector2(r, row)
+							break
+					c = Color(0.74, 0.68, 0.58).lerp(Color(0.60, 0.50, 0.42), fposmod(best.y * 0.5, 1.0)).darkened((0.30 if fposmod(best.x * 5.0, 1.0) < 0.22 else 0.0) + grain * 0.10)
 				"stairs":
 					var f := fposmod(v * 6.0, 1.0)
 					c = Color(0.88, 0.81, 0.68).darkened((0.38 if f > 0.68 else 0.0) + grain * 0.06)
@@ -606,6 +636,8 @@ static func thumb_key(id: String) -> String:
 			return id + "_4"
 		_ when id in Defs.VARIED_SPRITES:
 			return id + "_0"
+		_ when Decor.is_avenue(id):
+			return Defs.building(id).row[0]
 		Decor.ARCH:
 			return id + "_gate_5"
 		_ when id in Decor.BARRIERS:
@@ -643,7 +675,7 @@ func _on_hover(t: Vector2i) -> void:
 	if b:
 		parts = [b.name()]
 	elif city.map.roads[i] != 0:
-		parts = ["Brücke" if city.map.is_water(t.x, t.y) else {CityMap.PLAZA: Defs.building(Decor.PAVINGS[mini(city.map.paving[i], Decor.PAVINGS.size() - 1)]).name, CityMap.PATH: "Feldweg"}.get(city.map.roads[i], "Straße")]
+		parts = ["Brücke" if city.map.is_water(t.x, t.y) else {CityMap.PLAZA: Defs.building(Decor.paving_name(city.map.paving[i])).name, CityMap.PATH: "Feldweg"}.get(city.map.roads[i], "Straße")]
 	elif city.map.trees[i] != 0:
 		parts.append("Bäume")
 	if city.map.pools[i] != 0:

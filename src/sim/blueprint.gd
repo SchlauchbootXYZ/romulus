@@ -85,7 +85,7 @@ static func _surface(e: Array) -> String:
 		CityMap.PATH:
 			return "path"
 		CityMap.PLAZA:
-			return Decor.PAVINGS[mini(e[2], Decor.PAVINGS.size() - 1)]
+			return Decor.paving_name(e[2])
 	return "road"
 
 

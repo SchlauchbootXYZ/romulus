@@ -535,7 +535,7 @@ def temple(god):
         x0, y0, x1, y1 = 0.3, 0.12, 1.7, 1.45
         # Podium
         lib.box(x0 - 0.05, y0 - 0.05, 0, x1 + 0.05, y1 + 0.3, 0.2, M["stone"])
-        lib.steps(x0 + 0.15, y1 + 0.3, x1 - 0.15, y1 + 0.55, 0, 4, 0.05, 0.06, "+y", M["stone"])
+        lib.steps(x0 + 0.15, y1, x1 - 0.15, y1 + 0.3, 0, 4, 0.05, 0.06, "+y", M["stone"])
         # Cella
         lib.box(x0, y0, 0.2, x1, y1 - 0.25, 1.0, M[st["wall"]])
         lib.door(1.0, y1 - 0.25, 0.24, 0.44, "+y", z=0.2)
@@ -549,18 +549,19 @@ def temple(god):
                        gable_mat=M[st["col"]])
         # Akroter
         lib.sphere(1.0, y1 + 0.32, 1.44, 0.04, M[st["accent"]])
-        # Altar
-        lib.box(0.88, 1.78, 0, 1.12, 1.92, 0.14, M["marble"])
+        # Altar neben der Treppe
+        ax = 1.76
+        lib.box(ax - 0.12, 1.80, 0, ax + 0.12, 1.94, 0.14, M["marble"])
         if god == "vulcan":
-            lib.cone(1.0, 1.85, 0.14, 0.28, 0.05, M["fire"], seg=6)
+            lib.cone(ax, 1.87, 0.14, 0.28, 0.05, M["fire"], seg=6)
         elif god == "ceres":
             for i in range(3):
-                lib.cylinder(0.92 + i * 0.08, 1.85, 0.14, 0.26, 0.02, M["cloth_yellow"], seg=6)
+                lib.cylinder(ax - 0.08 + i * 0.08, 1.87, 0.14, 0.26, 0.02, M["cloth_yellow"], seg=6)
         elif god == "neptune":
-            lib.box(0.99, 1.84, 0.14, 1.01, 1.86, 0.42, M["bronze"], bevel=0)
-            lib.box(0.95, 1.84, 0.36, 1.05, 1.86, 0.38, M["bronze"], bevel=0)
+            lib.box(ax - 0.01, 1.86, 0.14, ax + 0.01, 1.88, 0.42, M["bronze"], bevel=0)
+            lib.box(ax - 0.05, 1.86, 0.36, ax + 0.05, 1.88, 0.38, M["bronze"], bevel=0)
         else:
-            lib.sphere(1.0, 1.85, 0.18, 0.04, M[st["accent"]])
+            lib.sphere(ax, 1.87, 0.18, 0.04, M[st["accent"]])
         cypress_small(0.12, 1.85, M)
         cypress_small(1.88, 0.2, M)
     return fn
@@ -623,7 +624,7 @@ def library(rng, M):
     lib.hip_roof(0.2, 0.2, 1.8, 1.2, 0.95, 0.25, M["tiles"])
     lib.columns_row(0.25, 1.3, 1.75, 1.3, 6, 0.12, 0.72, 0.04, M["marble"])
     lib.box(0.2, 1.2, 0.84, 1.8, 1.38, 0.95, M["marble"])
-    lib.steps(0.4, 1.35, 1.6, 1.6, 0, 3, 0.04, 0.07, "+y", M["marble"])
+    lib.steps(0.4, 1.1, 1.6, 1.35, 0, 3, 0.04, 0.07, "+y", M["marble"])
     lib.door(1.0, 1.2, 0.18, 0.42, "+y", z=0.12)
     figure(1.75, 1.75, 0.12, M, "marble")
     lib.box(1.68, 1.68, 0, 1.82, 1.82, 0.12, M["marble"])
@@ -667,7 +668,53 @@ def theater(rng, M):
         b = i * 4
         faces.append((b, b + 1, b + 5, b + 4))
         faces.append((b + 1, b + 3, b + 7, b + 5))
+        faces.append((b + 3, b + 2, b + 6, b + 7))
     lib.mesh("wall", verts, faces, M["travertine"])
+    outer = rr + 0.1
+    # Stirnmauern schließen den Unterbau der Ränge an beiden Enden, oben gestuft wie die Sitzreihen
+    profile = [(0.69, 0.0)]
+    for r in range(rows):
+        profile += [(0.69 + r * 0.25, 0.09 + r * 0.11), (0.69 + (r + 1) * 0.25, 0.09 + r * 0.11)]
+    profile += [(rr, 0.95), (outer + 0.02, 0.95), (outer + 0.02, 0.0)]
+    n = len(profile)
+    for a_deg, side in [(178.4, -1), (271.6, 1)]:
+        a = math.radians(a_deg)
+        ux, uy = math.cos(a), math.sin(a)
+        tx, ty = -uy * side * 0.07, ux * side * 0.07
+        v = [(cx + ux * q + tx * k, cy + uy * q + ty * k, z) for k in (0, 1) for (q, z) in profile]
+        f = [(i, i + n, (i + 1) % n + n, (i + 1) % n) for i in range(n)]
+        # die Stirnseiten in Streifen, ein gestuftes Vieleck ließe sich nicht sauber füllen
+        for k in (0, n):
+            for r in range(rows):
+                q0, q1, z = 0.69 + r * 0.25, 0.69 + (r + 1) * 0.25, 0.09 + r * 0.11
+                m = len(v)
+                v += [(cx + ux * q + tx * (k > 0), cy + uy * q + ty * (k > 0), h) for (q, h) in ((q0, 0), (q1, 0), (q1, z), (q0, z))]
+                f.append((m, m + 1, m + 2, m + 3))
+            m = len(v)
+            v += [(cx + ux * q + tx * (k > 0), cy + uy * q + ty * (k > 0), h) for (q, h) in ((rr - 0.03, 0), (outer + 0.02, 0), (outer + 0.02, 0.95), (rr - 0.03, 0.95))]
+            f.append((m, m + 1, m + 2, m + 3))
+        lib.mesh("end_wall", v, f, M["travertine"])
+    # Schauseite: Sockel, Gesimse, Blendbögen und darüber kleine Fenster, dazwischen Pfeiler
+    for (z0, z1, out, m) in [(0.0, 0.07, 0.035, "stone"), (0.60, 0.65, 0.03, "marble"), (0.90, 0.97, 0.045, "marble")]:
+        v, f = [], []
+        for i in range(33):
+            a = math.radians(177 + 96 * i / 32)
+            v += [(cx + math.cos(a) * q, cy + math.sin(a) * q, z) for (q, z) in ((outer, z0), (outer + out, z0), (outer + out, z1), (outer - 0.02, z1))]
+            if i:
+                b = i * 4
+                f += [(b - 4 + k, b + k, b + k + 1, b - 3 + k) for k in range(3)]
+        f += [(0, 1, 2, 3), (128, 129, 130, 131)]
+        lib.mesh("band", v, f, M[m])
+    blind = {**M, "black": M["stone_dark"]}
+    bays = 11
+    for i in range(bays):
+        a = math.radians(178 + 94 * (i + 0.5) / bays)
+        gate = i in (1, 5, 9)
+        arch_panel(cx, cy, outer, outer, a, 0.07, 0.115, 0.46, M if gate else blind)
+        arch_panel(cx, cy, outer, outer, a, 0.69, 0.05, 0.15, M)
+    for i in range(bays + 1):
+        a = math.radians(178 + 94 * i / bays)
+        lib.cylinder(cx + math.cos(a) * outer, cy + math.sin(a) * outer, 0.07, 0.90, 0.035, M["marble"], seg=8)
     # Treppenaufgänge
     for a_deg in [200, 250]:
         a = math.radians(a_deg)
@@ -743,8 +790,6 @@ def amphitheater(rng, M):
     # Zwei Geschosse Bogenöffnungen mit Halbsäulen und Gesimsen
     for k in range(seg):
         a = 2 * math.pi * (k + 0.5) / seg
-        if math.cos(a) < -0.3 and math.sin(a) < -0.3:
-            continue
         for z0 in [0.04, 0.55]:
             arch_panel(cx, cy, ra, rb, a, z0, 0.085, 0.36, M)
         b = 2 * math.pi * k / seg
@@ -909,27 +954,6 @@ def garden(rng, M):
         bush(rng, M, 0.88, 0.14, 0.75, "petal_white")
         cypress_small(0.12, 0.88, M, 0.5)
         bench(0.5, 0.95, M)
-
-
-def flowerbed(rng, M):
-    pals = [["red", "yellow", "white"], ["violet", "pink", "white"]][lib.VARIANT % 2]
-    lib.box(0.06, 0.06, 0, 0.94, 0.94, 0.035, M["travertine"], bevel=0.006)
-    lib.box(0.11, 0.11, 0.01, 0.89, 0.89, 0.04, M["soil_dark"], bevel=0)
-    hedge(0.13, 0.13, 0.87, 0.13, M, 0.08, 0.03)
-    hedge(0.13, 0.13, 0.13, 0.87, M, 0.08, 0.03)
-    hedge(0.87, 0.13, 0.87, 0.87, M, 0.08, 0.03)
-    hedge(0.13, 0.87, 0.87, 0.87, M, 0.08, 0.03)
-    for i in range(3):
-        y = 0.18 + i * 0.22
-        lib.flowers(0.18, y, 0.82, y + 0.20, 150, 0.09, rng, [pals[i]], 0.026)
-
-
-def hedge_tile(rng, M):
-    lib.ground_plane(0.0, 0.0, 1.0, 1.0, M["lawn"], z=0.003)
-    for y in (0.24, 0.5, 0.76):
-        hedge(0.08, y, 0.92, y, M, 0.17, 0.075)
-    for (x, y) in [(0.12, 0.76), (0.88, 0.24), (0.88, 0.76), (0.12, 0.24)]:
-        lib.blob(x, y, 0.21, 0.075, M["foliage"], disp=0.1, subdiv=3)
 
 
 def planted_tree(kind):
@@ -1097,10 +1121,14 @@ def catalog():
     import crafts
     import harbour
     import industry
+    import gardens
     import landmarks
+    import monuments
     items.update(industry.CATALOG)
     items.update(crafts.CATALOG)
     items.update(landmarks.CATALOG)
+    items.update(monuments.CATALOG)
+    items.update(gardens.CATALOG)
     items.update(harbour.CATALOG)
     items.update({"rose_garden": (rose_garden, 2), "park": (park, 3), "sacred_grove": (sacred_grove, 4)})
     for god in GOD_STYLE:
@@ -1112,7 +1140,7 @@ def catalog():
 
 
 # Schmuck mit zwei Varianten: Schlüssel-Suffix _0 und _1
-VARIED = {"garden": garden, "flowerbed": flowerbed, "hedge": hedge_tile, "plant_oak": planted_tree("oak"), "plant_pine": planted_tree("pine"),
+VARIED = {"garden": garden, "plant_oak": planted_tree("oak"), "plant_pine": planted_tree("pine"),
           "plant_cypress": planted_tree("cypress"), "plant_olive": planted_tree("olive"), "plant_almond": planted_tree("almond"),
           "plant_palm": planted_tree("palm")}
 
@@ -1128,7 +1156,8 @@ def render_all(out_dir, manifest, only=None):
         lib.clear()
         fn(random.Random(len(key) * 17 + ord(key[0])), M)
         lib.render_turned(out_dir, manifest, key, size)
-    for key, fn in ({} if lib.LIGHTS else VARIED).items():
+    import gardens
+    for key, fn in ({} if lib.LIGHTS else {**VARIED, **gardens.VARIED}).items():
         for var in range(2):
             k = "%s_%d" % (key, var)
             if only and not k.startswith(only):

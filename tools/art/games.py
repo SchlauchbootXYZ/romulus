@@ -49,17 +49,23 @@ def curb(x0, y0, x1, y1, M, w=0.05, h=0.06, m="marble"):
 def portico(x0, y0, x1, y1, M, side, h=0.52, gap=0.30, wall="plaster_red"):
     """Säulenhalle mit Rückwand und Pultdach; side = Seite, zu der sie offen ist (+x oder +y)."""
     if side == "+y":
-        lib.box(x0, y0, 0, x1, y0 + 0.06, h + 0.16, M[wall])
+        lib.box(x0, y0, 0, x1, y0 + 0.06, h + 0.205, M[wall])
         lib.columns_row(x0 + 0.06, y1 - 0.05, x1 - 0.06, y1 - 0.05, max(2, round((x1 - x0) / gap)), 0.03, h - 0.03, 0.032, M["marble"])
         lib.box(x0, y1 - 0.09, h, x1, y1 - 0.01, h + 0.05, M["marble"], bevel=0.005)
         v = [(x0 - 0.02, y0 - 0.03, h + 0.24), (x1 + 0.02, y0 - 0.03, h + 0.24), (x1 + 0.02, y1 + 0.03, h + 0.05), (x0 - 0.02, y1 + 0.03, h + 0.05)]
     else:
-        lib.box(x0, y0, 0, x0 + 0.06, y1, h + 0.16, M[wall])
+        lib.box(x0, y0, 0, x0 + 0.06, y1, h + 0.205, M[wall])
         lib.columns_row(x1 - 0.05, y0 + 0.06, x1 - 0.05, y1 - 0.06, max(2, round((y1 - y0) / gap)), 0.03, h - 0.03, 0.032, M["marble"])
         lib.box(x1 - 0.09, y0, h, x1 - 0.01, y1, h + 0.05, M["marble"], bevel=0.005)
         v = [(x0 - 0.03, y0 - 0.02, h + 0.24), (x0 - 0.03, y1 + 0.02, h + 0.24), (x1 + 0.03, y1 + 0.02, h + 0.05), (x1 + 0.03, y0 - 0.02, h + 0.05)]
     lib.box(x0, y0, 0, x1, y1, 0.03, M["marble"], bevel=0.005)
     lib.mesh("roof", v, [(0, 1, 2, 3)], M["tiles"], recalc=False)
+    # Stirnmauer am freien Ende
+    hb, hf = h + 0.215, h + 0.062
+    if side == "+y":
+        lib.end_wall([(x1 - 0.06, y0, hb), (x1 - 0.06, y1, hf), (x1, y1, hf), (x1, y0, hb)], 0.0, M[wall])
+    else:
+        lib.end_wall([(x0, y1 - 0.06, hb), (x1, y1 - 0.06, hf), (x1, y1, hf), (x0, y1, hb)], 0.0, M[wall])
 
 
 def horseshoe(xl, xr, cy, r, n=28):
@@ -84,8 +90,11 @@ def stands(xl, xr, cy, r, rows, d, h0, h, mats, outer):
         for i in range(len(base) - 1):
             for q in range(3 if k == rows else 2):
                 f.append((i * 4 + q, i * 4 + 4 + q, i * 4 + 5 + q, i * 4 + 1 + q))
-        for e in (0, len(base) - 1):
-            f.append((e * 4, e * 4 + 1, e * 4 + 2, e * 4 + 3))
+        # Stirnseiten bis zum Boden schließen, sonst sieht man unter die Ränge
+        for (x, y, nx, ny) in (base[0], base[-1]):
+            q = len(v)
+            v += [(x + nx * a, y + ny * a, 0.0), (x + nx * a, y + ny * a, top), (x + nx * b, y + ny * b, top), (x + nx * b, y + ny * b, 0.0)]
+            f.append((q, q + 1, q + 2, q + 3))
         lib.mesh("stand", v, f, outer if k == rows else mats[k % len(mats)])
 
 
@@ -138,6 +147,8 @@ def palaestra(rng, M):
     lib.ground_plane(0.0, 0.0, 3.0, 3.0, M["travertine"])
     portico(0.06, 0.06, 2.94, 0.56, M, "+y")
     portico(0.06, 0.06, 0.56, 2.94, M, "+x")
+    import monuments
+    monuments.hall_front(0.06, 0.0, 0.06, 2.94, 0.68, 7, M, rear=7, x_end=2.94)
     sand(M, 0.66, 0.66, 2.90, 2.90)
     curb(0.61, 0.61, 2.95, 2.95, M, 0.05, 0.045)
     disc(1.36, 1.36, 0.47, 0.010, M["marble"])

@@ -624,8 +624,150 @@ def d_lily(M, rng):
             lib.sphere(x, y, 0.022, 0.010, M["petal_yellow"], seg=8, rings=6)
 
 
+def tree_pit(M):
+    """Baumscheibe mit niedrigem Steinkranz; so schmal, dass sie an den Straßenrand passt"""
+    lib.cylinder(0, 0, 0, 0.010, 0.105, M["soil_dark"], seg=20)
+    for k in range(12):
+        a = k * TAU / 12
+        lib.blob(math.cos(a) * 0.11, math.sin(a) * 0.11, 0.010, 0.022, M["travertine"], rz=0.018, disp=0.2, subdiv=1, seed=k)
+
+
+def d_tree_cypress(M, rng):
+    import nature
+    tree_pit(M)
+    nature.cypress(rng, M, 0, 0, 1.18, 0.095)
+
+
+def d_tree_pine(M, rng):
+    import nature
+    tree_pit(M)
+    nature.umbrella_pine(rng, M, 0, 0, 0.74)
+
+
+def d_tree_plane(M, rng):
+    """Platane mit hohem Stamm und runder Krone"""
+    import nature
+    tree_pit(M)
+    bd.limb((0, 0, 0), (0.01, 0, 0.50), 0.038, M["bark"], 0.028)
+    nature.branches(rng, 0, 0, 0.44, 0.66, 0.018, 0.17, M, 6)
+    nature.canopy(rng, 0, 0, 0.78, 0.29, 0.28, M, 30, ("foliage_light", "foliage", "foliage_light"), (0.065, 0.10))
+
+
+def d_tree_blossom(M, rng):
+    import nature
+    tree_pit(M)
+    nature.blossom_tree(rng, M, 0, 0, 0.82, "petal_pink")
+    for (x, y, z) in ((0.02, 0.02, 0.76), (0.15, -0.13, 0.62), (-0.14, 0.13, 0.63)):      # Lücken der Krone füllen
+        lib.blob(x, y, z, 0.09, M["foliage_light"], rz=0.07, disp=0.2, subdiv=2)
+        lib.scatter_leaves(x, y, z, 0.12, 0.12, 0.10, 0.022, M["petal_pink"], 0.9, 0.55, seed=int(z * 100))
+
+
+def d_oleander(M, rng):
+    for i in range(5):
+        a, r = i * TAU / 5, rng.uniform(0.07, 0.10)
+        x, y = math.cos(a) * 0.07, math.sin(a) * 0.07
+        lib.blob(x, y, 0.13 + 0.05 * (i % 2), r, M["foliage"], rz=0.13, disp=0.3, subdiv=2, seed=i)
+        lib.scatter_leaves(x, y, 0.15 + 0.05 * (i % 2), r, r, 0.13, 0.020, M["petal_pink" if i % 2 else "petal_red"], 0.9, 0.22, seed=i * 13)
+
+
+def d_birdbath(M, rng):
+    turned(0, 0, [(0, 0.075), (0.02, 0.075), (0.03, 0.045), (0.07, 0.026), (0.20, 0.022), (0.23, 0.040), (0.25, 0.11), (0.275, 0.135), (0.285, 0.130), (0.265, 0.100), (0.262, 0.001)], M["marble"], 26)
+    lib.cylinder(0, 0, 0.262, 0.276, 0.115, M["water"], seg=26)
+    for (x, y, s) in ((0.10, 0.07, 1), (-0.02, -0.125, -1)):      # Tauben auf dem Rand
+        lib.blob(x, y, 0.315, 0.030, M["marble"], rz=0.022, disp=0.05, subdiv=2)
+        lib.sphere(x + 0.022 * s, y, 0.345, 0.014, M["marble"], seg=8, rings=6)
+        lib.cone(x - 0.040 * s, y, 0.300, 0.325, 0.014, M["stone"], seg=6)
+
+
+def d_obelisk(M, rng):
+    import monuments
+    monuments.obelisk_shaft(0, 0, 0, 0.86, 0.058, M)
+
+
+def d_milestone(M, rng):
+    """Meilenstein mit Inschrift"""
+    lib.box(-0.075, -0.075, 0, 0.075, 0.075, 0.07, M["travertine"], bevel=0.010)
+    lib.cylinder(0, 0, 0.07, 0.40, 0.052, M["travertine"], seg=20, r_top=0.047)
+    lib.blob(0, 0, 0.40, 0.047, M["travertine"], rz=0.020, disp=0.05, subdiv=2)
+    for r in range(4):
+        z = 0.34 - r * 0.045
+        for k in range(5 - r % 2):
+            a = math.pi / 2 + (k - 2) * 0.26
+            lib.box(math.cos(a) * 0.050 - 0.004, math.sin(a) * 0.050 - 0.002, z, math.cos(a) * 0.050 + 0.004, math.sin(a) * 0.050 + 0.003, z + 0.024, M["stone_dark"], bevel=0)
+
+
+def d_lararium(M, rng):
+    """Schrein der Hausgötter: Nische mit Giebel, davor ein Opferlicht"""
+    lib.box(-0.12, -0.08, 0, 0.12, 0.08, 0.05, M["stone"], bevel=0.006)
+    lib.box(-0.10, -0.06, 0.05, 0.10, 0.06, 0.24, M["plaster_red"], bevel=0.004)
+    lib.box(-0.12, -0.08, 0.24, 0.12, 0.09, 0.265, M["marble"], bevel=0.004)
+    lib.box(-0.10, -0.07, 0.265, 0.10, -0.045, 0.47, M["plaster_ochre"], bevel=0.003)
+    for s in (-1, 1):
+        lib.box(s * 0.095 - 0.010, -0.06, 0.265, s * 0.095 + 0.010, 0.05, 0.47, M["plaster_ochre"], bevel=0.003)
+        lib.cylinder(s * 0.095, 0.062, 0.265, 0.46, 0.012, M["marble"], seg=10)
+        statue(s * 0.038, 0.0, 0.265, M["bronze"], 0.26, sleeves=False, hands=((0.05, -0.10, 0.42), None))
+    v = [(x, y, z) for y in (-0.08, 0.085) for (x, z) in ((-0.125, 0.47), (0.125, 0.47), (0, 0.57))]
+    lib.mesh("gable", v, [(0, 1, 2), (3, 5, 4), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], M["marble"])
+    for k in range(4):
+        a = k * TAU / 4
+        lib.cone(math.cos(a) * 0.012, 0.055 + math.sin(a) * 0.012, 0.268, 0.33 + 0.02 * (k % 2), 0.014, M["fire"], seg=7)
+
+
+def d_cart(M, rng):
+    """Handkarren mit Heu und Krügen"""
+    lib.box(-0.16, -0.09, 0.115, 0.13, 0.09, 0.135, M["wood_light"], bevel=0.004)
+    for y in (-0.095, 0.085):
+        lib.box(-0.16, y, 0.13, 0.13, y + 0.012, 0.19, M["wood"], bevel=0.003)
+        bd.limb((0.12, y + 0.006, 0.125), (0.29, y + 0.006, 0.10), 0.010, M["wood"], 0.009)
+        n = 18
+        cy = y + (0.025 if y > 0 else -0.012)
+        for i in range(n):      # Speichenrad
+            a, b = i * TAU / n, (i + 1) * TAU / n
+            bd.limb((-0.03 + math.cos(a) * 0.095, cy, 0.10 + math.sin(a) * 0.095), (-0.03 + math.cos(b) * 0.095, cy, 0.10 + math.sin(b) * 0.095), 0.011, M["wood_dark"], 0.011)
+            if i % 3 == 0:
+                bd.limb((-0.03, cy, 0.10), (-0.03 + math.cos(a) * 0.09, cy, 0.10 + math.sin(a) * 0.09), 0.007, M["wood"], 0.007)
+    bd.limb((0.24, 0.0, 0.0), (0.22, 0.0, 0.11), 0.009, M["wood"], 0.009)
+    for i in range(7):
+        lib.blob(-0.10 + 0.05 * (i % 4), -0.03 + 0.06 * (i % 2), 0.17 + 0.012 * i, 0.055, M["straw"], disp=0.4, subdiv=2, seed=i)
+    turned(0.08, 0.02, [(0.135, 0.018), (0.17, 0.036), (0.21, 0.030), (0.235, 0.014), (0.25, 0.020)], M["terracotta"], 14)
+
+
+def d_rocks(M, rng):
+    """Bemooste Findlinge mit Gras"""
+    import nature
+    for (x, y, r, h) in ((0.0, -0.02, 0.13, 0.15), (0.13, 0.05, 0.075, 0.08), (-0.12, 0.07, 0.065, 0.06), (0.05, 0.13, 0.045, 0.04)):
+        nature.boulder(rng, x, y, 0.02, r, M["rock"], h, 12, int(r * 100))
+    for i in range(7):
+        a = i * 2.4
+        x, y = math.cos(a) * 0.13, math.sin(a) * 0.13
+        lib.stalks(x - 0.04, y - 0.04, x + 0.04, y + 0.04, 20, rng.uniform(0.05, 0.10), M["leaf_grass"], rng, width=0.010)
+    for (x, y, z) in ((-0.03, -0.04, 0.15), (0.12, 0.05, 0.095)):
+        lib.blob(x, y, z, 0.045, M["foliage_light"], rz=0.018, disp=0.4, subdiv=2, seed=3)
+
+
+def d_rosearch(M, rng):
+    """Rosenbogen über einem Gartenweg"""
+    n = 13
+    for y in (-0.055, 0.055):
+        pts = [(-0.17, y, 0.0), (-0.17, y, 0.40)] + [(-math.cos(math.pi * i / n) * 0.17, y, 0.42 + math.sin(math.pi * i / n) * 0.17) for i in range(1, n)] + [(0.17, y, 0.40), (0.17, y, 0.0)]
+        for p, q in zip(pts, pts[1:]):
+            bd.limb(p, q, 0.008, M["wood"], 0.008)
+    for i in range(24):
+        t = i / 23
+        if t < 0.30 or t > 0.70:
+            x, z = (-0.17, t / 0.30 * 0.40) if t < 0.5 else (0.17, (1 - t) / 0.30 * 0.40)
+        else:
+            a = math.pi * (t - 0.30) / 0.40
+            x, z = -math.cos(a) * 0.17, 0.42 + math.sin(a) * 0.17
+        for y in (-0.05, 0.05):
+            lib.blob(x, y, z + 0.02, 0.040, M["foliage"], disp=0.35, subdiv=2, seed=i)
+            lib.scatter_leaves(x, y, z + 0.02, 0.046, 0.046, 0.046, 0.017, M["petal_red" if i % 3 else "petal_white"], 0.9, 0.35, seed=i * 5)
+
+
 PROPS = {"lantern": d_lantern, "brazier": d_brazier, "bench": d_bench, "tub": d_tub, "topiary": d_topiary, "amphorae": d_amphorae, "urn": d_urn, "banner": d_banner, "stall": d_stall,
-         "nymph": d_nymph, "hero": d_hero, "lion": d_lion, "herm": d_herm, "sundial": d_sundial, "trophy": d_trophy, "lily": d_lily}
+         "nymph": d_nymph, "hero": d_hero, "lion": d_lion, "herm": d_herm, "sundial": d_sundial, "trophy": d_trophy, "lily": d_lily,
+         "tree_cypress": d_tree_cypress, "tree_pine": d_tree_pine, "tree_plane": d_tree_plane, "tree_blossom": d_tree_blossom, "oleander": d_oleander, "rosearch": d_rosearch,
+         "birdbath": d_birdbath, "obelisk": d_obelisk, "milestone": d_milestone, "lararium": d_lararium, "cart": d_cart, "rocks": d_rocks}
 
 
 # ================================================================ Brunnen

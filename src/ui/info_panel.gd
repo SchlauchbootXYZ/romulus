@@ -165,6 +165,8 @@ func _perks(b: Building) -> void:
 				lines.append("Schiffsladung +%d je Ware" % int(v))
 			"favor":
 				lines.append("Gunst aller Götter +%d" % int(v))
+			"fire":
+				lines.append("Brandgefahr −%d %%" % roundi(v * 100))
 			"mood":
 				lines.append("Stimmung +%d" % int(v))
 	if not lines.is_empty():

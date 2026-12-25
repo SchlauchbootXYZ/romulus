@@ -357,7 +357,8 @@ def _tile_roof(verts, faces, material):
     edges = {}
     for f in faces:
         poly = [pts[i] for i in f]
-        n = (poly[1] - poly[0]).cross(poly[2] - poly[0])
+        # Summe über alle Ecken: beim quadratischen Walmdach fallen zwei Firstpunkte zusammen, drei Ecken genügen dann nicht
+        n = sum(((poly[k] - poly[0]).cross(poly[k + 1] - poly[0]) for k in range(1, len(poly) - 1)), Vector())
         if n.length < 1e-6:
             continue
         n.normalize()
@@ -759,6 +760,12 @@ def prism(points, z0, z1, material, name="prism", bevel=0.0):
     return mesh(name, v, faces, material, bevel=bevel)
 
 
+def end_wall(c, z0, material, name="end_wall"):
+    """Schließt das offene Ende einer Halle unter einem Pultdach. c: vier Ecken im Grundriss mit Wandhöhe (x, y, z)."""
+    v = [(x, y, z0) for (x, y, _z) in c] + list(c)
+    return mesh(name, v, [(3, 2, 1, 0), (4, 5, 6, 7)] + [(i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in range(4)], material)
+
+
 def ground_plane(x0, y0, x1, y1, material, z=0.002, name="ground"):
     """Bodenfläche. Der Punktwert „edge“ (Abstand zum Rand) lässt Erde und Gras unregelmäßig auslaufen."""
     inset = min(0.25, (x1 - x0) * 0.49, (y1 - y0) * 0.49)
@@ -880,6 +887,16 @@ def rotate_all(angle_deg, cx, cy):
     c = Vector(g2b(cx, cy, 0))
     for ob in bpy.data.collections[ASSET_COLLECTION].objects:
         ob.matrix_world = Matrix.Translation(c) @ rot @ Matrix.Translation(-c) @ ob.matrix_world
+
+
+def skew(angle_deg, cx, cy, scale=1.0):
+    """Stellt alles außer dem Boden leicht schräg auf sein Grundstück, wie es in einer gewachsenen Stadt steht."""
+    bpy.context.view_layer.update()
+    turn = Matrix.Rotation(math.radians(angle_deg), 4, "Z") @ Matrix.Diagonal((scale, scale, scale, 1.0))
+    c = Vector(g2b(cx, cy, 0))
+    for ob in bpy.data.collections[ASSET_COLLECTION].objects:
+        if not ob.name.startswith("ground"):
+            ob.matrix_world = Matrix.Translation(c) @ turn @ Matrix.Translation(-c) @ ob.matrix_world
 
 
 def render_turned(out_dir, manifest, key, size):

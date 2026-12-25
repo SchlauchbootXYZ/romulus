@@ -184,6 +184,172 @@ static func monuments(city: City) -> Vector2i:
 	return o + Vector2i(10, 8)
 
 
+## Heilige Straße: Statuenallee zum Kapitol, daneben die großen Heiligtümer, Thermen und Gärten; gibt ihre Mitte zurück.
+static func sacred_way(city: City) -> Vector2i:
+	const SIZE := Vector2i(21, 21)
+	var o := _open_ground(city, SIZE)
+	if o.x < 0:
+		return o
+	var was := city.creative
+	city.creative = true
+	for e: Array in [["capitolium", 8, 0], ["sanctuary_fortuna", 15, 0], ["mausoleum", 2, 1], ["great_baths", 1, 7], ["temple_mars", 13, 7], ["temple_diana", 18, 8],
+			["temple_vesta", 13, 14], ["altar_peace", 6, 14], ["obelisk", 10, 13], ["horti", 1, 16], ["pond_garden", 13, 17], ["orchard", 17, 17], ["grotto", 18, 13], ["copse", 16, 14],
+			["copse", 6, 18]]:
+		city.place(e[0], o.x + int(e[1]), o.y + int(e[2]), true, 0)
+	for y in SIZE.y:
+		for x in SIZE.x:
+			var at := o + Vector2i(x, y)
+			if city.map.occupant[city.map.idx(at.x, at.y)] != 0:
+				continue
+			if x > 7 and x < 13 and y > 4 and y < 13 or Vector2(x - 10.5, (y - 13.5) * 1.1).length() < 3.6:
+				city.decor.pave("paving_marble" if absf(x - 10.0) < 1.5 and y < 13 else "paving_fan", at.x, at.y)
+			elif y in [6, 13] or x == 10:
+				city.place_road(at.x, at.y)
+			elif x in [7, 12, 17] and y > 6:
+				city.decor.pave("paving_garden", at.x, at.y)
+			else:
+				city.place(["meadow", "hedge", "meadow", "plant_cypress", "flowerbed"][(x * 3 + y) % 5], at.x, at.y, true)
+	for y in range(6, 12):
+		for side in 2:
+			city.decor.put(["deco_hero", "deco_brazier", "deco_nymph"][y % 3], Vector2(o) + Vector2([8.4, 12.6][side], y + 0.5), 1 + 2 * side)
+	for e: Array in [["deco_lararium", 8.4, 13.5], ["deco_birdbath", 12.7, 13.2], ["deco_rosearch", 7.5, 15.5], ["deco_tree_plane", 9.0, 16.0], ["deco_tree_plane", 12.4, 16.0],
+			["deco_oleander", 9.4, 16.6], ["deco_milestone", 9.6, 18.4], ["deco_cart", 11.6, 18.3], ["deco_rocks", 7.6, 17.4]]:
+		city.decor.put(e[0], Vector2(o) + Vector2(e[1], e[2]), 0)
+	city.creative = was
+	return o + Vector2i(10, 9)
+
+
+## Gewachsene Altstadt: krumme Gassen laufen auf einen Markt zu, Häuser füllen die Zwickel, Alleen führen hinaus.
+## Für Bildschirmfotos und Tests; gibt die Mitte zurück.
+static func oldtown(city: City) -> Vector2i:
+	const REACH := 25
+	var m := city.map
+	var mid := _mildest(city, REACH)
+	var was := city.creative
+	city.creative = true
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for y in range(mid.y - REACH, mid.y + REACH + 1):
+		for x in range(mid.x - REACH, mid.x + REACH + 1):
+			if Vector2(x, y).distance_to(mid) < REACH - 5 and m.trees[m.idx(x, y)] != 0:
+				city.demolish(x, y)
+	# Gassen: sieben Strahlen und zwei löchrige Ringe, alle leicht geschwungen
+	var lanes := []
+	for k in 7:
+		var a := TAU * (k + 0.35 * rng.randf()) / 7.0
+		var bend := rng.randf_range(-0.55, 0.55)
+		var lane := []
+		for s in 45:
+			var t := s / 44.0
+			var q := a + bend * sin(t * 2.6) + 0.10 * sin(t * 11.0 + k)
+			lane.append(Vector2(mid) + Vector2(cos(q), sin(q)) * lerpf(3.0, 21.0 + 3.0 * rng.randf() * float(s == 44), t))
+		lanes.append(lane)
+	for ring: Array in [[9.5, 0.2, 5.3], [16.0, 1.0, 5.9]]:
+		var lane := []
+		for s in 81:
+			var q: float = ring[1] + ring[2] * s / 80.0
+			lane.append(Vector2(mid) + Vector2(cos(q), sin(q)) * (ring[0] + 1.3 * sin(q * 3.0) + 0.7 * sin(q * 7.0)))
+		lanes.append(lane)
+	for lane: Array in lanes:
+		for t: Vector2i in trace(lane):
+			city.place_road(t.x, t.y)
+	# Markt in der Mitte, unregelmäßig rund
+	for y in range(-5, 6):
+		for x in range(-5, 6):
+			if Vector2(x * 0.92, y * 1.08).length() < 4.1 + 0.6 * sin(atan2(y, x) * 3.0 + 1.0):
+				city.decor.pave("paving_fan" if Vector2(x, y).length() > 2.6 else "plaza", mid.x + x, mid.y + y)
+	for t: Vector2i in trace(lanes[0]):
+		_connect_to_via(city, t)
+		break
+	city.decor.make_avenue("avenue_cypress", trace(lanes[1]).slice(6))
+	city.decor.make_avenue("avenue_plane", trace(lanes[4]).slice(6))
+	city.decor.make_avenue("avenue_blossom", trace(lanes[6]).slice(6))
+	city._recompute_roads()
+	for e: Array in [["deco_obelisk", 0.5, 0.5], ["deco_birdbath", -1.6, 1.4], ["deco_cart", 2.7, -1.2], ["deco_stall", -2.4, -1.5], ["deco_lararium", 1.8, 2.6]]:
+		city.decor.put(e[0], Vector2(mid) + Vector2(e[1], e[2]), 0)
+	var wanted := ["capitolium", "temple_vesta", "forum", "market", "baths", "theater", "temple_diana", "well", "school", "doctor", "prefecture", "engineer", "market", "well",
+			"temple_ceres", "prefecture", "pond_garden", "grotto", "rose_garden", "orchard", "copse", "copse", "copse", "park", "altar_peace"]
+	for type: String in wanted:
+		var s := int(Defs.building(type).size)
+		var best := Vector2i(-1, -1)
+		var dist := INF
+		for y in range(mid.y - 18, mid.y + 18):
+			for x in range(mid.x - 18, mid.x + 18):
+				var d := Vector2(x + s * 0.5, y + s * 0.5).distance_to(mid) + float(hash(Vector3i(x, y, wanted.find(type))) % 600) * 0.01
+				if d < dist and city.can_place(type, x, y).ok and _by_road(city, Rect2i(x, y, s, s)):
+					dist = d
+					best = Vector2i(x, y)
+		if best.x >= 0:
+			city.place(type, best.x, best.y, true)
+	for step: int in [0, 1]:
+		for y in range(mid.y - 21, mid.y + 21):
+			for x in range(mid.x - 21, mid.x + 21):
+				if Vector2(x, y).distance_to(mid) < 20.0 and (x + y * 3) % 2 == step and _by_road(city, Rect2i(x, y, 2, 2)) and city.can_place("house", x, y).ok:
+					city.place("house", x, y, true)
+	# Reste zwischen den Häusern: Gartenplatten, Beete und Wiesen
+	for y in range(mid.y - 19, mid.y + 20):
+		for x in range(mid.x - 19, mid.x + 20):
+			var pick := absi(hash(Vector2i(x, y))) % 100
+			if Vector2(x, y).distance_to(mid) > 19.0 or pick > 34 or not _by_road(city, Rect2i(x, y, 1, 1)):
+				continue
+			if pick < 8:
+				city.decor.pave("paving_garden", x, y)
+			elif city.can_place("meadow", x, y).ok:
+				city.place(["meadow", "flowerbed", "hedge", "plant_olive", "garden"][pick % 5], x, y, true)
+	for b: Building in city.buildings.values():
+		if b.is_house() and b.level == 0:
+			b.level = clampi(7 - int(b.center().distance_to(mid) / 3.6) + int(hash(b.id) % 3) - 1, 2, 7)
+			b.pop = int(b.capacity() * 0.9)
+			for g: String in Defs.HOUSE_SERVICES:
+				b.services[g] = 900
+			city.building_updated.emit(b)
+		b.workers = b.needs_workers()
+	city.creative = was
+	return mid
+
+
+static func _by_road(city: City, r: Rect2i) -> bool:
+	for y in range(r.position.y - 1, r.end.y + 1):
+		for x in range(r.position.x - 1, r.end.x + 1):
+			if (x >= r.position.x and x < r.end.x) != (y >= r.position.y and y < r.end.y) and city.map.has_road(x, y):
+				return true
+	return false
+
+
+## Mitte der ebensten, freien Gegend
+static func _mildest(city: City, reach: int) -> Vector2i:
+	var m := city.map
+	var best := Vector2i(m.size / 2, m.size / 2)
+	var least := INF
+	for cy in range(reach + 2, m.size - reach - 2, 4):
+		for cx in range(reach + 2, m.size - reach - 2, 4):
+			var bad := Vector2(cx, cy).distance_to(Vector2(m.size, m.size) * 0.5) * 0.5
+			for y in range(cy - reach, cy + reach, 2):
+				for x in range(cx - reach, cx + reach, 2):
+					if m.is_water(x, y) or m.is_rock(x, y) or not m.is_flat(x, y) or m.occupant[m.idx(x, y)] != 0:
+						bad += 1.0
+			if bad < least:
+				least = bad
+				best = Vector2i(cx, cy)
+	return best
+
+
+## Felder entlang einer Linie aus Punkten, jedes grenzt mit einer Kante ans nächste
+static func trace(points: Array) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for p: Vector2 in points:
+		var t := Vector2i(p.floor())
+		if out.is_empty():
+			out.append(t)
+			continue
+		while out.back() != t:
+			var d: Vector2i = t - out.back()
+			# immer quer zur größeren Abweichung vom Punkt weiter
+			var off: Vector2 = p - Vector2(out.back()) - Vector2(0.5, 0.5)
+			out.append(out.back() + (Vector2i(signi(d.x), 0) if d.y == 0 or d.x != 0 and absf(off.x) > absf(off.y) else Vector2i(0, signi(d.y))))
+	return out
+
+
 ## Hafenviertel an der Küste mit allen Ufergebäuden; gibt seine Mitte zurück.
 static func harbour(city: City) -> Vector2i:
 	var m := city.map

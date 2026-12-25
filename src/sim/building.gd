@@ -198,7 +198,7 @@ static func turn_suffix(r: int) -> String:
 ## Zahl der unterscheidbaren Ausrichtungen (1 = nicht drehbar)
 static func turns(p_type: String) -> int:
 	var d := Defs.building(p_type)
-	if d.is_empty() or p_type in Defs.VARIED_SPRITES or d.get("requires", "") == "shore" or d.kind in ["road", "path", "plaza", "paving", "terrace", "barrier", "pool", "aqueduct"]:
+	if d.is_empty() or p_type in Defs.VARIED_SPRITES or d.get("requires", "") == "shore" or d.kind in ["road", "path", "plaza", "paving", "terrace", "barrier", "pool", "aqueduct", "avenue"]:
 		return 1
 	return 4
 
