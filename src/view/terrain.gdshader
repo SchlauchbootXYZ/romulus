@@ -1073,8 +1073,13 @@ void fragment() {
 			ivec2 k = ivec2(floor(p + 0.5));
 			float medal = 1.0;
 			if ((k.x + k.y) % 2 == 0 && is_plaza(k) && is_plaza(k - ivec2(1, 0)) && is_plaza(k - ivec2(0, 1)) && is_plaza(k - ivec2(1, 1))) {
+				// und nicht so nah am Rand, dass das umlaufende Band sie anschnitte
+				bool whole = true;
+				for (int i = -1; i <= 0; i++) {
+					whole = whole && is_plaza(k + ivec2(i, 1)) && is_plaza(k + ivec2(i, -2)) && is_plaza(k + ivec2(1, i)) && is_plaza(k + ivec2(-2, i));
+				}
 				vec2 q = abs(p - vec2(k));
-				medal = max(q.x, q.y);
+				medal = whole ? max(q.x, q.y) : 1.0;
 			}
 			float weather = nz_fine.a * 0.6 + nz.g * 0.4;
 			vec3 slab;

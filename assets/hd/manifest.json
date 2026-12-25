@@ -854,6 +854,51 @@
    774
   ]
  },
+ "house_pleb_6_0_r1": {
+  "anchor": [
+   390.0,
+   383.03
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   774
+  ]
+ },
+ "house_pleb_6_0_r2": {
+  "anchor": [
+   390.0,
+   373.95
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   764
+  ]
+ },
+ "house_pleb_6_0_r3": {
+  "anchor": [
+   391.0,
+   371.41
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   782,
+   762
+  ]
+ },
  "jetty_nx": {
   "anchor": [
    390.0,
@@ -1032,6 +1077,21 @@
   "size": [
    782,
    474
+  ]
+ },
+ "naval_harbour_nx": {
+  "anchor": [
+   774.0,
+   307.79
+  ],
+  "footprint": [
+   4,
+   4
+  ],
+  "res": 6,
+  "size": [
+   1548,
+   1082
   ]
  },
  "naval_harbour_ny": {

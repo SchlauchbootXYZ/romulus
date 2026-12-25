@@ -142,9 +142,27 @@ func _draw_birds() -> void:
 			var at: Vector2 = f.p + b[0]
 			# Flügelschläge, dazwischen kurze Gleitphasen
 			var beat: float = sin(_time * 9.0 + b[1]) * smoothstep(-0.4, 0.4, sin(_time * 0.8 + b[1]))
-			_wings(at + Vector2(HEIGHT * 0.45, HEIGHT), beat, Color(0.03, 0.05, 0.1, 0.20))
-			_wings(at, beat, Color(0.97, 0.96, 0.92, 0.95))
+			_gull(at + Vector2(HEIGHT * 0.45, HEIGHT), f.v, beat, true)
+			_gull(at, f.v, beat, false)
 
 
-func _wings(at: Vector2, beat: float, c: Color) -> void:
-	_birds.draw_polyline(PackedVector2Array([at + Vector2(-7, -4.5 * beat), at + Vector2(-3, -2.4 * beat - 1.0), at, at + Vector2(3, -2.4 * beat - 1.0), at + Vector2(7, -4.5 * beat)]), c, 1.8, true)
+## Möwe von schräg oben: Rumpf in Flugrichtung, zweigliedrige Flügel mit dunklen Spitzen
+func _gull(at: Vector2, v: Vector2, beat: float, shadow: bool) -> void:
+	var flat := Vector2(v.x, v.y * 2.0).normalized()          # Flugrichtung in der Ebene, dann zurück ins Bild
+	var ahead := Vector2(flat.x, flat.y * 0.5)
+	var side := Vector2(-flat.y, flat.x * 0.5)
+	var dark := Color(0.03, 0.05, 0.1, 0.16)
+	for hand: float in [-1.0, 1.0]:
+		var elbow := at + side * hand * 2.9 + ahead * 0.9 + Vector2(0.0, -1.3 * beat - 0.5)
+		var tip := at + side * hand * 6.4 - ahead * 1.5 + Vector2(0.0, -3.3 * beat)
+		var grey := Color(0.74, 0.77, 0.80) if hand * side.x < 0.0 else Color(0.86, 0.88, 0.89)
+		_birds.draw_primitive(PackedVector2Array([at + ahead * 1.3, elbow + ahead * 0.45, elbow - ahead * 1.05, at - ahead * 0.9]), PackedColorArray([dark if shadow else grey]), PackedVector2Array())
+		_birds.draw_primitive(PackedVector2Array([elbow + ahead * 0.45, tip, elbow - ahead * 1.05]), PackedColorArray([dark if shadow else grey.darkened(0.06)]), PackedVector2Array())
+		if not shadow:
+			_birds.draw_line(elbow.lerp(tip, 0.72), tip, Color(0.16, 0.16, 0.18), 0.55, true)
+	if shadow:
+		_birds.draw_line(at - ahead * 2.8, at + ahead * 2.4, dark, 1.2, true)
+	else:
+		_birds.draw_line(at - ahead * 3.0, at + ahead * 1.6, Color(0.93, 0.93, 0.91), 1.25, true)
+		_birds.draw_line(at + ahead * 1.4, at + ahead * 2.7, Color(0.97, 0.97, 0.95), 1.0, true)
+		_birds.draw_line(at + ahead * 2.7, at + ahead * 3.3, Color(0.88, 0.62, 0.22), 0.5, true)
