@@ -1,0 +1,302 @@
+{
+ "house_pleb_5_0": {
+  "anchor": [
+   390.0,
+   303.61
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   694
+  ]
+ },
+ "market": {
+  "anchor": [
+   390.0,
+   89.08
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   480
+  ]
+ },
+ "market_r1": {
+  "anchor": [
+   390.0,
+   83.68
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   474
+  ]
+ },
+ "market_r2": {
+  "anchor": [
+   390.0,
+   79.28
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   470
+  ]
+ },
+ "market_r3": {
+  "anchor": [
+   391.0,
+   83.68
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   782,
+   474
+  ]
+ },
+ "temple_jupiter": {
+  "anchor": [
+   390.0,
+   379.68
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   770
+  ]
+ },
+ "temple_jupiter_r1": {
+  "anchor": [
+   390.0,
+   379.63
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   770
+  ]
+ },
+ "temple_jupiter_r2": {
+  "anchor": [
+   390.0,
+   355.81
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   746
+  ]
+ },
+ "temple_jupiter_r3": {
+  "anchor": [
+   391.0,
+   355.81
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   782,
+   746
+  ]
+ },
+ "temple_venus": {
+  "anchor": [
+   390.0,
+   379.68
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   770
+  ]
+ },
+ "temple_venus_r1": {
+  "anchor": [
+   390.0,
+   379.63
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   770
+  ]
+ },
+ "temple_venus_r2": {
+  "anchor": [
+   390.0,
+   355.81
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   746
+  ]
+ },
+ "temple_venus_r3": {
+  "anchor": [
+   390.34,
+   355.81
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   806,
+   746
+  ]
+ },
+ "warehouse": {
+  "anchor": [
+   582.0,
+   249.52
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1164,
+   832
+  ]
+ },
+ "warehouse_r1": {
+  "anchor": [
+   582.0,
+   249.57
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1164,
+   832
+  ]
+ },
+ "warehouse_r2": {
+  "anchor": [
+   583.0,
+   149.97
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1166,
+   732
+  ]
+ },
+ "well": {
+  "anchor": [
+   198.0,
+   153.15
+  ],
+  "footprint": [
+   1,
+   1
+  ],
+  "res": 6,
+  "size": [
+   396,
+   352
+  ]
+ },
+ "well_r1": {
+  "anchor": [
+   198.0,
+   153.15
+  ],
+  "footprint": [
+   1,
+   1
+  ],
+  "res": 6,
+  "size": [
+   396,
+   352
+  ]
+ },
+ "well_r2": {
+  "anchor": [
+   198.0,
+   153.16
+  ],
+  "footprint": [
+   1,
+   1
+  ],
+  "res": 6,
+  "size": [
+   396,
+   352
+  ]
+ },
+ "well_r3": {
+  "anchor": [
+   199.0,
+   153.19
+  ],
+  "footprint": [
+   1,
+   1
+  ],
+  "res": 6,
+  "size": [
+   398,
+   352
+  ]
+ }
+}
