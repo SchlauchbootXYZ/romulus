@@ -1714,6 +1714,26 @@
    630
   ]
  },
+ "circus_crowd_r3": {
+  "anchor": [
+   394.0,
+   -32.43
+  ],
+  "footprint": [
+   5,
+   5
+  ],
+  "frame": [
+   1070,
+   544
+  ],
+  "frames": 4,
+  "res": 5,
+  "size": [
+   4280,
+   544
+  ]
+ },
  "circus_front_r1": {
   "anchor": [
    814.0,
@@ -5884,6 +5904,81 @@
    342
   ]
  },
+ "farm_vegetables_0": {
+  "anchor": [
+   590.02,
+   173.82
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1180,
+   760
+  ]
+ },
+ "farm_wheat_0": {
+  "anchor": [
+   590.0,
+   173.82
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1180,
+   760
+  ]
+ },
+ "farm_wheat_0_r1": {
+  "anchor": [
+   590.0,
+   32.3
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1180,
+   618
+  ]
+ },
+ "farm_wheat_0_r2": {
+  "anchor": [
+   590.0,
+   32.38
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1180,
+   618
+  ]
+ },
+ "farm_wheat_0_r3": {
+  "anchor": [
+   590.0,
+   32.41
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1180,
+   618
+  ]
+ },
  "fishing_wharf_nx": {
   "anchor": [
    390.0,
@@ -6034,6 +6129,66 @@
    600
   ]
  },
+ "fountain_grand": {
+  "anchor": [
+   582.0,
+   145.15
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1164,
+   728
+  ]
+ },
+ "fountain_grand_r1": {
+  "anchor": [
+   582.0,
+   103.99
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1164,
+   686
+  ]
+ },
+ "fountain_grand_r2": {
+  "anchor": [
+   582.0,
+   123.59
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1164,
+   706
+  ]
+ },
+ "fountain_grand_r3": {
+  "anchor": [
+   582.0,
+   163.75
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1164,
+   746
+  ]
+ },
  "fountain_large": {
   "anchor": [
    390.0,
@@ -6065,6 +6220,21 @@
   ]
  },
  "fountain_large_r2": {
+  "anchor": [
+   390.0,
+   109.06
+  ],
+  "footprint": [
+   2,
+   2
+  ],
+  "res": 6,
+  "size": [
+   780,
+   500
+  ]
+ },
+ "fountain_large_r3": {
   "anchor": [
    390.0,
    109.06
@@ -12469,6 +12639,36 @@
    768
   ]
  },
+ "palaestra_r2": {
+  "anchor": [
+   583.0,
+   25.0
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1166,
+   608
+  ]
+ },
+ "palaestra_r3": {
+  "anchor": [
+   582.0,
+   185.78
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1164,
+   768
+  ]
+ },
  "park": {
   "anchor": [
    582.0,
@@ -12527,6 +12727,66 @@
   "size": [
    1164,
    658
+  ]
+ },
+ "pig_farm": {
+  "anchor": [
+   582.0,
+   173.51
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1164,
+   756
+  ]
+ },
+ "pig_farm_r1": {
+  "anchor": [
+   587.86,
+   7.24
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1170,
+   590
+  ]
+ },
+ "pig_farm_r2": {
+  "anchor": [
+   583.0,
+   9.07
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1166,
+   592
+  ]
+ },
+ "pig_farm_r3": {
+  "anchor": [
+   582.14,
+   81.43
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1170,
+   664
   ]
  },
  "plant_almond_0": {
@@ -15197,6 +15457,51 @@
   "size": [
    1550,
    1132
+  ]
+ },
+ "sheep_farm": {
+  "anchor": [
+   582.0,
+   173.51
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1164,
+   756
+  ]
+ },
+ "sheep_farm_r1": {
+  "anchor": [
+   587.86,
+   119.72
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1170,
+   702
+  ]
+ },
+ "sheep_farm_r2": {
+  "anchor": [
+   583.0,
+   29.29
+  ],
+  "footprint": [
+   3,
+   3
+  ],
+  "res": 6,
+  "size": [
+   1166,
+   612
   ]
  },
  "shipyard_nx": {

@@ -1112,8 +1112,8 @@ void fragment() {
 			}
 			// Begangene Stellen sind hell getreten, stille Winkel dunkel, in deren Fugen wächst Gras
 			float trodden = texture(noise_tex, p * 0.061 + 0.17).b * 0.6 + texture(noise_tex, p * 0.19).r * 0.4 + 0.22 * smoothstep(0.15, 0.55, kerb) - 0.08;
-			stones.rgb = mix(vec3(dot(stones.rgb, vec3(0.3, 0.55, 0.15))), stones.rgb, 0.72) * vec3(1.0, 1.0, 0.99);
-			stones.rgb *= mix(vec3(0.76, 0.77, 0.80), vec3(1.07, 1.05, 1.02), smoothstep(0.34, 0.66, trodden));
+			stones.rgb = mix(vec3(dot(stones.rgb, vec3(0.3, 0.55, 0.15))), stones.rgb, 0.80) * vec3(1.03, 1.0, 0.955);
+			stones.rgb *= mix(vec3(0.80, 0.78, 0.76), vec3(1.08, 1.05, 1.00), smoothstep(0.34, 0.66, trodden));
 			stones.rgb = mix(stones.rgb, vec3(0.20, 0.25, 0.09) * (0.8 + 0.5 * nz_fine.g), smoothstep(0.42, 0.22, stones.a) * smoothstep(0.52, 0.40, trodden) * 0.75);
 #endif
 			// stellenweise liegt Erde über den Steinen
@@ -1199,7 +1199,7 @@ void fragment() {
 			float worn_edge = border + 0.015 + fray * 0.30 + (hash12(floor(p * 3.0)) - 0.5) * 0.10 * step(edge, 0.6);
 #ifdef RELIT
 			// die Wärme bringt hier schon das Sonnenlicht mit
-			slab = mix(vec3(dot(slab, vec3(0.3, 0.55, 0.15))), slab, 0.72) * vec3(0.97, 0.985, 1.05);
+			slab = mix(vec3(dot(slab, vec3(0.3, 0.55, 0.15))), slab, 0.79) * vec3(1.01, 0.99, 0.985);
 #endif
 			float set = smoothstep(0.0, 0.10, worn_edge) * smoothstep(0.26, 0.38, plaza_w + fray * 0.35);
 			col = mix(col, slab, set);
