@@ -392,8 +392,15 @@ kein Handel, Import oder Export (mit Mindestvorrat).
   `tools/art/relief.py`) mit Richtung und Höhe jeder Fläche. Boden und Objekte zeichnen sich damit ein zweites Mal auf eine
   Formleinwand. Sie steht auf dem Kopf, daran erkennen die Shader den Durchgang. Daraus entstehen in halber Auflösung
   Sonnenschatten und dunkle Ecken (`shade.gdshader`), dann das Licht je Bildpunkt (`light.gdshader`) samt Laternen und Bränden
-  (`lamp_light.gdshader`). Das eingemalte Licht der Bilder bleibt der Bezugspunkt: Berechnet wird nur die Änderung dagegen.
-  Ziel ist, dass ein klarer Mittag so hell aussieht wie das gerenderte Bild.
+  (`lamp_light.gdshader`). Die Lichtleinwand hält die tatsächliche Lichtmenge, in Alpha den Anteil des Himmels. `lit()` in
+  `relight.gdshaderinc` multipliziert sie mit der Stofffarbe und schickt das Ergebnis durch eine Filmkurve. Farbe und Stärke
+  von Sonne und Himmel stehen je Uhrzeit in `Relight.SKY`.
+* Feine Bilder für Ultra (`assets/hd`, `tools/art/hd.py`): sechs Bildpunkte je Spielpixel, damit auch beim nächsten Zoom in
+  4K nichts vergrößert wird. `<Bild>.webp` ist die reine Stofffarbe ohne Licht, `<Bild>_f.webp` hält Richtung, Höhe und
+  Umgebungsverdeckung. Fehlt ein feines Bild, nimmt das Spiel das ältere aus `assets/sprites`. In dem steckt schon der
+  Vormittag, darum rechnet `unlit()` das Licht dort heraus. Das Alpha des Formbilds unterscheidet beide Sorten (1 = älter).
+  Die Böden dafür rendert `ground.py --hd`. `--quarter --map=campania` zeigt das Musterviertel.
+* Luft: `grade.gdshader` legt in Ultra Frühnebel über Wasser und Senken und bei tief stehender Sonne Lichtbahnen darüber.
 * Was keine Form hat (Rauch, Funken, Vögel, Bauvorschau, Publikum), liegt auf der Sichtbarkeitsebene `Relight.HIDDEN_LAYER`.
   Figuren haben kein Formbild und stehen wie ein Schild auf ihrem Fußpunkt. `--stage=shape|shade|light` zeigt die Leinwände.
 * Wer ein Gebäudebild neu rendert, rendert mit `relief.py` auch sein Formbild; `test_relight_images` prüft, ob alle da sind.
@@ -456,12 +463,12 @@ kein Handel, Import oder Export (mit Mindestvorrat).
 
   | | Niedrig | Mittel | Hoch | Ultra |
   |---|---|---|---|---|
-  | Auflösung des Bodens | 50 % | 75 % | 100 % | 100 % |
+  | Auflösung des Bodens | 50 % | 75 % | 100 % | 100 %, Bilder mit 3072 statt 2048 px |
   | Wandernde Schatten | aus, mitgemalte kräftiger | einfacher weicher Rand | weicher Rand | auf allen Flächen, auch auf Nachbarhäusern |
   | Wolkenschatten, Farbstimmung, Bodenbewuchs | aus | an | an | an |
   | Passanten | 35 % | 70 % | 100 % | 100 % |
-  | Gebäude- und Figurenbilder | halbe Kantenlänge | voll | voll | voll, dazu Formbilder |
-  | Wandernde Sonne auf Wänden und Dächern, Laternenlicht, Spiegelungen | aus | aus | aus | an |
+  | Gebäude- und Figurenbilder | halbe Kantenlänge | voll | voll | fein (`assets/hd`), dazu Formbilder |
+  | Wandernde Sonne auf Wänden und Dächern, Laternenlicht, Spiegelungen, Frühnebel | aus | aus | aus | an |
 
 * **Dateigröße**: Sprites werden mit `compress/mode=1` (WebP, Qualität 0,92) eingelesen, der Alphakanal bleibt verlustfrei.
 * **Messen**: `tools/bench.sh` nennt je Zoomstufe Bildzeit, Zeichenaufrufe und Grafikspeicher einer großen Stadt.
