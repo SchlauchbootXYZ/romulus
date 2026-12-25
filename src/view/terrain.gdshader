@@ -1075,7 +1075,7 @@ void fragment() {
 	}
 
 #ifdef RELIT
-	col = lit(light_map, SCREEN_UV, col);
+	col = lit_ground(light_map, SCREEN_UV, col);
 #endif
 
 	// Overlay

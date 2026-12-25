@@ -38,5 +38,6 @@ void fragment() {
 	float face = clamp((dot(shape_normal(s), v / max(d, 0.1)) + 0.25) / 1.25, 0.0, 1.0);
 	float flicker = 0.92 + 0.08 * sin(TIME * 6.0 + own * 60.0) * sin(TIME * 3.7 + own * 25.0);
 	float on = smoothstep(own * 0.4, own * 0.4 + 0.4, glow);
-	COLOR = vec4(tone.rgb * fade * fade * face * flicker * on, 1.0);
+	// über Alpha gedämpft, damit auch der Himmelsanteil der Leinwand nur im Lichtkreis wächst
+	COLOR = vec4(tone.rgb * face * flicker, fade * fade * on);
 }

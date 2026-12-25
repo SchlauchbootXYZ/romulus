@@ -4,8 +4,13 @@ extends Node
 ## Bäume vierfach, Symbole doppelt. scale_of() rechnet auf Spielpixel bei Zoom 1 um.
 
 const MANIFEST := "res://assets/sprites/manifest.json"
+## Bilder der Grafikstufe Ultra: Farbe ohne eingemaltes Licht in sechsfacher Auflösung und Formbild mit
+## Umgebungsverdeckung (tools/art/hd.py). Was dort fehlt, kommt weiter aus assets/sprites.
+const HD := "res://assets/hd/"
 
 var entries: Dictionary = {}
+var fine: Dictionary = {}             ## Einträge aus assets/hd
+var coarse: Dictionary = {}           ## Schlüssel, die trotz Ultra beim älteren Bild bleiben (siehe nature_atlas.gd)
 var _cache: Dictionary = {}
 var _lit: Dictionary = {}
 var _thumbs: Dictionary = {}
@@ -15,6 +20,33 @@ var _coming: Dictionary = {}          ## Pfade, die im Hintergrund laden
 func _ready() -> void:
 	if FileAccess.file_exists(MANIFEST):
 		entries = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST))
+	if FileAccess.file_exists(HD + "manifest.json"):
+		fine = JSON.parse_string(FileAccess.get_file_as_string(HD + "manifest.json"))
+	Settings.changed.connect(_on_settings)
+	_shown = Settings.quality
+
+
+var _shown := -1
+
+
+## Andere Grafikstufe, andere Bilder
+func _on_settings() -> void:
+	if Settings.quality != _shown:
+		_shown = Settings.quality
+		_cache.clear()
+		_lit.clear()
+		_thumbs.clear()
+
+
+## Liegt für dieses Bild die Fassung ohne eingemaltes Licht vor und ist sie an der Reihe?
+func is_fine(key: String) -> bool:
+	return Settings.quality == Settings.Quality.ULTRA and fine.has(key) and not coarse.has(key)
+
+
+func _path(key: String) -> String:
+	if is_fine(key) or key.ends_with("_m") and is_fine(key.trim_suffix("_m")):
+		return HD + key + ".webp"
+	return "res://assets/sprites/" + entries[key].file
 
 
 func has(key: String) -> bool:
@@ -22,16 +54,15 @@ func has(key: String) -> bool:
 
 
 func entry(key: String) -> Dictionary:
-	return entries.get(key, {})
+	return fine[key] if is_fine(key) else entries.get(key, {})
 
 
 func texture(key: String) -> Texture2D:
 	if _cache.has(key):
 		return _cache[key]
-	var e: Dictionary = entries.get(key, {})
-	if e.is_empty():
+	if not entries.has(key):
 		return null
-	var path: String = "res://assets/sprites/" + e.file
+	var path := _path(key)
 	var tex: Texture2D
 	if _coming.erase(path):
 		tex = ResourceLoader.load_threaded_get(path)
@@ -45,7 +76,7 @@ func texture(key: String) -> Texture2D:
 
 ## Bild für die Objektebene: in der Grafikstufe Ultra mit dem Formbild als zweiter Lage, sonst wie texture()
 func lit(key: String) -> Texture2D:
-	if Settings.quality != Settings.Quality.ULTRA or not entries.get(key, {}).get("relief", false):
+	if Settings.quality != Settings.Quality.ULTRA or not has_form(key):
 		return texture(key)
 	if not _lit.has(key):
 		var c := CanvasTexture.new()
@@ -56,8 +87,12 @@ func lit(key: String) -> Texture2D:
 	return _lit[key]
 
 
-static func relief_path(key: String) -> String:
-	return "res://assets/sprites/%s_g.webp" % key
+func has_form(key: String) -> bool:
+	return is_fine(key) or entries.get(key, {}).get("relief", false)
+
+
+func relief_path(key: String) -> String:
+	return HD + key + "_f.webp" if is_fine(key) else "res://assets/sprites/%s_g.webp" % key
 
 
 ## Bild in halber Kantenlänge, das nach außen seine alte Größe behält: ein Viertel des Grafikspeichers. Die Bilder
@@ -80,8 +115,8 @@ static func halved(img: Image) -> Texture2D:
 func prefetch(key: String) -> void:
 	if _cache.has(key) or not entries.has(key):
 		return
-	var paths := ["res://assets/sprites/" + entries[key].file]
-	if Settings.quality == Settings.Quality.ULTRA and entries[key].get("relief", false):
+	var paths := [_path(key)]
+	if Settings.quality == Settings.Quality.ULTRA and has_form(key):
 		paths.append(relief_path(key))
 	for path: String in paths:
 		if not _coming.has(path) and ResourceLoader.load_threaded_request(path) == OK:
@@ -90,7 +125,11 @@ func prefetch(key: String) -> void:
 
 ## Bilddaten in RGBA, ohne das Bild im Grafikspeicher zu behalten
 func image(key: String) -> Image:
-	var img := (load("res://assets/sprites/" + entries[key].file) as Texture2D).get_image()
+	return _pixels(_path(key))
+
+
+static func _pixels(path: String) -> Image:
+	var img := (load(path) as Texture2D).get_image()
 	if img.is_compressed():
 		img.decompress()
 	img.clear_mipmaps()
@@ -100,27 +139,28 @@ func image(key: String) -> Image:
 
 ## Bildpixel -> Spielpixel bei Zoom 1
 func scale_of(key: String) -> float:
-	return 1.0 / float(entries.get(key, {}).get("res", 2))
+	return 1.0 / float(entry(key).get("res", 2))
 
 
 ## Anker: Pixelposition der oberen Ecke der Grundfläche im Bild (in Bildpixeln)
 func anchor(key: String) -> Vector2:
-	var e: Dictionary = entries.get(key, {})
+	var e := entry(key)
 	if e.is_empty():
 		return Vector2.ZERO
 	return Vector2(e.anchor[0], e.anchor[1])
 
 
 ## Auf den sichtbaren Inhalt zugeschnittenes Bild (für Symbole und Vorschauen).
-## Bei Walkern wird das erste Einzelbild verwendet.
+## Bei Walkern wird das erste Einzelbild verwendet. In der Oberfläche leuchtet kein Echtzeitlicht: immer das ältere Bild.
 func thumbnail(key: String) -> Texture2D:
 	if _thumbs.has(key):
 		return _thumbs[key]
-	var tex := texture(key)
-	if tex == null:
+	if not entries.has(key):
 		return null
-	var img := image(key)
 	var e: Dictionary = entries[key]
+	var path: String = "res://assets/sprites/" + e.file
+	var tex: Texture2D = load(path) if is_fine(key) else texture(key)
+	var img := _pixels(path)
 	var region := Rect2i(Vector2i.ZERO, img.get_size())
 	if e.has("frame"):
 		region = Rect2i(0, 0, int(e.frame[0]), int(e.frame[1]))

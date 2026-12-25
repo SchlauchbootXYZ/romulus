@@ -527,10 +527,114 @@ GOD_STYLE = {
 }
 
 
+def grand_temple(god, st, rng, M):
+    """Tempel für die Grafikstufe Ultra: hohes Podium, korinthische Vorhalle, Gebälk mit Zahnschnitt, Giebelrelief."""
+    stone, wall, col, gold = M["travertine"], M[st["wall"]], M[st["col"]], M[st["accent"]]
+    lib.ground_plane(0.0, 0.0, 2.0, 2.0, M["paving"])
+    x0, y0, x1, y1 = 0.30, 0.10, 1.70, 1.62
+    front, top = y1, 0.24
+    # Podium mit Fuß- und Deckprofil
+    lib.box(x0 - 0.05, y0 - 0.04, 0, x1 + 0.05, front, top, stone)
+    lib.box(x0 - 0.08, y0 - 0.07, 0, x1 + 0.08, front + 0.03, 0.045, stone, bevel=0.006)
+    lib.box(x0 - 0.075, y0 - 0.065, top - 0.035, x1 + 0.075, front + 0.025, top + 0.004, stone, bevel=0.005)
+    # Freitreppe zwischen Wangen mit Dreifüßen
+    n = 7
+    for i in range(n):
+        lib.box(x0 + 0.19, front - 0.02, top * i / n, x1 - 0.19, front + 0.038 * (n - i), top * (i + 1) / n, stone, bevel=0.003)
+    for a in (x0 - 0.02, x1 - 0.16):
+        lib.box(a, front, 0, a + 0.18, front + 0.24, top - 0.03, stone)
+        lib.box(a - 0.014, front, top - 0.035, a + 0.194, front + 0.254, top, stone, bevel=0.004)
+        cx, cy = a + 0.09, front + 0.13
+        for k in range(3):
+            t = k * math.tau / 3
+            lib.box(cx + math.cos(t) * 0.028 - 0.004, cy + math.sin(t) * 0.028 - 0.004, top, cx + math.cos(t) * 0.028 + 0.004, cy + math.sin(t) * 0.028 + 0.004, top + 0.11, M["bronze"], bevel=0)
+        lib.cylinder(cx, cy, top + 0.10, top + 0.135, 0.022, M["bronze"], seg=16, r_top=0.050)
+        lib.cone(cx, cy, top + 0.13, top + 0.20, 0.028, M["fire"], seg=8)
+    # Cella mit Eckpilastern und Halbsäulen an den Längsseiten
+    h, cella = 0.86, front - 0.52
+    z1 = top + h
+    lib.box(x0 + 0.06, y0 + 0.04, top, x1 - 0.06, cella, z1, wall)
+    lib.box(x0 + 0.045, y0 + 0.025, top, x1 - 0.045, cella + 0.015, top + 0.07, col, bevel=0.004)
+    for k in range(4):
+        y = y0 + 0.09 + (cella - y0 - 0.13) * k / 3
+        for x in (x0 + 0.06, x1 - 0.06):
+            lib.column(x, y, top, h, 0.046, col)
+    for x in (x0 + 0.42, x1 - 0.42, 1.0):
+        lib.column(x, y0 + 0.04, top, h, 0.044, col)
+    # Tür mit Rahmen und Verdachung, daneben Nischen mit Figuren
+    lib.box(0.84, cella - 0.01, top, 1.16, cella + 0.03, top + 0.60, col, bevel=0.004)
+    lib.box(0.81, cella - 0.01, top + 0.60, 1.19, cella + 0.055, top + 0.635, col, bevel=0.004)
+    lib.box(0.875, cella, top, 1.125, cella + 0.036, top + 0.565, M["bronze"], bevel=0.003)
+    for k in range(4):
+        for a in (0.89, 1.01):
+            lib.box(a, cella + 0.03, top + 0.035 + k * 0.132, a + 0.10, cella + 0.044, top + 0.135 + k * 0.132, M["wood_dark"], bevel=0.006)
+    # Vorhalle: vier Säulen vorn, je eine dahinter
+    for k in range(4):
+        lib.column(x0 + 0.075 + (x1 - x0 - 0.15) * k / 3, front - 0.08, top, h, 0.056, col)
+    for x in (x0 + 0.075, x1 - 0.075):
+        lib.column(x, front - 0.32, top, h, 0.056, col)
+    # Gebälk: drei Faszien, farbiger Fries mit Rosetten, Kranzgesims
+    a0, b0, a1, b1 = x0 - 0.005, y0 - 0.02, x1 + 0.005, front
+    for k in range(3):
+        o = 0.004 * k
+        lib.box(a0 - o, b0 - o, z1 + 0.026 * k, a1 + o, b1 + o, z1 + 0.026 * (k + 1), col, bevel=0.002)
+    lib.box(a0, b0, z1 + 0.078, a1, b1, z1 + 0.150, M["plaster_red"] if col.name != "plaster_red" else col, bevel=0.002)
+    for k in range(int((a1 - a0) / 0.085)):
+        u = a0 + 0.05 + k * 0.085
+        lib.sphere(u, b1, z1 + 0.114, 0.017, gold, seg=10, rings=6)
+    for k in range(int((b1 - b0) / 0.085)):
+        u = b0 + 0.05 + k * 0.085
+        lib.sphere(a1, u, z1 + 0.114, 0.017, gold, seg=10, rings=6)
+        lib.sphere(a0, u, z1 + 0.114, 0.017, gold, seg=10, rings=6)
+    lib.cornice(a0, b0, a1, b1, z1 + 0.150, col, out=0.055, h=0.062)
+    z2, rise = z1 + 0.212, 0.34
+    lib.gable_roof(a0 - 0.045, b0 - 0.045, a1 + 0.045, b1 + 0.045, z2 + 0.012, rise, M[st["roof"]], axis="y", over=0.012, gable_mat=col)
+    # Schräggesims und Relief im Giebelfeld
+    mid, half = (a0 + a1) / 2, (a1 - a0) / 2 + 0.055
+    for s in (-1, 1):
+        for (o, t, d) in ((0.0, 0.030, 0.070), (0.030, 0.052, 0.088)):
+            y = b1 + d
+            lib.mesh("rake", [(mid + s * half, b1 + 0.02, z2 + o - 0.012), (mid, b1 + 0.02, z2 + rise + o - 0.012), (mid, b1 + 0.02, z2 + rise + t), (mid + s * half, b1 + 0.02, z2 + t),
+                              (mid + s * half, y, z2 + o - 0.012), (mid, y, z2 + rise + o - 0.012), (mid, y, z2 + rise + t), (mid + s * half, y, z2 + t)],
+                     [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (3, 2, 6, 7), (0, 3, 7, 4), (1, 5, 6, 2)], col)
+    for k in range(9):
+        t = (k - 4) / 4.6
+        s = (1 - abs(t)) * rise * 0.70
+        if s > 0.05:
+            figure(mid + t * half * 0.86, b1 + 0.055, z2 + 0.004, M, "marble", s / 0.42, arm=k % 2 == 0)
+    # Stirnziegel an der Traufe, Figuren auf First und Ecken
+    for k in range(int((b1 - b0) / 0.074)):
+        y = b0 + 0.02 + k * 0.074
+        for x in (a0 - 0.062, a1 + 0.062):
+            lib.box(x - 0.006, y - 0.013, z2 + 0.012, x + 0.006, y + 0.013, z2 + 0.052, M["terracotta"], bevel=0.006)
+    figure(mid, b1 + 0.05, z2 + rise + 0.05, M, "gold" if st["accent"] == "gold" else "bronze", 0.52)
+    for x in (a0 - 0.03, a1 + 0.03):
+        lib.rosette(x, b1 + 0.05, 0.055, M["gold"] if st["accent"] == "gold" else M["bronze"], rng, 9, 1.0)
+        lib.lift_last(z2 + 0.05)
+    # Altar und Zypressen
+    ax, ay = 1.86, 1.86
+    lib.box(ax - 0.10, ay - 0.07, 0, ax + 0.10, ay + 0.07, 0.03, M["marble"], bevel=0.004)
+    lib.box(ax - 0.08, ay - 0.05, 0.03, ax + 0.08, ay + 0.05, 0.13, M["marble"], bevel=0.004)
+    lib.box(ax - 0.095, ay - 0.065, 0.13, ax + 0.095, ay + 0.065, 0.15, M["marble"], bevel=0.004)
+    if god == "ceres":
+        for i in range(3):
+            lib.cylinder(ax - 0.05 + i * 0.05, ay, 0.15, 0.25, 0.018, M["cloth_yellow"], seg=8)
+    elif god == "neptune":
+        lib.box(ax - 0.008, ay - 0.008, 0.15, ax + 0.008, ay + 0.008, 0.44, M["bronze"], bevel=0)
+        lib.box(ax - 0.05, ay - 0.008, 0.36, ax + 0.05, ay + 0.008, 0.38, M["bronze"], bevel=0)
+    else:
+        lib.cone(ax, ay, 0.15, 0.25, 0.04, M["fire"], seg=8)
+    cypress_small(0.10, 1.80, M, 0.8)
+    cypress_small(0.10, 0.35, M, 0.9)
+    cypress_small(1.90, 0.25, M, 0.9)
+
+
 def temple(god):
     st = GOD_STYLE[god]
 
     def fn(rng, M):
+        if lib.HD:
+            return grand_temple(god, st, rng, M)
         lib.ground_plane(0.0, 0.0, 2.0, 2.0, M["travertine"])
         x0, y0, x1, y1 = 0.3, 0.12, 1.7, 1.45
         # Podium

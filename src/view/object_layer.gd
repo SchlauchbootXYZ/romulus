@@ -108,6 +108,7 @@ func setup(c: City) -> void:
 
 func _use_nature() -> void:
 	_nature.set_shader_parameter("bands", Vector3(nature.bands[0], nature.bands[1], nature.bands[2]))
+	_nature.set_shader_parameter("detail", Vector4(nature.detail[0], nature.detail[1], nature.detail[2], nature.detail[3]))
 	if casts:
 		casts.nature = nature.texture
 

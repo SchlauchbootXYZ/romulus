@@ -65,7 +65,7 @@ func _apply() -> void:
 	var rain := weather.rain * clear
 	_tint.color = (Color.WHITE if day else light_at(hour)) * Color.WHITE.lerp(Color(0.74, 0.79, 0.86), rain)
 	if view.relight:
-		view.relight.set_sky(sun_hour(), _tint.color, rain)
+		view.relight.set_sky(sun_hour(), rain)
 	view.set_mood(0.0 if day else darkness(hour))
 	view.rain.visible = rain > 0.01
 	view.rain.material.set_shader_parameter("rain", rain)

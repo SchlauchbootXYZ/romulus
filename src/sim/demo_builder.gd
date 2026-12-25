@@ -4,6 +4,9 @@ extends RefCounted
 
 const BLOCK := 6
 const GAP := BLOCK + 1
+## Was in der gewachsenen Altstadt steht, von der Mitte nach außen
+const OLDTOWN := ["capitolium", "temple_vesta", "forum", "market", "baths", "theater", "temple_diana", "well", "school", "doctor", "prefecture", "engineer", "market", "well",
+		"temple_ceres", "prefecture", "pond_garden", "grotto", "rose_garden", "orchard", "copse", "copse", "copse", "park", "altar_peace"]
 ## Womit 1×1-Zellen aufgefüllt werden
 const GREEN := ["garden", "plant_cypress", "flowerbed", "garden", "plant_almond", "plant_oak", "garden", "plant_pine"]
 
@@ -221,10 +224,11 @@ static func sacred_way(city: City) -> Vector2i:
 
 ## Gewachsene Altstadt: krumme Gassen laufen auf einen Markt zu, Häuser füllen die Zwickel, Alleen führen hinaus.
 ## Für Bildschirmfotos und Tests; gibt die Mitte zurück.
-static func oldtown(city: City) -> Vector2i:
+static func oldtown(city: City, mid := Vector2i(-1, -1), wanted: Array = OLDTOWN, lowest := 2) -> Vector2i:
 	const REACH := 25
 	var m := city.map
-	var mid := _mildest(city, REACH)
+	if mid.x < 0:
+		mid = _mildest(city, REACH)
 	var was := city.creative
 	city.creative = true
 	var rng := RandomNumberGenerator.new()
@@ -252,7 +256,8 @@ static func oldtown(city: City) -> Vector2i:
 		lanes.append(lane)
 	for lane: Array in lanes:
 		for t: Vector2i in trace(lane):
-			city.place_road(t.x, t.y)
+			if not m.is_water(t.x, t.y):       # sonst entstünden Brücken aufs offene Meer
+				city.place_road(t.x, t.y)
 	# Markt in der Mitte, unregelmäßig rund
 	for y in range(-5, 6):
 		for x in range(-5, 6):
@@ -267,8 +272,6 @@ static func oldtown(city: City) -> Vector2i:
 	city._recompute_roads()
 	for e: Array in [["deco_obelisk", 0.5, 0.5], ["deco_birdbath", -1.6, 1.4], ["deco_cart", 2.7, -1.2], ["deco_stall", -2.4, -1.5], ["deco_lararium", 1.8, 2.6]]:
 		city.decor.put(e[0], Vector2(mid) + Vector2(e[1], e[2]), 0)
-	var wanted := ["capitolium", "temple_vesta", "forum", "market", "baths", "theater", "temple_diana", "well", "school", "doctor", "prefecture", "engineer", "market", "well",
-			"temple_ceres", "prefecture", "pond_garden", "grotto", "rose_garden", "orchard", "copse", "copse", "copse", "park", "altar_peace"]
 	for type: String in wanted:
 		var s := int(Defs.building(type).size)
 		var best := Vector2i(-1, -1)
@@ -298,7 +301,7 @@ static func oldtown(city: City) -> Vector2i:
 				city.place(["meadow", "flowerbed", "hedge", "plant_olive", "garden"][pick % 5], x, y, true)
 	for b: Building in city.buildings.values():
 		if b.is_house() and b.level == 0:
-			b.level = clampi(7 - int(b.center().distance_to(mid) / 3.6) + int(hash(b.id) % 3) - 1, 2, 7)
+			b.level = clampi(7 - int(b.center().distance_to(mid) / 3.6) + int(hash(b.id) % 3) - 1, lowest, 7)
 			b.pop = int(b.capacity() * 0.9)
 			for g: String in Defs.HOUSE_SERVICES:
 				b.services[g] = 900
@@ -396,6 +399,29 @@ static func harbour(city: City) -> Vector2i:
 			left += 7
 	city.creative = was
 	return mid
+
+
+## Musterviertel der Grafikstufe Ultra: Hafen, dahinter eine gewachsene Stadt mit Märkten und Tempeln am Hang.
+static func quarter(city: City) -> Vector2i:
+	const WANTED := ["temple_jupiter", "market", "temple_venus", "pond_garden", "market", "well", "temple_jupiter", "well", "copse", "orchard", "copse", "market", "well", "copse", "copse"]
+	var port := harbour(city)
+	var land := _mainland(city.map)
+	# Stadtmitte: trockener Baugrund so nah am Hafen wie möglich
+	var best := port
+	var most := -INF
+	for y in range(maxi(port.y - 22, 26), mini(port.y + 23, city.map.size - 26), 2):
+		for x in range(maxi(port.x - 22, 26), mini(port.x + 23, city.map.size - 26), 2):
+			var score := 0.0
+			for dy in range(-16, 17, 2):
+				for dx in range(-16, 17, 2):
+					var t := Vector2i(x + dx, y + dy)
+					score += float(land.has(t) and not city.map.is_rock(t.x, t.y) and city.map.is_flat(t.x, t.y))
+			score -= Vector2(x, y).distance_to(port) * 3.0
+			if score > most:
+				most = score
+				best = Vector2i(x, y)
+	oldtown(city, best, WANTED, 5)
+	return best
 
 
 ## Alles Land, das ohne Brücke von der Via aus erreichbar ist (keine Inseln)

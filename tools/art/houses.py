@@ -157,6 +157,13 @@ def block(L, x0, y0, x1, y1, floors=1, roof="gx", rh=None, wall=None, tiles=None
         for f in range(2, floors):
             z = f * FLOOR
             lib.box(x0 - 0.012, y0 - 0.012, z, x1 + 0.012, y1 + 0.012, z + 0.022, M[L.trim])
+    if lib.HD and h is None or lib.HD and H >= 0.48:
+        if not (floors >= 2 and shop):
+            # farbiger Sockel mit hellem Trennstrich, wie an pompejanischen Häusern
+            lib.box(x0 - 0.008, y0 - 0.008, 0.07, x1 + 0.008, y1 + 0.008, 0.155, M["plaster_red" if L.wall != "plaster_red" else "plaster_ochre"], bevel=0.002)
+            lib.box(x0 - 0.011, y0 - 0.011, 0.150, x1 + 0.011, y1 + 0.011, 0.162, M["plaster_white"], bevel=0.002)
+        if floors >= 2:
+            lib.cornice(x0, y0, x1, y1, H - 0.045, M[L.trim], out=0.034, h=0.045)
     if windows:
         for f in range(floors):
             if f == 0 and shop:

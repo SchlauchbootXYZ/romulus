@@ -956,7 +956,7 @@ func _show_ghosts() -> void:
 	var i := 0
 	for e in _plan:
 		var key := _ghost_key(e)
-		var tex := Sprites.texture(key)
+		var tex := Sprites.lit(key)
 		if tex == null:
 			continue
 		var sp: Sprite2D

@@ -134,7 +134,7 @@ void fragment() {
 	float l = dot(COLOR.rgb, vec3(0.3, 0.55, 0.15));
 	COLOR.rgb *= 1.0 - wet * (0.20 - 0.10 * smoothstep(0.55, 0.9, l));
 #ifdef RELIT
-		COLOR.rgb = lit(light_map, SCREEN_UV, COLOR.rgb);
+		COLOR.rgb = lit(light_map, SCREEN_UV, COLOR.rgb, texture(NORMAL_TEXTURE, UV));
 	}
 #endif
 }
