@@ -26,13 +26,14 @@ from PIL import Image, ImageFilter
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 OUT = os.path.normpath(os.path.join(HERE, "..", "..", "assets", "hd")) + "/"
+OUT = os.environ.get("HD_OUT", OUT)       # Proben woandershin
 RES = 6                 # Bildpunkte je Spielpixel: Beim nächsten Zoom in 4K (Faktor 6) liegt ein Bildpunkt auf einem
 SAMPLES = int(os.environ.get("HD_SAMPLES", 24))
 MODULES = ["nature", "houses", "buildings", "games", "waterworks", "ornaments"]
 LAWNS = ("garden_", "park", "rose_garden", "sacred_grove", "flowerbed_", "meadow_", "horti", "pond_garden", "orchard", "grotto", "copse", "temple_diana", "mausoleum")
 PLANTS = ("tree_", "plant_")
 HARD = ("tree_", "rock_", "crag_", "prop_", "aqueduct", "bridge_", "quay_", "wall_stone", "hedge_row", "fence", "balustrade", "colonnade", "garden_wall", "box_hedge", "archway", "ruin_",
-        "dock_", "fishing_wharf_", "jetty_", "lighthouse_", "naval_harbour_", "promenade_", "shipyard_", "deco_")
+        "dock_", "fishing_wharf_", "jetty_", "lighthouse_", "naval_harbour_", "promenade_", "shipyard_", "deco_", "circus_spina", "circus_front")
 
 SHORE = ("bridge_", "quay_", "dock_", "fishing_wharf_", "jetty_", "lighthouse_", "naval_harbour_", "promenade_", "shipyard_")
 
@@ -123,7 +124,8 @@ def mark(lib):
         m.pass_index = 1 if k.startswith("tiles") or k.startswith("roof_tiles") else 2 if k.startswith("plaster") else 0
 
 
-def save(lib, exr, key, size):
+def surface(lib, exr, key):
+    """Farbe des Stoffs, Flächenrichtung, offener Himmel und Ort jedes Bildpunkts."""
     get = layers(exr)
     combined = get("Combined", "RGBA")
     alpha = combined[..., 3]
@@ -153,7 +155,25 @@ def save(lib, exr, key, size):
             r /= np.maximum(np.linalg.norm(r, axis=1, keepdims=True), 1e-3)
             m = n[crown] * 0.55 + r * 0.75
             n[crown] = m / np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-3)
+    return get, alpha, albedo, n, sky, pos, solid, ground
 
+
+def shape(lib, n, pos, sky, solid):
+    """Formbild in halber Auflösung: Richtung im Bild (RG), Höhe (B), offener Himmel (A)."""
+    right, up, _ = (np.array(v) for v in lib._cam_basis())
+    form = np.dstack([(n @ right) * 0.5 + 0.5, (n @ up) * 0.5 + 0.5, np.clip(pos[..., 2] * lib.TILE_Z, 0, 254) / 255.0, sky]) * solid[..., None]
+    small = halve(np.dstack([form, solid.astype(np.float32)]))
+    cover = small[..., 4]
+    f, filled = bleed(small[..., :4] / np.maximum(cover, 1e-3)[..., None], cover > 0.3, 6)
+    f[~filled] = (0.5, 0.5, 0.0, 0.9)
+    f[..., 3] = np.minimum(f[..., 3], 0.97)         # 1 heißt im Spiel: älteres Bild mit eingemaltem Licht
+    f = np.clip(np.round(f * 255), 0, 255)
+    f[..., 3] = np.round(f[..., 3] / 3.0) * 3.0      # feinere Stufen sieht niemand
+    return np.clip(f, 0, 255).astype(np.uint8)
+
+
+def save(lib, exr, key, size):
+    get, alpha, albedo, n, sky, pos, solid, ground = surface(lib, exr, key)
     out = alpha.copy()
     if key.startswith(SHORE):
         # Was unter der Wasserlinie steht, verliert sich im Wasser
@@ -176,20 +196,24 @@ def save(lib, exr, key, size):
     img[out < 0.004] = 0
     Image.fromarray((np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(OUT + key + ".webp", quality=97, alpha_quality=100, method=5)
 
-    form = np.dstack([(n @ right) * 0.5 + 0.5, (n @ up) * 0.5 + 0.5, np.clip(pos[..., 2] * lib.TILE_Z, 0, 254) / 255.0, sky]) * solid[..., None]
-    small = halve(np.dstack([form, solid.astype(np.float32)]))
-    cover = small[..., 4]
-    f, filled = bleed(small[..., :4] / np.maximum(cover, 1e-3)[..., None], cover > 0.3, 6)
-    f[~filled] = (0.5, 0.5, 0.0, 0.9)
-    f[..., 3] = np.minimum(f[..., 3], 0.97)         # 1 heißt im Spiel: älteres Bild mit eingemaltem Licht
-    f = np.clip(np.round(f * 255), 0, 255)
-    for i, step in ((3, 3.0),):      # feinere Stufen sieht niemand
-        f[..., i] = np.round(f[..., i] / step) * step
-    Image.fromarray(np.clip(f, 0, 255).astype(np.uint8), "RGBA").save(OUT + key + "_f.webp", lossless=True, quality=60, method=4, exact=True)
+    Image.fromarray(shape(lib, n, pos, sky, solid), "RGBA").save(OUT + key + "_f.webp", lossless=True, quality=60, method=4, exact=True)
     if key.startswith("house_"):
         what = get("Material Index", "X")[..., 0]
         m = np.dstack([(what == 1) & solid, (what == 2) & solid, np.zeros_like(solid)]).astype(np.float32)
         Image.fromarray((halve(m) * 255).astype(np.uint8), "RGB").save(OUT + key + "_m.webp", quality=70, method=5)
+
+
+def trim(key, anchor, size):
+    """Schneidet leeren Rand ab und gibt den neuen Anker und die Größe zurück."""
+    with Image.open(OUT + key + ".webp") as im:
+        im = im.convert("RGBA")
+    b = im.getchannel("A").getbbox()
+    b = tuple(v // 2 * 2 for v in b[:2]) + tuple((v + 1) // 2 * 2 for v in b[2:])
+    im.crop(b).save(OUT + key + ".webp", quality=97, alpha_quality=100, method=5)
+    with Image.open(OUT + key + "_f.webp") as f:
+        f = f.convert("RGBA")
+    f.crop(tuple(v // 2 for v in b)).save(OUT + key + "_f.webp", lossless=True, quality=60, method=4, exact=True)
+    return [round(anchor[0] - b[0], 2), round(anchor[1] - b[1], 2)], [b[2] - b[0], b[3] - b[1]]
 
 
 class Sink:
@@ -198,10 +222,11 @@ class Sink:
     def __init__(self, lib, only):
         self.book = lib.Manifest(OUT + "manifest.json")
         self.data = self.book.data
+        self.res = RES
 
     def add(self, key, file, anchor, size, footprint, **extra):
         if anchor is not None:
-            self.book.fresh[key] = {"anchor": anchor, "size": size, "footprint": footprint, "res": RES}
+            self.book.fresh[key] = {"anchor": anchor, "size": size, "footprint": footprint, "res": self.res, **extra}
             self.book.save()
             import_rules(f for f in (key + ".webp", key + "_f.webp", key + "_m.webp") if os.path.exists(OUT + f))
             print(key, size, flush=True)
@@ -262,6 +287,7 @@ def main():
     lib.mt.FINE = True
     lib.init()
     lib.set_resolution(RES)
+    bpy.context.scene.render.use_persistent_data = True      # Werkstoffe zwischen den Bildern behalten
     if "HD_THREADS" in os.environ:          # mehrere Läufe nebeneinander
         bpy.context.scene.render.threads_mode = "FIXED"
         bpy.context.scene.render.threads = int(os.environ["HD_THREADS"])

@@ -426,25 +426,37 @@ def render_crowd(key, fn, size, out_dir, manifest):
             for (o, _l, _m) in people:
                 d = o.matrix_world.translation - Vector(lib.g2b(size / 2, size / 2, 0))
                 o.hide_render = d.x - d.y > 1.15
-        frames, anchor = [], None
+        frames, forms, anchor = [], [], None
         for f in range(CROWD_FRAMES):
             for (o, look, mood) in people:
                 o.data = meshes[look, mood[f]]
             # feste Bildgrenzen, damit alle Bilder deckungsgleich sind
             anchor, _ = lib.render(tmp, (size, size), shadow=False, extra_bounds=[(0, 0, 1.7), (size, size, 1.7), (-0.3, -0.3, 0), (size + 0.3, size + 0.3, 0)])
+            if lib.HD:
+                frames.append((Image.fromarray(lib.HD.color, "RGBA"), anchor))
+                forms.append(Image.fromarray(lib.HD.form, "RGBA"))
+                continue
             frames.append((Image.open(tmp).convert("RGBA"), anchor))
         k = key + "_crowd" + ("" if r == 0 else "_r%d" % r)
         boxes = [im.getchannel("A").point(lambda v: 255 if v > 3 else 0).getbbox() for im, _ in frames]
         b = (min(q[0] for q in boxes), min(q[1] for q in boxes), max(q[2] for q in boxes), max(q[3] for q in boxes))
+        if lib.HD:      # gerade Grenzen, das Formbild ist halb so groß
+            b = tuple(v // 2 * 2 for v in b[:2]) + tuple((v + 1) // 2 * 2 for v in b[2:])
         fw, fh = b[2] - b[0], b[3] - b[1]
         sheet = Image.new("RGBA", (fw * CROWD_FRAMES, fh), (0, 0, 0, 0))
         for i, (im, a) in enumerate(frames):
             assert a == anchor and im.size == frames[0][0].size
             sheet.paste(im.crop(b), (i * fw, 0))
+        if forms:
+            form = Image.new("RGBA", (fw * CROWD_FRAMES // 2, fh // 2))
+            for i, im in enumerate(forms):
+                form.paste(im.crop(tuple(v // 2 for v in b)), (i * fw // 2, 0))
+            form.save(out_dir + k + "_f.webp", lossless=True, quality=60, method=4, exact=True)
         sheet.save(out_dir + k + ".webp", quality=88, alpha_quality=95, method=5)
         manifest.add(k, k + ".webp", [round(anchor[0] - b[0], 2), round(anchor[1] - b[1], 2)], [fw * CROWD_FRAMES, fh], [size, size], frame=[fw, fh], frames=CROWD_FRAMES)
         lib.rotate_all(90, size / 2, size / 2)
-    os.remove(tmp)
+    if not lib.HD:
+        os.remove(tmp)
     for me in meshes.values():
         me.use_fake_user = False
 
@@ -463,6 +475,9 @@ def render_layers(out_dir, manifest):
                 o.visible_camera = o in group
             k = "circus_%s%s" % (name, "" if r == 0 else "_r%d" % r)
             anchor, sz = lib.render(out_dir + k + ".webp", (size, size), shadow=False)
+            if lib.HD:
+                manifest.add(k, k + ".webp", *(lib.HD.trim(k, anchor, sz) if anchor else (None, None)), [size, size])
+                continue
             im = Image.open(out_dir + k + ".webp").convert("RGBA")
             b = im.getchannel("A").point(lambda v: 255 if v > 3 else 0).getbbox()
             im.crop(b).save(out_dir + k + ".webp", quality=92, alpha_quality=100, method=5)
@@ -484,7 +499,7 @@ def render_all(out_dir, manifest, only=None):
         lib.render_turned(out_dir, manifest, key, size)
         if key == "circus" and not lib.LIGHTS:
             render_layers(out_dir, manifest)
-    if lib.LIGHTS or lib.RELIEF:
+    if lib.LIGHTS or lib.RELIEF or lib.HD:      # Zuschauer in Ultra: hd_figures.py
         return
     scene = bpy.context.scene
     old = scene.cycles.samples

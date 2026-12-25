@@ -120,11 +120,8 @@ def init(samples=SAMPLES):
 
 def clear():
     coll = bpy.data.collections[ASSET_COLLECTION]
-    for ob in list(coll.objects):
-        bpy.data.objects.remove(ob, do_unlink=True)
-    for m in list(bpy.data.meshes):
-        if m.users == 0:
-            bpy.data.meshes.remove(m)
+    bpy.data.batch_remove(list(coll.objects))
+    bpy.data.batch_remove([m for m in bpy.data.meshes if m.users == 0])
 
 
 def _link(ob):

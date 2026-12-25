@@ -50,6 +50,7 @@ var _nature: ShaderMaterial        ## ihr gemeinsamer Werkstoff, siehe nature.gd
 var _paints: Dictionary = {}        ## umgefärbte Abkömmlinge von _solid
 var relight: Relight                ## Echtzeitlicht, nur in der Grafikstufe Ultra
 var _figures: ShaderMaterial       ## Figuren und alles, dessen mitgemalter Schatten bleiben soll; nur in Ultra
+var _people: ShaderMaterial        ## wie _figures, für alles, was um PEOPLE_SCALE verkleinert ist
 var _channel: ShaderMaterial       ## Aquädukte: wie _figures, dazu fließt das Wasser in der Rinne
 var _pool: ShaderMaterial          ## Schöpfwerk, Quellfassung und Nymphäum mit bewegtem Wasser: wie _solid
 var _wheels: Dictionary = {}       ## Bild des Schöpfwerks -> seine Bilder je Stellung des Rades
@@ -89,6 +90,8 @@ func setup(c: City) -> void:
 	_solid = ShaderMaterial.new()
 	_solid.shader = Settings.shader("res://src/view/solid.gdshader")
 	_figures = _solid.duplicate()
+	_people = _solid.duplicate()
+	_people.set_shader_parameter("grow", PEOPLE_SCALE)
 	_pool = _solid.duplicate()
 	_pool.set_shader_parameter("pools", true)
 	_channel = _solid.duplicate()
@@ -124,7 +127,7 @@ func _use_nature() -> void:
 ## Wechsel in die Grafikstufe Ultra oder zurück: andere Bilder und Werkstoffe für alles, was steht und läuft
 func set_relight(r: Relight) -> void:
 	relight = r
-	for m: ShaderMaterial in [_solid, _pool, _figures, _channel] + _paints.values():
+	for m: ShaderMaterial in [_solid, _pool, _figures, _people, _channel] + _paints.values():
 		m.shader = Settings.shader("res://src/view/solid.gdshader")
 	_nature.shader = Settings.shader("res://src/view/nature.gdshader")
 	nature = NatureAtlas.for_map(city.map)
@@ -140,7 +143,7 @@ func set_relight(r: Relight) -> void:
 
 func serve_light() -> void:
 	if relight:
-		relight.serve([_solid, _pool, _figures, _channel, _nature] + _paints.values())
+		relight.serve([_solid, _pool, _figures, _people, _channel, _nature] + _paints.values())
 		relight.set_glow(_glow_now)
 
 
@@ -701,7 +704,7 @@ func _build_work(b: Building, sig: int) -> Dictionary:
 		var ck := WorkScenes.crowd_key(b)
 		if ck != "":
 			crowd_width = Sprites.entry(ck).frame[0]
-			crowd = make_strips(Sprites.texture(ck), Sprites.anchor(ck), Sprites.scale_of(ck), Vector2i(b.x, b.y), b.size, crowd_width)
+			crowd = make_strips(Sprites.lit(ck), Sprites.anchor(ck), Sprites.scale_of(ck), Vector2i(b.x, b.y), b.size, crowd_width)
 			for sp: Sprite2D in crowd:
 				sp.modulate = tint
 				sp.set_meta("x0", sp.region_rect.position.x)
@@ -740,17 +743,21 @@ func _build_work(b: Building, sig: int) -> Dictionary:
 
 ## Maßstab von Figuren und Stapeln; Schiffe und Waren behalten ihre Größe
 static func _figure_scale(key: String) -> float:
-	var small := key.begins_with("walker_") and not key.begins_with("walker_ship") or key.begins_with("worker_")
-	return Sprites.scale_of(key) * (PEOPLE_SCALE if small else 1.0)
+	return Sprites.scale_of(key) * (PEOPLE_SCALE if _is_small(key) else 1.0)
+
+
+static func _is_small(key: String) -> bool:
+	return key.begins_with("walker_") and not key.begins_with("walker_ship") or key.begins_with("worker_")
 
 
 func _sheet_sprite(key: String) -> Sprite2D:
-	var tex := Sprites.texture(key)
+	var tex := Sprites.lit(key)
 	if tex == null:
 		return null
 	var sp := Sprite2D.new()
 	sp.texture = tex
-	sp.material = figure_material()
+	if relight:
+		sp.material = _people if _is_small(key) else _figures
 	sp.centered = false
 	sp.scale = Vector2.ONE * _figure_scale(key)
 	sp.offset = -Sprites.anchor(key)
@@ -831,7 +838,8 @@ func _animate_actor(b: Building, a: Dictionary, t: float, solids: Array) -> void
 			depth = o.x + o.y + (p.x + p.y) * 0.02
 		_put_on(b, sp, p, z, depth)
 	sp.modulate = Color(a.tint, pose.alpha)
-	if a.has("sparks") and frame == 6 and a.frame != 6:
+	var blow := int(e.frames) * 3 / 4          # hier trifft der Hammer
+	if a.has("sparks") and frame == blow and a.frame != blow:
 		var ahead := v.normalized() * 0.27
 		_put_on(b, a.sparks, p + ahead, 0.23)
 		(a.sparks.get_child(0) as CPUParticles2D).restart()
@@ -1000,7 +1008,7 @@ func set_surface(painted: float, wet: float) -> void:
 	for m: ShaderMaterial in [_solid, _pool, _nature] + _paints.values():
 		m.set_shader_parameter("painted", painted)
 		m.set_shader_parameter("wet", wet)
-	for m: ShaderMaterial in [_figures, _channel]:
+	for m: ShaderMaterial in [_figures, _people, _channel]:
 		m.set_shader_parameter("painted", minf(painted * 1.5, 1.0))
 		m.set_shader_parameter("wet", wet)
 	if relight:
@@ -1684,7 +1692,7 @@ func _process(delta: float) -> void:
 			sp.set_meta("key", key)
 			_walkers[w.id] = sp
 		elif sp.get_meta("key") != key:
-			sp.texture = Sprites.texture(key)
+			sp.texture = Sprites.lit(key)
 			sp.scale = Vector2.ONE * _figure_scale(key)
 			sp.offset = -Sprites.anchor(key)
 			sp.set_meta("key", key)
@@ -1788,6 +1796,16 @@ func _make_group(at: Vector2i) -> Array:
 	return out
 
 
+## Blickrichtung, die in Kurven weich herumschwenkt: So sieht man beim Abbiegen auch die schräge Ansicht.
+func _heading(sp: Sprite2D, to: Vector2) -> Vector2:
+	var old: Vector2 = sp.get_meta("heading", to)
+	if old.dot(to) < -0.5:
+		old = to.orthogonal()          # Kehrtwende über die Seite
+	var now := old.lerp(to, 1.0 - exp(-get_process_delta_time() * 7.0))
+	sp.set_meta("heading", now)
+	return now
+
+
 func _place_walker(sp: Sprite2D, w: Walker, key: String) -> void:
 	var moving := w.next != w.tile and w.state != Walker.State.WAIT
 	var prog := w.progress
@@ -1810,11 +1828,11 @@ func _place_walker(sp: Sprite2D, w: Walker, key: String) -> void:
 	var frames: int = e.frames
 	var frame := 0
 	if moving:
-		frame = int((w.anim + w.speed * w.pace * tick_frac) * 9.0 / PEOPLE_SCALE) % frames
+		frame = int((w.anim + w.speed * w.pace * tick_frac) * 9.0 / PEOPLE_SCALE * frames / 8.0) % frames
 	var dir := posmod(w.dir - Defs.view_turn, 4)
-	var row := 0 if dir == 0 or dir == 1 else 1
-	sp.flip_h = dir == 1 or dir == 2
-	sp.region_rect = Rect2(frame * fw, row * fh, fw, fh)
+	var row := facing_row(_heading(sp, Vector2(Walker.DIRS[dir])), e.dirs.size())
+	sp.flip_h = row[1]
+	sp.region_rect = Rect2(frame * fw, row[0] * fh, fw, fh)
 	if sp.flip_h:
 		sp.offset.x = -(fw - Sprites.anchor(key).x)
 	else:
