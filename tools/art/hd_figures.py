@@ -25,7 +25,8 @@ def muted(c):
     top = c.max(axis=2, keepdims=True)
     vivid = np.clip((top - c.min(axis=2, keepdims=True)) / np.maximum(top, 0.004) * 1.6 - 0.6, 0, 1)
     cool = c[..., :1] < top * 0.98
-    return c + (grey * 1.15 - c) * vivid * np.where(cool, 0.42, 0.16)
+    blue = c[..., 2:] > np.maximum(c[..., :1], c[..., 1:2]) * 0.98      # Blau und Purpur stechen sonst aus dem Bild
+    return c + (grey * 1.15 - c) * vivid * np.where(blue, 0.60, np.where(cool, 0.42, 0.16))
 
 
 class Catcher:

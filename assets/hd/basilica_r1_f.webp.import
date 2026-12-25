@@ -1,0 +1,15 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+
+[deps]
+
+source_file="res://assets/hd/basilica_r1_f.webp"
+
+[params]
+
+compress/mode=0
+mipmaps/generate=true
+process/fix_alpha_border=false
+detect_3d/compress_to=1
