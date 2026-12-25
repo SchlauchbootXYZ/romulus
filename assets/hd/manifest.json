@@ -1214,6 +1214,51 @@
    1550
   ]
  },
+ "capitolium_r1": {
+  "anchor": [
+   967.0,
+   583.16
+  ],
+  "footprint": [
+   5,
+   5
+  ],
+  "res": 6,
+  "size": [
+   1934,
+   1550
+  ]
+ },
+ "capitolium_r2": {
+  "anchor": [
+   967.0,
+   503.39
+  ],
+  "footprint": [
+   5,
+   5
+  ],
+  "res": 6,
+  "size": [
+   1934,
+   1470
+  ]
+ },
+ "capitolium_r3": {
+  "anchor": [
+   966.0,
+   503.39
+  ],
+  "footprint": [
+   5,
+   5
+  ],
+  "res": 6,
+  "size": [
+   1932,
+   1470
+  ]
+ },
  "copse": {
   "anchor": [
    390.0,
@@ -10979,6 +11024,36 @@
    1616
   ]
  },
+ "palace_r1": {
+  "anchor": [
+   1158.0,
+   457.63
+  ],
+  "footprint": [
+   6,
+   6
+  ],
+  "res": 6,
+  "size": [
+   2316,
+   1616
+  ]
+ },
+ "palace_r2": {
+  "anchor": [
+   1159.0,
+   437.19
+  ],
+  "footprint": [
+   6,
+   6
+  ],
+  "res": 6,
+  "size": [
+   2318,
+   1596
+  ]
+ },
  "plant_almond_0": {
   "anchor": [
    198.0,
@@ -13229,6 +13304,36 @@
    374
   ]
  },
+ "senate": {
+  "anchor": [
+   774.0,
+   505.81
+  ],
+  "footprint": [
+   4,
+   4
+  ],
+  "res": 6,
+  "size": [
+   1548,
+   1280
+  ]
+ },
+ "senate_r1": {
+  "anchor": [
+   774.0,
+   505.81
+  ],
+  "footprint": [
+   4,
+   4
+  ],
+  "res": 6,
+  "size": [
+   1548,
+   1280
+  ]
+ },
  "shipyard_nx": {
   "anchor": [
    583.0,
@@ -14040,6 +14145,249 @@
   ]
  },
  "walker_cart_clothes": {
+  "anchor": [
+   104,
+   176
+  ],
+  "dirs": [
+   "se",
+   "ne",
+   "s",
+   "n",
+   "e"
+  ],
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   242,
+   236
+  ],
+  "frames": 16,
+  "res": 5,
+  "size": [
+   3872,
+   1180
+  ]
+ },
+ "walker_cart_fish": {
+  "anchor": [
+   104,
+   176
+  ],
+  "dirs": [
+   "se",
+   "ne",
+   "s",
+   "n",
+   "e"
+  ],
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   242,
+   236
+  ],
+  "frames": 16,
+  "res": 5,
+  "size": [
+   3872,
+   1180
+  ]
+ },
+ "walker_cart_flour": {
+  "anchor": [
+   104,
+   176
+  ],
+  "dirs": [
+   "se",
+   "ne",
+   "s",
+   "n",
+   "e"
+  ],
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   242,
+   236
+  ],
+  "frames": 16,
+  "res": 5,
+  "size": [
+   3872,
+   1180
+  ]
+ },
+ "walker_cart_furniture": {
+  "anchor": [
+   104,
+   176
+  ],
+  "dirs": [
+   "se",
+   "ne",
+   "s",
+   "n",
+   "e"
+  ],
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   242,
+   236
+  ],
+  "frames": 16,
+  "res": 5,
+  "size": [
+   3872,
+   1180
+  ]
+ },
+ "walker_cart_grapes": {
+  "anchor": [
+   104,
+   176
+  ],
+  "dirs": [
+   "se",
+   "ne",
+   "s",
+   "n",
+   "e"
+  ],
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   242,
+   236
+  ],
+  "frames": 16,
+  "res": 5,
+  "size": [
+   3872,
+   1180
+  ]
+ },
+ "walker_cart_ingots": {
+  "anchor": [
+   104,
+   176
+  ],
+  "dirs": [
+   "se",
+   "ne",
+   "s",
+   "n",
+   "e"
+  ],
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   242,
+   236
+  ],
+  "frames": 16,
+  "res": 5,
+  "size": [
+   3872,
+   1180
+  ]
+ },
+ "walker_cart_iron": {
+  "anchor": [
+   104,
+   176
+  ],
+  "dirs": [
+   "se",
+   "ne",
+   "s",
+   "n",
+   "e"
+  ],
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   242,
+   236
+  ],
+  "frames": 16,
+  "res": 5,
+  "size": [
+   3872,
+   1180
+  ]
+ },
+ "walker_cart_marble": {
+  "anchor": [
+   104,
+   176
+  ],
+  "dirs": [
+   "se",
+   "ne",
+   "s",
+   "n",
+   "e"
+  ],
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   242,
+   236
+  ],
+  "frames": 16,
+  "res": 5,
+  "size": [
+   3872,
+   1180
+  ]
+ },
+ "walker_cart_meat": {
+  "anchor": [
+   104,
+   176
+  ],
+  "dirs": [
+   "se",
+   "ne",
+   "s",
+   "n",
+   "e"
+  ],
+  "footprint": [
+   0,
+   0
+  ],
+  "frame": [
+   242,
+   236
+  ],
+  "frames": 16,
+  "res": 5,
+  "size": [
+   3872,
+   1180
+  ]
+ },
+ "walker_cart_oil": {
   "anchor": [
    104,
    176

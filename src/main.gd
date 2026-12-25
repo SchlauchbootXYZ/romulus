@@ -75,6 +75,8 @@ func _start_scripted() -> void:
 			if not Game.args.has("camera"):
 				var pan := Game.arg("pan", "0,0").split(",")
 				Game.args["camera"] = "%d,%d" % [at.x + int(pan[0]), at.y + int(pan[1])]
+	for i in int(Game.arg("ticks", "0")):      # Leben in der Stadt, bevor das Bild entsteht
+		c.step()
 	if Game.args.has("place"):       # einzelne Gebäude: --place=stadium:40:52,farm_wheat:46:52
 		for item in Game.arg("place").split(","):
 			var part := item.split(":")
