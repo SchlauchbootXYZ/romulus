@@ -15,7 +15,7 @@ dest_files=["res://.godot/imported/garden_wall_12_g.webp-6efa0258bb9ebc911dd32ea
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.92

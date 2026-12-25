@@ -15,7 +15,7 @@ dest_files=["res://.godot/imported/box_hedge_2_g.webp-bb1ba7cad73b12463a820d560a
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.92
